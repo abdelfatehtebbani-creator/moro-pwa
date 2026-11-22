@@ -32,7 +32,7 @@ var SCHEMA = {
   SpecialRequests: ['request_id', 'ext_id', 'order_id', 'order_no', 'shop_party_id', 'description', 'qty', 'unit', 'image', 'status',
                  'decided_by', 'decided_at', 'comment', 'item_id', 'created_at', 'updated_at'],
   Users:        ['user_id', 'username', 'display_name', 'role', 'pin_hash', 'pin_salt', 'active', 'created_at', 'last_login',
-                 'pin_changed_ms', 'caps', 'stores', 'store_ops', 'shop', 'depts', 'developer', 'branches', 'vehicle'],
+                 'pin_changed_ms', 'caps', 'stores', 'store_ops', 'shop', 'depts', 'developer', 'branches', 'vehicle', 'emp_code'],
   Counts:       ['count_id', 'store', 'date', 'period', 'status', 'created_by', 'created_at', 'approved_by', 'approved_at', 'note'],
   CountLines:   ['count_id', 'item_id', 'theory_qty', 'counted_qty', 'counted_by', 'counted_at', 'adjust_movement_id', 'price',
                  'theory_expiry', 'counted_expiry'],
@@ -76,6 +76,8 @@ var SCHEMA = {
                  'created_at', 'head_seen_at', 'head_seen_by', 'decided_at', 'decided_by', 'decision_note', 'client_id', 'amount', 'user_seen_at'],
   HrPenalties:  ['penalty_id', 'user_id', 'emp_qid', 'dept_id', 'date', 'reason', 'amount', 'status', 'proposed_by', 'proposed_at', 'issued_by', 'issued_at',
                  'ack_at', 'objection', 'objected_at', 'decided_by', 'decided_at', 'decision_note', 'client_id', 'category', 'photos'],
+  HrEmployees:  ['code', 'name', 'qid', 'qid_expiry', 'company', 'nationality', 'job', 'phone', 'passport_no', 'passport_expiry',
+                 'health_no', 'health_expiry', 'contract_expiry', 'joining_date', 'rejoin_date', 'active', 'updated_at', 'updated_by'],
   Workers:      ['qid_hash', 'name', 'job', 'kind', 'active', 'user_id', 'created_at', 'registered_at', 'qid', 'deleted_at', 'deleted_by'],
   TripStops:    ['trip_id', 'order_id', 'seq', 'loaded_at', 'loaded_by', 'delivered_at', 'delivered_by'],
   Invoices:     ['invoice_id', 'invoice_no', 'order_id', 'order_no', 'shop_party_id', 'date', 'total_final', 'total_store', 'total',
@@ -94,7 +96,7 @@ var SCHEMA = {
 };
 
 /** Columns kept as plain text so Sheets never turns IDs, codes or dates into numbers/dates. */
-var TEXT_COLUMNS = ['last_at', 'log_id', 'photos', 'qid', 'deleted_at', 'handed_at', 'cash_given_at', 'cash_received_at', 'cash_shift', 'tray_log', 'trays_kept_at', 'pay_shop', 'paid_at', 'paid_shop', 'paid_shift', 'push_token', 'alt_hashes', 'no', 'token_hash', 'from_shop', 'phone', 'time', 'map', 'terms_at', 'called_at', 'out_at', 'cancelled_at', 'alert_at', 'online_photo', 'online_out', 'roast_id', 'date_out', 'date_in', 'at_out', 'at_in', 'qid_hash', 'registered_at', 'plate', 'period_id', 'from', 'to', 'lines', 'family_id', 'batch_no', 'supplier_lot', 'start_time', 'end_time', 'checks', 'prepared_at', 'dest', 'made_at', 'parent_id', 'at_shop', 'branches', 'mgr_note_at', 'day_id', 'channels', 'return_note', 'received_at', 'shift_id', 'opened_at', 'closed_at', 'payment_id', 'ref', 'voided_at', 'photo_id', 'photos', 'delivery_time', 'customer_phone', 'deadline', 'data', 'return_id', 'invoice_id', 'invoice_no', 'order_no', 'trip_id', 'loaded_at', 'delivered_at', 'received_at', 'order_date', 'sent_at', 'shop', 'depts', 'dept', 'name_ar', 'reason', 'store_ops', 'item_id', 'party_id', 'location_id', 'purpose_id', 'movement_id', 'request_id', 'user_id', 'audit_id',
+var TEXT_COLUMNS = ['code', 'emp_code', 'passport_no', 'health_no', 'qid_expiry', 'passport_expiry', 'health_expiry', 'contract_expiry', 'joining_date', 'rejoin_date', 'last_at', 'log_id', 'photos', 'qid', 'deleted_at', 'handed_at', 'cash_given_at', 'cash_received_at', 'cash_shift', 'tray_log', 'trays_kept_at', 'pay_shop', 'paid_at', 'paid_shop', 'paid_shift', 'push_token', 'alt_hashes', 'no', 'token_hash', 'from_shop', 'phone', 'time', 'map', 'terms_at', 'called_at', 'out_at', 'cancelled_at', 'alert_at', 'online_photo', 'online_out', 'roast_id', 'date_out', 'date_in', 'at_out', 'at_in', 'qid_hash', 'registered_at', 'plate', 'period_id', 'from', 'to', 'lines', 'family_id', 'batch_no', 'supplier_lot', 'start_time', 'end_time', 'checks', 'prepared_at', 'dest', 'made_at', 'parent_id', 'at_shop', 'branches', 'mgr_note_at', 'day_id', 'channels', 'return_note', 'received_at', 'shift_id', 'opened_at', 'closed_at', 'payment_id', 'ref', 'voided_at', 'photo_id', 'photos', 'delivery_time', 'customer_phone', 'deadline', 'data', 'return_id', 'invoice_id', 'invoice_no', 'order_no', 'trip_id', 'loaded_at', 'delivered_at', 'received_at', 'order_date', 'sent_at', 'shop', 'depts', 'dept', 'name_ar', 'reason', 'store_ops', 'item_id', 'party_id', 'location_id', 'purpose_id', 'movement_id', 'request_id', 'user_id', 'audit_id',
                     'date', 'expiry', 'expiry_text', 'doc_no', 'last_expiry', 'created_at', 'updated_at', 'fulfilled_at',
                     'last_login', 'at', 'phone', 'pin_hash', 'pin_salt', 'value', 'pin_changed_ms', 'client_id',
                     'updated_at', 'legacy_ref', 'line_id', 'order_id', 'order_item_id', 'ext_id', 'handed_at', 'decided_at',

@@ -158,3 +158,28 @@ test('hr: switched off again, nothing is sent (shown as being built)', () => {
   assert.equal(g.api('hr.mine', {}, worker).ok, true, 'the lists still open');
   assert.equal(g.rows('HrRequests').length, 0);
 });
+
+test('my file: HR uploads the employees list; a worker sees only their own row (by QID); HR links the others by hand', () => {
+  const { g, admin, worker, head } = env();
+  const rows = [
+    { code: 'E1', name: 'Sami', qid: '284 0111 2222', qid_expiry: '2027-03-01', passport_no: 'P123', passport_expiry: '15/06/2028', joining_date: '2020-01-05', job: 'Helper' },
+    { code: 'E2', name: 'Head', qid: '28409990000', qid_expiry: '2026-01-01' },
+    { code: 'E3', name: 'Twin', qid: '28409990000' },
+  ];
+  assert.equal(g.api('hr.empImport', { rows }, worker).error.code, 'forbidden');
+  const pv = g.api('hr.empImport', { rows }, admin).data;
+  assert.deepEqual([pv.rows, pv.new_rows, pv.dup_qid], [3, 3, 1]);
+  assert.equal(g.rows('HrEmployees').length, 0, 'checked first, nothing saved');
+  g.api('hr.empImport', { rows, apply: true }, admin);
+  const mine = g.api('hr.myFile', {}, worker).data.file;
+  assert.deepEqual([mine.code, mine.qid, mine.passport_expiry], ['E1', '28401112222', '2028-06-15']);
+  // the head has no worker row: not linked until HR links them
+  assert.equal(g.api('hr.myFile', {}, head).data.file, null);
+  const headId = g.rows('Users').find((u) => u.username === 'head').user_id;
+  g.api('hr.empLink', { code: 'E2', user_id: headId }, admin);
+  assert.equal(g.api('hr.myFile', {}, head).data.file.code, 'E2');
+  assert.equal(g.api('hr.empList', {}, admin).data.filter((e) => e.user_id).length, 2);
+  // a new list without E3: kept, inactive
+  g.api('hr.empImport', { rows: rows.slice(0, 2), apply: true }, admin);
+  assert.equal(g.rows('HrEmployees').find((e) => e.code === 'E3').active, false);
+});

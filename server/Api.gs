@@ -135,6 +135,10 @@ var ROUTES = {
   'pen.seen':         function (s) { return Penalties.seenAll(s); },
   'pen.setCategories': function (s, p) { return Penalties.setCategories(s, p); },
   'hr.seenMine':      function (s) { return Hr.seenMine(s); },
+  'hr.myFile':        function (s) { return HrFile.mine(s); },
+  'hr.empImport':     function (s, p) { return HrFile.importRows(s, p); },
+  'hr.empList':       function (s) { return HrFile.list(s); },
+  'hr.empLink':       function (s, p) { return HrFile.link(s, p); },
   'settings.hrLive':  function (s, p) { return Hr.setLive(s, p); },
   'returns.create':   function (s, p) { return Returns.create(s, p); },
   'returns.decide':   function (s, p) { return Returns.decide(s, p); },
@@ -254,7 +258,7 @@ function handleRequest(body) {
 }
 
 /** Adds sheets/columns introduced by a newer version once, the first time a request reaches it. */
-var SCHEMA_VERSION = '73';
+var SCHEMA_VERSION = '74';
 function ensureSchema() {
   if (Settings.get('stores_list', '') !== STORES.join(',')) {
     withLock(function () { Stores.addDropdowns(); Settings.set('stores_list', STORES.join(',')); });
