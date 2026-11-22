@@ -139,6 +139,7 @@ var ROUTES = {
   'hr.empImport':     function (s, p) { return HrFile.importRows(s, p); },
   'hr.empList':       function (s) { return HrFile.list(s); },
   'hr.empLink':       function (s, p) { return HrFile.link(s, p); },
+  'hr.empUsers':      function () { return HrFile.users(); },
   'settings.hrLive':  function (s, p) { return Hr.setLive(s, p); },
   'returns.create':   function (s, p) { return Returns.create(s, p); },
   'returns.decide':   function (s, p) { return Returns.decide(s, p); },
