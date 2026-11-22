@@ -180,6 +180,10 @@ test('my file: HR uploads the employees list; a worker sees only their own row (
   assert.equal(g.api('hr.myFile', {}, head).data.file.code, 'E2');
   assert.equal(g.api('hr.empList', {}, admin).data.filter((e) => e.user_id).length, 2);
   // HR may link themselves too
+  const adminId = g.rows('Users').find((u) => u.username === 'admin').user_id;
+  g.spreadsheet.sheets.Users.data.find((r) => r[0] === adminId)[g.spreadsheet.sheets.Users.data[0].indexOf('developer')] = true;
+  g.api('hr.empLink', { code: 'E3', user_id: adminId }, admin);
+  assert.equal(g.api('hr.empList', {}, admin).data.find((e) => e.code === 'E3').user_id, adminId, 'a developer account shows linked too');
   assert.ok(g.api('hr.empUsers', {}, admin).data.some((u) => u.username === 'admin'));
   // a new list without E3: kept, inactive
   g.api('hr.empImport', { rows: rows.slice(0, 2), apply: true }, admin);

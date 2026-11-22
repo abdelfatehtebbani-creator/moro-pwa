@@ -82,7 +82,8 @@ var HrFile = {
 
   /** HR: every employee of the copy, with the account linked to them. */
   list: function (session) {
-    var users = Repo.all('Users').filter(function (u) { return u.active === true && u.developer !== true; });
+    // every active account, the developer's too (they may be an employee as well)
+    var users = Repo.all('Users').filter(function (u) { return u.active === true; });
     var byCode = {}, byQid = {};
     users.forEach(function (u) { if (u.emp_code) byCode[String(u.emp_code)] = u; });
     Repo.all('Workers').forEach(function (w) { if (w.user_id && w.qid) byQid[String(w.qid).replace(/\D/g, '')] = Repo.find('Users', 'user_id', w.user_id); });
