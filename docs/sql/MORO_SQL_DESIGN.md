@@ -29,7 +29,7 @@
 
 ## 3. الجداول: من الجدول الحالي إلى SQL
 
-| المجموعة | الجداول (52 جدولًا ← 50 جدولًا في `moro`) |
+| المجموعة | الجداول (52 جدولًا ← 51 جدولًا في `moro`، لأن الأرشيف يندمج في الحركات) |
 |---|---|
 | البيانات الأساسية | parties، items، families، locations، units، purposes، settings، contacts، reminders |
 | الأشخاص | users، workers، push_devices، lists |
