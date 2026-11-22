@@ -181,7 +181,7 @@ var CAPS = (function () {
     'coffee.view':       ['nav.coffee', 'coffee.list'],
     'coffee.pack':       ['nav.coffee', 'coffee.list', 'coffee.pack', 'coffee.roastStart', 'coffee.roastFinish', 'coffee.packBags', 'kind.PROD_CONSUME', 'kind.PROD_OUTPUT', 'coffee.defaults'],
     // HR answers the employees' requests; a department head sees their departments' requests (information only)
-    'hr.decide':         ['nav.hr', 'hr.list', 'hr.decide', 'hr.empImport', 'hr.empList', 'hr.empLink', 'pen.people', 'pen.add', 'pen.list', 'pen.review', 'pen.decide', 'pen.setCategories'],
+    'hr.decide':         ['nav.hr', 'hr.list', 'hr.decide', 'hr.empImport', 'hr.empList', 'hr.empLink', 'hr.empUsers', 'pen.people', 'pen.add', 'pen.list', 'pen.review', 'pen.decide', 'pen.setCategories'],
     'hr.dept_view':      ['nav.hr', 'hr.list', 'hr.seen', 'pen.list'],
     // a department head, food safety, production: propose a penalty, HR issues it
     'hr.penalty_propose': ['nav.hr', 'pen.people', 'pen.add', 'pen.list', 'hr.penalty_propose'],

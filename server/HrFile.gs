@@ -96,6 +96,15 @@ var HrFile = {
     }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
   },
 
+  /** HR: every active account to link (themselves included), with its department. */
+  users: function () {
+    var names = {};
+    Repo.all('Parties').forEach(function (p) { names[p.party_id] = p.name; });
+    return Repo.all('Users').filter(function (u) { return u.active === true; })
+      .map(function (u) { return { user_id: u.user_id, name: u.display_name, username: u.username, dept: names[Auth.deptsOf(u)[0]] || '' }; })
+      .sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+  },
+
   /** HR links an account to an employee by hand (or unlinks: user_id ''). p: {code, user_id} */
   link: function (session, p) {
     var code = Util.clean(p.code);
