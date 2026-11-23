@@ -20,3 +20,37 @@ var Export = {
     return Object.keys(SCHEMA).map(function (n) { return { table: n, rows: Repo.raw(n).rows.length }; });
   }
 };
+
+/**
+ * Fixing broken test data, on the development copy (MORO DIV) only, never on the users (their roles and ticks):
+ * each op changes or removes the nth row whose `key` column equals `value` (rows with the same key told apart).
+ * p: {ops: [{table, key, value, nth, set: {col: value}} | {table, key, value, nth, remove: true}]}
+ */
+var Maint = {
+  apply: function (session, p) {
+    Util.require(Auth.noPin(), 'forbidden', 'dev_only');
+    var ss = SpreadsheetApp.getActive(), done = [];
+    (p.ops || []).forEach(function (op) {
+      Util.require(SCHEMA[op.table] && op.table !== 'Users', 'forbidden', op.table);
+      var sh = ss.getSheetByName(op.table);
+      var data = sh.getDataRange().getValues();
+      var head = data[0], k = head.indexOf(op.key);
+      Util.require(k >= 0, 'not_found', op.key);
+      var hits = [];
+      for (var r = 1; r < data.length; r++) if (String(data[r][k]) === String(op.value)) hits.push(r);
+      var row = hits[Number(op.nth) || 0];
+      Util.require(row !== undefined, 'not_found', op.table + ' ' + op.value + ' #' + op.nth);
+      if (op.remove) { sh.deleteRow(row + 1); done.push(op.table + ' ' + op.value + ' #' + op.nth + ' removed'); return; }
+      Object.keys(op.set || {}).forEach(function (c) {
+        var ci = head.indexOf(c);
+        Util.require(ci >= 0, 'not_found', c);
+        sh.getRange(row + 1, ci + 1).setValue(op.set[c]);
+      });
+      done.push(op.table + ' ' + op.value + ' #' + op.nth + ' set ' + Object.keys(op.set || {}).join(','));
+    });
+    SpreadsheetApp.flush();
+    Repo.reset();
+    Audit.log(session.user_id, 'maint_fix', 'DIV', '', null, { ops: done.length });
+    return { done: done, version: Version.bump() };
+  }
+};

@@ -579,3 +579,9 @@ test('export for the move to PostgreSQL: the admin only, page by page, nothing c
   assert.equal(p1.rows.length, Math.min(1, items));
   assert.ok(p1.columns.includes('item_id'));
 });
+
+test('fixing test data works on the development copy only', () => {
+  const { g, tok } = env();
+  const r = g.api('admin.fixDiv', { ops: [{ table: 'Items', key: 'item_id', value: 'I0001', nth: 0, set: { name: 'X' } }] }, tok.admin);
+  assert.equal(r.error.code, 'forbidden');
+});
