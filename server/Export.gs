@@ -26,7 +26,7 @@ var Export = {
  * each op changes or removes the nth row whose `key` column equals `value` (rows with the same key told apart).
  * p: {ops: [{table, key, value, nth, set: {col: value}} | {table, key, value, nth, remove: true}]}
  */
-var Maint = {
+var DivFix = {
   apply: function (session, p) {
     Util.require(Auth.noPin(), 'forbidden', 'dev_only');
     var ss = SpreadsheetApp.getActive(), done = [];

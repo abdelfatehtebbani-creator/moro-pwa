@@ -8,7 +8,7 @@
  * Lists saved before the tree (receive, issue, masters…) are read through OLD_CAPS.
  * Every server action is checked once in the router; the finer rules (own records, stores…) in the services.
  */
-var ALL_ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'section_head', 'driver', 'fleet', 'hr'];
+var ALL_ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'section_head', 'driver', 'fleet', 'hr', 'maintenance'];
 
 /** Actions every signed-in user may call. */
 var BASE_PERMS = ['push.flush', 'photos.get', 'auth.me', 'auth.changePin', 'data.bootstrap', 'data.version', 'movements.query', 'requests.list', 'push.register', 'push.unregister',
@@ -63,6 +63,7 @@ var PERM_TREE = [
     { key: 'tab_recipes', children: [{ leaf: 'recipes.view' }, { leaf: 'recipes.edit' }, { leaf: 'recipes.overhead' }] }] },
   { key: 'coffee', children: [{ leaf: 'coffee.view' }, { leaf: 'coffee.pack' }] },
   { key: 'hr', children: [{ leaf: 'hr.decide' }, { leaf: 'hr.employees' }, { leaf: 'hr.dept_view' }, { leaf: 'hr.penalty_propose' }] },
+  { key: 'maint', children: [{ leaf: 'maint.report' }, { leaf: 'maint.manage' }, { leaf: 'maint.money' }, { leaf: 'maint.view' }] },
   { key: 'users', children: [{ leaf: 'users.manage' }] },
   { key: 'general', children: [{ leaf: 'prices.see' }] }
 ];
@@ -187,6 +188,11 @@ var CAPS = (function () {
     'hr.employees':      ['nav.hr', 'hr.empImport', 'hr.empList', 'hr.empLink', 'hr.empUsers'],
     // a department head, food safety, production: propose a penalty, HR issues it
     'hr.penalty_propose': ['nav.hr', 'pen.people', 'pen.add', 'pen.list', 'hr.penalty_propose'],
+    // maintenance: report a fault; the team's work (receive, answer, money, expenses, equipment); the accountant's money; the view of all
+    'maint.report':      ['nav.maint', 'maint.places', 'maint.create', 'maint.list', 'maint.confirm'],
+    'maint.manage':      ['nav.maint', 'maint.places', 'maint.create', 'maint.list', 'maint.confirm', 'maint.act', 'maint.askMoney', 'maint.expense', 'maint.saveAsset', 'maint.setFaults', 'maint.manage'],
+    'maint.money':       ['nav.maint', 'maint.list', 'maint.money', 'maint.places'],
+    'maint.view':        ['nav.maint', 'maint.list', 'maint.places', 'maint.view'],
     'users.manage':      ['nav.users', 'users.list', 'users.save', 'audit.list', 'kiosk.enable', 'kiosk.reset', 'kiosk.off', 'vehicles.save', 'workers.import', 'workers.summary', 'workers.save', 'workers.remove', 'settings.idle', 'settings.recipeStock', 'settings.issueDirect', 'settings.hrLive', 'settings.myfilesUrl', 'admin.export', 'admin.exportTables', 'admin.fixDiv', 'settings.close', 'sales.setChannels', 'orders.setFollowHours'],
     'prices.see':        ['see_prices']
   };
@@ -237,12 +243,12 @@ function leavesFromOld(list) {
 var ROLE_CAPS = {
   // the accountant hands over the cash, not the admin (the admin can still be given it by hand)
   admin:       Object.keys(CAPS).filter(function (l) { return l !== 'cash.handover'; }),
-  storekeeper: ['dash.view'].concat(leavesFromOld(['receive', 'issue', 'shop_orders', 'production', 'request_create', 'request_fulfil', 'edit_own', 'masters', 'see_prices', 'packaging', 'count'])).concat(['coffee.view', 'coffee.pack']),
+  storekeeper: ['dash.view', 'maint.report'].concat(leavesFromOld(['receive', 'issue', 'shop_orders', 'production', 'request_create', 'request_fulfil', 'edit_own', 'masters', 'see_prices', 'packaging', 'count'])).concat(['coffee.view', 'coffee.pack']),
   purchasing:  leavesFromOld(['receive', 'edit_own', 'masters', 'min_stock', 'lists', 'see_prices', 'special', 'packaging']).concat(['lpo.view', 'lpo.create', 'cash.create', 'coffee.view']),
-  production:  ['dash.view', 'hr.penalty_propose'].concat(leavesFromOld(['request_create'])).concat(['shop.depts', 'production.view', 'production.post', 'returns.decide', 'orders.route']),
+  production:  ['dash.view', 'hr.penalty_propose', 'maint.report'].concat(leavesFromOld(['request_create'])).concat(['shop.depts', 'production.view', 'production.post', 'returns.decide', 'orders.route']),
   // the shop's cashier writes and sends its orders; distribution approves them; a department head prepares
   // the lines of their department (Users.depts) and records what they make
-  cashier:     ['orders.create', 'orders.receive', 'returns.create', 'online.decide'],
+  cashier:     ['orders.create', 'orders.receive', 'returns.create', 'online.decide', 'maint.report'],
   distribution: ['orders.approve', 'shop.view', 'trips.manage', 'invoices.manage', 'reports.view', 'report.orderTimes', 'report.receiptShort',
                  'report.unavailable', 'report.shopSales', 'report.dispatch', 'prices.see'],
   driver:      ['trips.drive', 'online.drive', 'fleet.log'],
@@ -250,15 +256,17 @@ var ROLE_CAPS = {
   fleet:       ['fleet.manage'],
   // human resources: the employees' requests, the penalties and the employees list (My file)
   hr:          ['hr.decide', 'hr.employees'],
-  section_head: ['shop.view', 'shop.hand', 'shop.unavailable', 'production.view', 'production.post', 'hr.dept_view', 'hr.penalty_propose'],
+  // the maintenance team (one shared account to begin with)
+  maintenance: ['maint.manage'],
+  section_head: ['shop.view', 'shop.hand', 'shop.unavailable', 'production.view', 'production.post', 'hr.dept_view', 'hr.penalty_propose', 'maint.report'],
   // the general manager: their screen only, nothing to change
-  pdg:         ['exec.view'],
+  pdg:         ['exec.view', 'maint.view'],
   // a manager of one or more branches (Users.branches): follows them, approves nothing
-  branch_manager: ['branches.view', 'branches.note', 'online.decide'],
+  branch_manager: ['branches.view', 'branches.note', 'online.decide', 'maint.report'],
   // the food safety officer: follows production and the expiry of the materials, changes nothing in the stock
   food_safety: ['hr.penalty_propose', 'batches.view', 'batches.edit', 'dash.view', 'production.view', 'receive.view', 'issue.view', 'reports.view',
                 'report.expiry', 'report.near', 'report.trace', 'report.production', 'report.changes', 'report.ledger', 'report.losses', 'report.dispatch', 'dispatch.review'],
-  accountant:  ['lpo.view', 'cash.handover', 'accounts.balances', 'accounts.statement', 'accounts.lpo', 'accounts.pay', 'accounts.takings', 'accounts.sales', 'accounts.opening', 'reports.view', 'report.salesChannels', 'report.valuation', 'report.margin', 'report.losses', 'report.takings']
+  accountant:  ['maint.money', 'lpo.view', 'cash.handover', 'accounts.balances', 'accounts.statement', 'accounts.lpo', 'accounts.pay', 'accounts.takings', 'accounts.sales', 'accounts.opening', 'reports.view', 'report.salesChannels', 'report.valuation', 'report.margin', 'report.losses', 'report.takings']
 };
 
 var Perm = {

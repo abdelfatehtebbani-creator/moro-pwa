@@ -142,7 +142,17 @@ var ROUTES = {
   'hr.empUsers':      function () { return HrFile.users(); },
   'admin.export':     function (s, p) { return Export.table(s, p); },
   'admin.exportTables': function () { return Export.tables(); },
-  'admin.fixDiv':     function (s, p) { return Maint.apply(s, p); },
+  'admin.fixDiv':     function (s, p) { return DivFix.apply(s, p); },
+  'maint.places':     function (s) { return { places: Maint.places(s), faults: Maint.faults(), assets: Maint.assets() }; },
+  'maint.create':     function (s, p) { return Maint.create(s, p); },
+  'maint.list':       function (s, p) { return Maint.list(s, p); },
+  'maint.act':        function (s, p) { return Maint.act(s, p); },
+  'maint.confirm':    function (s, p) { return Maint.confirm(s, p); },
+  'maint.askMoney':   function (s, p) { return Maint.askMoney(s, p); },
+  'maint.money':      function (s, p) { return Maint.money(s, p); },
+  'maint.expense':    function (s, p) { return Maint.expense(s, p); },
+  'maint.saveAsset':  function (s, p) { return Maint.saveAsset(s, p); },
+  'maint.setFaults':  function (s, p) { return Maint.setFaults(s, p); },
   'settings.hrLive':  function (s, p) { return Hr.setLive(s, p); },
   'settings.myfilesUrl': function (s, p) { return Masters.saveMyFilesUrl(s, p); },
   'returns.create':   function (s, p) { return Returns.create(s, p); },
@@ -263,7 +273,7 @@ function handleRequest(body) {
 }
 
 /** Adds sheets/columns introduced by a newer version once, the first time a request reaches it. */
-var SCHEMA_VERSION = '75';
+var SCHEMA_VERSION = '76';
 function ensureSchema() {
   if (Settings.get('stores_list', '') !== STORES.join(',')) {
     withLock(function () { Stores.addDropdowns(); Settings.set('stores_list', STORES.join(',')); });
@@ -301,6 +311,8 @@ function ensureSchema() {
     if (Number(Settings.get('schema_version', '0')) < 72) { Perm.addRoleLeaves({ food_safety: ['hr.penalty_propose'], production: ['hr.penalty_propose'] }); Hr.addHeadLeaf('hr.penalty_propose'); }
     // the employees list got its own tick: whoever answered HR's requests keeps it
     if (Number(Settings.get('schema_version', '0')) < 75) Perm.addLeafWith('hr.decide', 'hr.employees');
+    // maintenance: the reporters, the accountant and the general manager with their own ticks get their tick
+    if (Number(Settings.get('schema_version', '0')) < 76) Maint.addLeaves();
     // the accounts start the day they are installed: what came before is the opening balance the accountant writes (0 until then)
     if (!Settings.get('accounts_start', '')) Settings.set('accounts_start', Util.today());
     Settings.set('schema_version', SCHEMA_VERSION);

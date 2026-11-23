@@ -415,6 +415,34 @@ CREATE TABLE hr_penalties (
 );
 CREATE INDEX hr_penalties_user_idx ON hr_penalties (user_id, issued_at);
 
+-- ---------- maintenance -------------------------------------------------------------------------------
+-- A place is a party (a shop or a department) or a store ('ST:DRY'), so it stays text.
+CREATE TABLE maint_assets (
+  asset_id text PRIMARY KEY, place text NOT NULL, name text NOT NULL, active boolean NOT NULL DEFAULT true,
+  created_by text REFERENCES users(user_id), created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE maint_tickets (
+  ticket_id text PRIMARY KEY, place text NOT NULL, asset_id text REFERENCES maint_assets(asset_id), asset_text text,
+  fault text NOT NULL, description text NOT NULL, photos text, stops_work boolean NOT NULL DEFAULT false,
+  status text NOT NULL CHECK (status IN ('new','open','done','closed')), urgency text CHECK (urgency IN ('','urgent','important','normal')),
+  reply_kind text, reply_text text, visit_date date, result text, result_note text,
+  reporter text REFERENCES users(user_id), created_at timestamptz NOT NULL DEFAULT now(), received_at timestamptz, replied_at timestamptz,
+  done_at timestamptz, confirmed text, confirmed_at timestamptz, confirm_note text, closed_at timestamptz, closed_reason text,
+  reopened integer NOT NULL DEFAULT 0, updated_at timestamptz, client_id text UNIQUE
+);
+CREATE INDEX maint_tickets_place_idx ON maint_tickets (place, created_at);
+CREATE TABLE maint_money (
+  req_id text PRIMARY KEY, ticket_id text NOT NULL REFERENCES maint_tickets(ticket_id), amount numeric(12,2) NOT NULL CHECK (amount > 0),
+  reason text NOT NULL, status text NOT NULL CHECK (status IN ('pending','approved','rejected','paid')),
+  created_by text REFERENCES users(user_id), created_at timestamptz NOT NULL DEFAULT now(),
+  decided_by text REFERENCES users(user_id), decided_at timestamptz, paid_at timestamptz, note text
+);
+CREATE TABLE maint_expenses (
+  exp_id text PRIMARY KEY, ticket_id text NOT NULL REFERENCES maint_tickets(ticket_id), item text NOT NULL,
+  amount numeric(12,2) NOT NULL CHECK (amount > 0), supplier text, photos text,
+  created_by text REFERENCES users(user_id), created_at timestamptz NOT NULL DEFAULT now(), client_id text UNIQUE
+);
+
 -- ---------- files and the audit ---------------------------------------------------------------------
 
 -- Photos: today cut in parts inside a sheet; on PostgreSQL they move to Google Drive like MyFiles' files
@@ -439,3 +467,4 @@ CREATE TRIGGER audit_no_update BEFORE UPDATE OR DELETE ON audit FOR EACH ROW EXE
 CREATE SEQUENCE seq_movement; CREATE SEQUENCE seq_request; CREATE SEQUENCE seq_hr; CREATE SEQUENCE seq_penalty;
 CREATE SEQUENCE seq_order; CREATE SEQUENCE seq_trip; CREATE SEQUENCE seq_invoice; CREATE SEQUENCE seq_return;
 CREATE SEQUENCE seq_photo; CREATE SEQUENCE seq_vlog; CREATE SEQUENCE seq_payment; CREATE SEQUENCE seq_audit;
+CREATE SEQUENCE seq_maint; CREATE SEQUENCE seq_maint_money; CREATE SEQUENCE seq_maint_exp; CREATE SEQUENCE seq_maint_asset;
