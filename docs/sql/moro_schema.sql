@@ -23,10 +23,11 @@ SET search_path = moro, public;
 
 -- ---------- reference data -------------------------------------------------------------------
 
-CREATE TABLE parties (                       -- suppliers, departments (sections), shops, the owner's own parties
+CREATE TABLE parties (                       -- suppliers, departments (sections), shops, the owner's own parties,
+                                             -- and MORO's own parties of the opening balance, the stock counts and production
   party_id         text PRIMARY KEY,         -- P001…
   name             text NOT NULL,
-  kind             text NOT NULL CHECK (kind IN ('supplier', 'section', 'shop', 'affiliate')),
+  kind             text NOT NULL CHECK (kind IN ('supplier', 'section', 'shop', 'affiliate', 'opening', 'stocktake', 'production')),
   active           boolean NOT NULL DEFAULT true,
   ext_id           text,                     -- Masar's id of the shop
   tel text, fax text, email text, contact text, contact_phone text,
@@ -54,7 +55,7 @@ CREATE TABLE items (
   aliases         text[] NOT NULL DEFAULT '{}',
   category        text,                      -- Food / Packaging / … (follows the store)
   store           text NOT NULL CHECK (store IN ('CHILLED', 'DRY', 'PACK', 'FINAL', 'CLEAN', 'EQUIP')),
-  unit            text NOT NULL,
+  unit            text,                      -- a few old items have none
   store_unit      text, report_unit text,
   pack_units      jsonb,                     -- other units and their factor
   min_stock       numeric(14,3),
@@ -145,18 +146,20 @@ CREATE TABLE movements (                     -- every stock movement (receipts, 
   lpo_no         text, supplier_lot text,
   category text, location text, expiry date, expiry_text text, image text, purpose text,
   status         text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'deleted')),
-  archived       boolean NOT NULL DEFAULT false,           -- the old Archive sheet joins here
+  archived       boolean NOT NULL DEFAULT false,           -- the old Archive sheet joins here (not in the balances:
+                                             -- an opening movement already carries what was archived)
   legacy_ref     text,
   client_id      text UNIQUE,                -- the phone's id of the save (no duplicate on a retry)
-  created_by     text REFERENCES users(user_id), created_at timestamptz NOT NULL DEFAULT now(),
-  updated_by     text REFERENCES users(user_id), updated_at timestamptz
+  -- who entered it: a user id, or "migration" for what came from MORO v13 (kept as it is: no link)
+  created_by     text, created_at timestamptz NOT NULL DEFAULT now(),
+  updated_by     text, updated_at timestamptz
 );
 CREATE INDEX movements_item_date_idx ON movements (item_id, date) WHERE status = 'active';
 CREATE INDEX movements_party_date_idx ON movements (party_id, date) WHERE status = 'active';
 CREATE INDEX movements_kind_date_idx ON movements (kind, date);
 CREATE INDEX movements_doc_idx ON movements (doc_no);
 
-CREATE TABLE balances (                      -- kept by the stock service with each movement (checked against movements)
+CREATE TABLE balances (                      -- kept by the stock service with each movement (= the active, not archived movements)
   item_id          text PRIMARY KEY REFERENCES items(item_id),
   qty              numeric(16,6) NOT NULL DEFAULT 0,
   unit             text,
