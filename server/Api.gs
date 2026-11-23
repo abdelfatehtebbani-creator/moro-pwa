@@ -273,7 +273,7 @@ function handleRequest(body) {
 }
 
 /** Adds sheets/columns introduced by a newer version once, the first time a request reaches it. */
-var SCHEMA_VERSION = '76';
+var SCHEMA_VERSION = '77';
 function ensureSchema() {
   if (Settings.get('stores_list', '') !== STORES.join(',')) {
     withLock(function () { Stores.addDropdowns(); Settings.set('stores_list', STORES.join(',')); });
@@ -313,6 +313,8 @@ function ensureSchema() {
     if (Number(Settings.get('schema_version', '0')) < 75) Perm.addLeafWith('hr.decide', 'hr.employees');
     // maintenance: the reporters, the accountant and the general manager with their own ticks get their tick
     if (Number(Settings.get('schema_version', '0')) < 76) Maint.addLeaves();
+    // the admin with their own ticks sees every maintenance report and its figures
+    if (Number(Settings.get('schema_version', '0')) < 77) Perm.addRoleLeaves({ admin: ['maint.view'] });
     // the accounts start the day they are installed: what came before is the opening balance the accountant writes (0 until then)
     if (!Settings.get('accounts_start', '')) Settings.set('accounts_start', Util.today());
     Settings.set('schema_version', SCHEMA_VERSION);
