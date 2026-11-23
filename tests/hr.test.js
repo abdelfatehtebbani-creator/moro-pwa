@@ -189,3 +189,14 @@ test('my file: HR uploads the employees list; a worker sees only their own row (
   g.api('hr.empImport', { rows: rows.slice(0, 2), apply: true }, admin);
   assert.equal(g.rows('HrEmployees').find((e) => e.code === 'E3').active, false);
 });
+
+test('the HR role: answers the requests and penalties, uploads the employees list; nothing of the stock', () => {
+  const { g, admin, worker } = env();
+  g.api('users.save', { username: 'hrm', display_name: 'HR', role: 'hr', pin: '4444' }, admin);
+  const hr = g.api('auth.login', { username: 'hrm', pin: '4444' }).data.token;
+  const p = g.api('data.bootstrap', {}, hr).data.permissions;
+  assert.ok(p.includes('hr.decide') && p.includes('hr.empImport') && p.includes('pen.add'));
+  assert.ok(!p.includes('movements.save') && !p.includes('users.save'));
+  const r = g.api('hr.create', { kind: 'doc', type: 'work_cert' }, worker).data.request;
+  assert.equal(g.api('hr.decide', { request_id: r.request_id, status: 'ready' }, hr).data.request.status, 'ready');
+});
