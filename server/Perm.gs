@@ -62,7 +62,7 @@ var PERM_TREE = [
     { key: 'tab_units', children: [{ leaf: 'units.view' }, { leaf: 'units.add' }, { leaf: 'units.rename' }] },
     { key: 'tab_recipes', children: [{ leaf: 'recipes.view' }, { leaf: 'recipes.edit' }, { leaf: 'recipes.overhead' }] }] },
   { key: 'coffee', children: [{ leaf: 'coffee.view' }, { leaf: 'coffee.pack' }] },
-  { key: 'hr', children: [{ leaf: 'hr.decide' }, { leaf: 'hr.dept_view' }, { leaf: 'hr.penalty_propose' }] },
+  { key: 'hr', children: [{ leaf: 'hr.decide' }, { leaf: 'hr.employees' }, { leaf: 'hr.dept_view' }, { leaf: 'hr.penalty_propose' }] },
   { key: 'users', children: [{ leaf: 'users.manage' }] },
   { key: 'general', children: [{ leaf: 'prices.see' }] }
 ];
@@ -181,8 +181,10 @@ var CAPS = (function () {
     'coffee.view':       ['nav.coffee', 'coffee.list'],
     'coffee.pack':       ['nav.coffee', 'coffee.list', 'coffee.pack', 'coffee.roastStart', 'coffee.roastFinish', 'coffee.packBags', 'kind.PROD_CONSUME', 'kind.PROD_OUTPUT', 'coffee.defaults'],
     // HR answers the employees' requests; a department head sees their departments' requests (information only)
-    'hr.decide':         ['nav.hr', 'hr.list', 'hr.decide', 'hr.empImport', 'hr.empList', 'hr.empLink', 'hr.empUsers', 'pen.people', 'pen.add', 'pen.list', 'pen.review', 'pen.decide', 'pen.setCategories'],
+    'hr.decide':         ['nav.hr', 'hr.list', 'hr.decide', 'pen.people', 'pen.add', 'pen.list', 'pen.review', 'pen.decide', 'pen.setCategories'],
     'hr.dept_view':      ['nav.hr', 'hr.list', 'hr.seen', 'pen.list'],
+    // the employees list (a copy of MyFiles'): uploaded and linked to the accounts
+    'hr.employees':      ['nav.hr', 'hr.empImport', 'hr.empList', 'hr.empLink', 'hr.empUsers'],
     // a department head, food safety, production: propose a penalty, HR issues it
     'hr.penalty_propose': ['nav.hr', 'pen.people', 'pen.add', 'pen.list', 'hr.penalty_propose'],
     'users.manage':      ['nav.users', 'users.list', 'users.save', 'audit.list', 'kiosk.enable', 'kiosk.reset', 'kiosk.off', 'vehicles.save', 'workers.import', 'workers.summary', 'workers.save', 'workers.remove', 'settings.idle', 'settings.recipeStock', 'settings.issueDirect', 'settings.hrLive', 'admin.export', 'admin.exportTables', 'admin.fixDiv', 'settings.close', 'sales.setChannels', 'orders.setFollowHours'],
@@ -247,7 +249,7 @@ var ROLE_CAPS = {
   // the car park manager: the company's vehicles
   fleet:       ['fleet.manage'],
   // human resources: the employees' requests, the penalties and the employees list (My file)
-  hr:          ['hr.decide'],
+  hr:          ['hr.decide', 'hr.employees'],
   section_head: ['shop.view', 'shop.hand', 'shop.unavailable', 'production.view', 'production.post', 'hr.dept_view', 'hr.penalty_propose'],
   // the general manager: their screen only, nothing to change
   pdg:         ['exec.view'],

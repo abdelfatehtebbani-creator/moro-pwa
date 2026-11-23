@@ -262,7 +262,7 @@ function handleRequest(body) {
 }
 
 /** Adds sheets/columns introduced by a newer version once, the first time a request reaches it. */
-var SCHEMA_VERSION = '74';
+var SCHEMA_VERSION = '75';
 function ensureSchema() {
   if (Settings.get('stores_list', '') !== STORES.join(',')) {
     withLock(function () { Stores.addDropdowns(); Settings.set('stores_list', STORES.join(',')); });
@@ -298,6 +298,8 @@ function ensureSchema() {
     if (Number(Settings.get('schema_version', '0')) < 70) { Perm.addRoleLeaves({ admin: ['hr.decide'] }); Hr.addHeadLeaf(); }
     // penalties: food safety, production and the department heads with their own ticks may propose one
     if (Number(Settings.get('schema_version', '0')) < 72) { Perm.addRoleLeaves({ food_safety: ['hr.penalty_propose'], production: ['hr.penalty_propose'] }); Hr.addHeadLeaf('hr.penalty_propose'); }
+    // the employees list got its own tick: whoever answered HR's requests keeps it
+    if (Number(Settings.get('schema_version', '0')) < 75) Perm.addLeafWith('hr.decide', 'hr.employees');
     // the accounts start the day they are installed: what came before is the opening balance the accountant writes (0 until then)
     if (!Settings.get('accounts_start', '')) Settings.set('accounts_start', Util.today());
     Settings.set('schema_version', SCHEMA_VERSION);
