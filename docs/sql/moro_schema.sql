@@ -205,7 +205,8 @@ CREATE TABLE requests (                      -- department requests to the store
 CREATE TABLE request_lines (
   request_id text NOT NULL REFERENCES requests(request_id), line_no integer NOT NULL,
   item_id text NOT NULL REFERENCES items(item_id), qty numeric(16,6) NOT NULL, unit text, issued_qty numeric(16,6) NOT NULL DEFAULT 0,
-  movement_id text REFERENCES movements(movement_id), wait text, reason text,
+  movement_id text,                          -- the movements that gave it, separated by spaces
+  wait text, reason text,
   PRIMARY KEY (request_id, line_no)
 );
 
@@ -286,13 +287,16 @@ CREATE INDEX orders_status_idx ON orders (status);
 CREATE TABLE order_items (
   order_id text NOT NULL REFERENCES orders(order_id), line_no integer NOT NULL, item_id text REFERENCES items(item_id), description text,
   qty numeric(16,6), unit text, approved_qty numeric(16,6), status text, received_qty numeric(16,6),
-  short_reason text, short_note text, short_decision text, price numeric(14,4), dept text REFERENCES parties(party_id),
+  short_reason text, short_note text, short_decision text, price numeric(14,4),
+  dept text,                                 -- a department (P…) or PURCHASE (bought by purchasing): no link
   photos text[] NOT NULL DEFAULT '{}', purchase text,
   PRIMARY KEY (order_id, line_no)
 );
 
 CREATE TABLE shop_order_lines (              -- what each store / department prepares for the orders
-  line_id text PRIMARY KEY, order_id text NOT NULL REFERENCES orders(order_id), order_no text, order_item_id text,
+  line_id text PRIMARY KEY,
+  order_id text NOT NULL,                    -- a MORO order (O…) or a Masar order (ORD…): no link
+  order_no text, order_item_id text,
   shop_party_id text REFERENCES parties(party_id), item_id text REFERENCES items(item_id), description text, dept text,
   qty numeric(16,6), unit text, reserved_qty numeric(16,6) NOT NULL DEFAULT 0, handed_qty numeric(16,6) NOT NULL DEFAULT 0,
   returned_qty numeric(16,6) NOT NULL DEFAULT 0, status text, reason text, note text, approved boolean, deadline text, direct boolean,
