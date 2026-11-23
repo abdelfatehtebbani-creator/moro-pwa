@@ -567,3 +567,15 @@ test('a raw material returned by a department: the stock goes up; only to a depa
   assert.equal(bal('I0001'), 7);
   assert.equal(g.api('movements.save', { movements: [{ kind: 'DEPT_RETURN', date: TODAY, party_id: 'P002', item_id: 'I0001', qty: 1, unit: 'BAG' }] }, tok.storekeeper).error.code, 'party_not_section');
 });
+
+test('export for the move to PostgreSQL: the admin only, page by page, nothing changed', () => {
+  const { g, tok } = env();
+  assert.equal(g.api('admin.export', { table: 'Items' }, tok.storekeeper).error.code, 'forbidden');
+  assert.equal(g.api('admin.export', { table: 'Nope' }, tok.admin).error.code, 'not_found');
+  const all = g.api('admin.exportTables', {}, tok.admin).data;
+  const items = all.find((t) => t.table === 'Items').rows;
+  const p1 = g.api('admin.export', { table: 'Items', limit: 1 }, tok.admin).data;
+  assert.equal(p1.total, items);
+  assert.equal(p1.rows.length, Math.min(1, items));
+  assert.ok(p1.columns.includes('item_id'));
+});
