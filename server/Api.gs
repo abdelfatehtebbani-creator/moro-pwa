@@ -140,6 +140,8 @@ var ROUTES = {
   'hr.empList':       function (s) { return HrFile.list(s); },
   'hr.empLink':       function (s, p) { return HrFile.link(s, p); },
   'hr.empUsers':      function () { return HrFile.users(); },
+  'admin.export':     function (s, p) { return Export.table(s, p); },
+  'admin.exportTables': function () { return Export.tables(); },
   'settings.hrLive':  function (s, p) { return Hr.setLive(s, p); },
   'returns.create':   function (s, p) { return Returns.create(s, p); },
   'returns.decide':   function (s, p) { return Returns.decide(s, p); },
