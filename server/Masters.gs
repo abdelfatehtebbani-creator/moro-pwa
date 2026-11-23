@@ -609,6 +609,18 @@ Masters.saveIssueDirect = function (session, p) {
   });
 };
 
+/** The address of MyFiles (the admin staff's app): a button opens it for the admin and HR. '' = no button. */
+Masters.saveMyFilesUrl = function (session, p) {
+  var url = Util.clean(p.url);
+  Util.require(!url || /^https?:\/\/[^\s]+$/.test(url), 'url_invalid');
+  return withLock(function () {
+    var before = Settings.get('myfiles_url', '');
+    Settings.set('myfiles_url', url);
+    Audit.log(session.user_id, 'settings_myfiles_url', 'Settings', 'myfiles_url', before, url);
+    return { url: url, version: Version.bump() };
+  });
+};
+
 Masters.saveIdle = function (session, p) {
   var m = Util.num(p.minutes);
   Util.require(m !== null && m >= 0 && m <= 240 && Math.round(m) === m, 'idle_minutes_invalid');
