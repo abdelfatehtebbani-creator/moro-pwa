@@ -218,6 +218,8 @@ var ROUTES = {
 var PUBLIC = {
   'ping':        function () { return { api: API_VERSION, setup_needed: Repo.all('Users').length === 0, today: Util.today(), no_pin: Auth.noPin() }; },
   'auth.login':  function (p) { return Auth.login(p); },
+  // opened from MyFiles with a one-time ticket: only the PostgreSQL server (moro-next) reads tickets
+  'auth.sso':    function () { throw new AppError('sso_unavailable'); },
   'auth.setup':  function (p) { return withLock(function () { return Auth.setup(p); }); },
   // the shared device in the factory: its people (the device key, no session)
   'kiosk.users': function (p) { return Kiosk.users(p); },
