@@ -66,8 +66,11 @@ var Cash = {
     Util.require(s, 'not_found');
     Util.require(Perm.has(session, 'cash.decide') || Cash.sees(session, s), 'forbidden');
     var lines = Repo.all('CashLines').filter(function (x) { return x.sheet_id === s.sheet_id; })
-      .sort(function (a, b) { return Number(a.line) - Number(b.line); });
-    return { sheet: s, lines: lines, balance: Cash.balance(s.sheet_id) };
+      .sort(function (a, b) { return Number(a.line) - Number(b.line); })
+      // the supplier's name and the writer's name (MyFiles shows the sheet without MORO's lists)
+      .map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; }); var pt = x.party_id ? Repo.find('Parties', 'party_id', x.party_id) : null; o.party_name = pt ? pt.name : ''; return o; });
+    var w = Repo.find('Users', 'user_id', s.created_by) || {};
+    return { sheet: s, lines: lines, balance: Cash.balance(s.sheet_id), writer: w.display_name || s.created_by };
   },
 
   /**
