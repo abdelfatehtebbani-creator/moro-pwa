@@ -112,6 +112,7 @@ var ROUTES = {
   'shifts.receive':   function (s, p) { return Takings.receive(s, p); },
   'report.takings':   function (s, p) { return Takings.list(s, p); },
   'sales.list':       function (s, p) { return Sales.list(s, p); },
+  'sales.day':        function (s, p) { Util.require(Util.isDate(String(p.date || '')), 'date_invalid'); return Sales.day(s, p); },
   'sales.save':       function (s, p) { return Sales.save(s, p); },
   'sales.decide':     function (s, p) { return Sales.decide(s, p); },
   'sales.setChannels': function (s, p) { return Sales.setChannels(s, p); },
