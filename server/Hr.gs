@@ -52,6 +52,8 @@ var Hr = {
       var d = Repo.find('Parties', 'party_id', r.dept_id);
       out.dept_name = d ? d.name : '';
     }
+    // the answers HR may give while it waits (MyFiles' Tasks shows them as buttons)
+    out.answers = r.status === 'pending' ? HR_ANSWERS(r) : [];
     // the ID card number stays on the server (HR sees it in MyFiles)
     delete out.emp_qid;
     delete out.client_id;
