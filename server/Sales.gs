@@ -61,7 +61,8 @@ var Sales = {
   view: function (r) {
     var ch = {};
     try { ch = JSON.parse(r.channels || '{}'); } catch (e) { ch = {}; }
-    return { day_id: r.day_id, date: r.date, shop_party_id: r.shop_party_id, cash: Number(r.cash) || 0, channels: ch, total: Number(r.total) || 0,
+    var shop = Repo.find('Parties', 'party_id', r.shop_party_id) || {};
+    return { day_id: r.day_id, date: r.date, shop_party_id: r.shop_party_id, shop_name: shop.name || r.shop_party_id, cash: Number(r.cash) || 0, channels: ch, total: Number(r.total) || 0,
       status: r.status, note: r.note || '', return_note: r.return_note || '', submitted_at: r.submitted_at || '', decided_at: r.decided_at || '',
       mgr_note: r.mgr_note || '' };
   },
@@ -74,7 +75,7 @@ var Sales = {
       return Repo.all('Parties').filter(function (x) { return x.kind === 'shop' && x.active === true; }).map(function (x) {
         var r = rows.filter(function (y) { return y.shop_party_id === x.party_id; })[0];
         var c = Sales.cashOf(x.party_id, p.date);
-        var v = r ? Sales.view(r) : { day_id: '', date: p.date, shop_party_id: x.party_id, cash: c.cash, channels: {}, total: c.cash, status: '', note: '', return_note: '' };
+        var v = r ? Sales.view(r) : { day_id: '', date: p.date, shop_party_id: x.party_id, shop_name: x.name, cash: c.cash, channels: {}, total: c.cash, status: '', note: '', return_note: '' };
         // a sheet not sent yet follows the shifts; a sent one keeps the cash it was sent with
         if (!r || r.status === 'draft' || r.status === 'returned') v.cash = c.cash;
         v.not_received = c.not_received;
@@ -84,6 +85,13 @@ var Sales = {
     return Repo.all('DailySales').filter(function (r) {
       return (!p.from || r.date >= p.from) && (!p.to || r.date <= p.to) && (!p.status || r.status === p.status);
     }).map(Sales.view).sort(function (a, b) { return a.date === b.date ? String(a.shop_party_id).localeCompare(String(b.shop_party_id)) : a.date < b.date ? 1 : -1; });
+  },
+
+  /** A day's sheets with the channels each shop takes (MyFiles' accountant screen). p: {date} */
+  day: function (session, p) {
+    var chans = Sales.channels().filter(function (c) { return c.active; });
+    return { date: p.date, channels: chans.map(function (c) { return { id: c.id, name_ar: c.name_ar, name_en: c.name_en, shops: c.shops }; }),
+      shops: Sales.list(session, { date: p.date }) };
   },
 
   /** The accountant. p: {date, shop_party_id, channels: {id: amount}, note, submit, client_id}. */

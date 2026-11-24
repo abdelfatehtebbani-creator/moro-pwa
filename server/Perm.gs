@@ -121,7 +121,7 @@ var CAPS = (function () {
     'accounts.lpo':      ['nav.accounts', 'accounts.lpo', 'see_prices'],
     // the cash each cashier collected in a shift, received by the accountant
     // the daily sales sheet of each shop: the accountant writes and sends it, the admin approves it
-    'accounts.sales':    ['nav.accounts', 'sales.list', 'sales.save', 'see_prices'],
+    'accounts.sales':    ['nav.accounts', 'sales.list', 'sales.day', 'sales.save', 'see_prices'],
     'accounts.salesApprove': ['nav.accounts', 'sales.list', 'sales.decide', 'see_prices'],
     'accounts.takings':  ['nav.accounts', 'shifts.list', 'shifts.receive', 'see_prices'],
     'accounts.pay':      ['nav.accounts', 'accounts.pay', 'accounts.void', 'see_prices'],
