@@ -114,17 +114,17 @@ var CAPS = (function () {
     // the accounts of the suppliers and shops: money, so prices are seen
     // one leaf per tab of the accounts screen
     // the opening balances of the suppliers and shops (the accountant), and the day the accounts start (the admin)
-    'accounts.opening':  ['nav.accounts', 'accounts.openings', 'accounts.setOpening', 'see_prices'],
+    'accounts.opening':  ['nav.accounts', 'accounts.openings', 'accounts.setOpening', 'see_prices', 'accounts.parties'],
     'accounts.start':    ['nav.accounts', 'accounts.openings', 'accounts.setStart', 'see_prices'],
-    'accounts.balances': ['nav.accounts', 'accounts.balances', 'see_prices'],
-    'accounts.statement': ['nav.accounts', 'accounts.statement', 'see_prices'],
-    'accounts.lpo':      ['nav.accounts', 'accounts.lpo', 'see_prices'],
+    'accounts.balances': ['nav.accounts', 'accounts.balances', 'see_prices', 'accounts.parties'],
+    'accounts.statement': ['nav.accounts', 'accounts.statement', 'see_prices', 'accounts.parties'],
+    'accounts.lpo':      ['nav.accounts', 'accounts.lpo', 'see_prices', 'accounts.parties'],
     // the cash each cashier collected in a shift, received by the accountant
     // the daily sales sheet of each shop: the accountant writes and sends it, the admin approves it
     'accounts.sales':    ['nav.accounts', 'sales.list', 'sales.day', 'sales.save', 'see_prices'],
     'accounts.salesApprove': ['nav.accounts', 'sales.list', 'sales.decide', 'see_prices'],
     'accounts.takings':  ['nav.accounts', 'shifts.list', 'shifts.receive', 'see_prices'],
-    'accounts.pay':      ['nav.accounts', 'accounts.pay', 'accounts.void', 'see_prices'],
+    'accounts.pay':      ['nav.accounts', 'accounts.pay', 'accounts.void', 'see_prices', 'accounts.parties'],
     'invoices.manage':   ['nav.invoices', 'invoices.list', 'invoices.get', 'invoices.create', 'orders.list'],
     'shop.hand':         ['nav.shoporders', 'shop.list', 'shop.hand', 'kind.ISSUE', 'trips.direct', 'trips.drivers'],
     'shop.unavailable':  ['shop.unavailable'],

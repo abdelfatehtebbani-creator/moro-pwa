@@ -138,6 +138,12 @@ var Accounts = {
     return r && Number(r.amount) ? { amount: Number(r.amount), note: r.note || '' } : null;
   },
 
+  /** The active suppliers and shops (names only: the lists of MyFiles' accounts screens). */
+  parties: function () {
+    return Repo.all('Parties').filter(function (x) { return (x.kind === 'supplier' || x.kind === 'shop') && x.active === true; })
+      .map(function (x) { return { party_id: x.party_id, name: x.name, kind: x.kind }; });
+  },
+
   /** Every supplier and shop with its opening balance (0 when none written). */
   openings: function () {
     return { start: Accounts.start(), parties: Repo.all('Parties').filter(function (x) { return (x.kind === 'supplier' || x.kind === 'shop') && x.active === true; })
