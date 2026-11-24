@@ -106,6 +106,7 @@ var ROUTES = {
   'accounts.void':    function (s, p) { return Accounts.void(s, p); },
   'accounts.lpo':     function (s, p) { return Accounts.lpoMatch(s, p); },
   'accounts.openings': function () { return Accounts.openings(); },
+  'accounts.parties': function () { return Accounts.parties(); },
   'accounts.setOpening': function (s, p) { return Accounts.setOpening(s, p); },
   'accounts.setStart': function (s, p) { return Accounts.setStart(s, p); },
   'shifts.list':      function (s, p) { return Takings.list(s, p); },
