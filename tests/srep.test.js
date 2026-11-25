@@ -25,3 +25,20 @@ test('server reports: the tick decides; stock value at the last purchase price; 
   assert.equal(g.api('report.build', { id: 'takings', from: '2026-11-10', to: '2026-11-01' }, admin).error.code, 'dates_invalid');
   for (const id of ['takings', 'salesChannels', 'losses', 'margin']) assert.equal(g.api('report.build', { id, from: '2026-11-01', to: '2026-11-30' }, admin).ok, true, id);
 });
+
+test('purchase orders: a reader only (the accountant) sees every order once sent, never a draft; the writer sees their own', () => {
+  const g = createGas();
+  g.seed('Parties', [{ party_id: 'P001', name: 'Supplier A', kind: 'supplier', active: true }]);
+  g.api('auth.setup', { username: 'admin', display_name: 'Admin', pin: '1234' });
+  const admin = g.api('auth.login', { username: 'admin', pin: '1234' }).data.token;
+  for (const [u, role] of [['buyer', 'purchasing'], ['acc', 'accountant']]) g.api('users.save', { username: u, display_name: u, role, pin: '5555' }, admin);
+  const buyer = g.api('auth.login', { username: 'buyer', pin: '5555' }).data.token, acc = g.api('auth.login', { username: 'acc', pin: '5555' }).data.token;
+  const line = [{ description: 'Sugar', qty: 2, unit: 'BAG', price: 50 }];
+  g.api('lpo.save', { date: '2026-11-20', party_id: 'P001', lines: line }, buyer);
+  g.api('lpo.save', { date: '2026-11-21', party_id: 'P001', lines: line, submit: true }, buyer);
+  const seen = g.api('lpo.list', {}, acc).data.lpos;
+  assert.deepEqual(seen.map((l) => l.status), ['submitted']);
+  const one = g.api('lpo.get', { lpo_id: seen[0].lpo_id }, acc).data;
+  assert.deepEqual([one.party_name, one.lines.length], ['Supplier A', 1]);
+  assert.equal(g.api('lpo.list', {}, buyer).data.lpos.length, 2);
+});
