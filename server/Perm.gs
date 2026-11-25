@@ -185,7 +185,7 @@ var CAPS = (function () {
     'hr.decide':         ['nav.hr', 'hr.list', 'hr.decide', 'pen.people', 'pen.add', 'pen.list', 'pen.review', 'pen.decide', 'pen.setCategories', 'pen.categories'],
     'hr.dept_view':      ['nav.hr', 'hr.list', 'hr.seen', 'pen.list'],
     // the employees list (a copy of MyFiles'): uploaded and linked to the accounts
-    'hr.employees':      ['nav.hr', 'hr.empImport', 'hr.empList', 'hr.empLink', 'hr.empUsers'],
+    'hr.employees':      ['nav.hr', 'hr.empList', 'hr.empLink', 'hr.empUsers'],
     // a department head, food safety, production: propose a penalty, HR issues it
     'hr.penalty_propose': ['nav.hr', 'pen.people', 'pen.add', 'pen.list', 'hr.penalty_propose', 'pen.categories'],
     // maintenance: report a fault; the team's work (receive, answer, money, expenses, equipment); the accountant's money; the view of all

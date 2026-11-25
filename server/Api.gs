@@ -141,7 +141,6 @@ var ROUTES = {
   'pen.setCategories': function (s, p) { return Penalties.setCategories(s, p); },
   'hr.seenMine':      function (s) { return Hr.seenMine(s); },
   'hr.myFile':        function (s) { return HrFile.mine(s); },
-  'hr.empImport':     function (s, p) { return HrFile.importRows(s, p); },
   'hr.empList':       function (s) { return HrFile.list(s); },
   'hr.empLink':       function (s, p) { return HrFile.link(s, p); },
   'hr.empUsers':      function () { return HrFile.users(); },

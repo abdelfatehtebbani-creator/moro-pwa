@@ -1,9 +1,9 @@
 /**
  * HrFile.gs – "My file": each employee sees their own HR data (documents and their expiry, joining date).
  *
- *   The data is a copy of MyFiles' employees list (its Excel export), uploaded by HR; MyFiles stays the
- *   source. After the merge it is read from MyFiles directly. An employee sees only their own row: their
- *   account is linked to the row by the worker's ID card number (QID), or by HR by hand. No salary here.
+ *   The data is MyFiles' own employees list: the PostgreSQL server reads it from MyFiles directly (the HrEmployees
+ *   sheet is MyFiles' table seen read-only; nothing is uploaded to MORO any more). An employee sees only their own
+ *   row: their account is linked to the row by the worker's ID card number (QID), or by HR by hand. No salary here.
  */
 var HrFile = {
   EMP_FIELDS: ['code', 'name', 'qid', 'qid_expiry', 'company', 'nationality', 'job', 'phone', 'passport_no', 'passport_expiry',
@@ -30,57 +30,11 @@ var HrFile = {
   /** The user's own file (null when not linked). */
   mine: function (session) {
     var e = HrFile.rowOf(session.user_id);
-    return { file: e ? HrFile.view(e) : null, updated_at: Settings.get('hr_emps_at', '') };
+    // read from MyFiles at the moment it is opened
+    return { file: e ? HrFile.view(e) : null, updated_at: Util.today() };
   },
 
-  date: function (v) {
-    var s = Util.clean(v);
-    if (!s) return '';
-    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-    var m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
-    if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
-    return '';
-  },
-
-  /** HR uploads MyFiles' employees export. p: {rows: [{code, name, qid, …}], apply}. Checked first, then saved. */
-  importRows: function (session, p) {
-    var rows = (p.rows || []).slice(0, 3000).map(function (r) {
-      var o = {};
-      HrFile.EMP_FIELDS.forEach(function (k) { o[k] = HrFile.DATES.indexOf(k) >= 0 ? HrFile.date(r[k]) : Util.clean(r[k]); });
-      o.qid = String(o.qid || '').replace(/\D/g, '');
-      return o;
-    }).filter(function (r) { return r.code && r.name; });
-    Util.require(rows.length, 'nothing_to_save');
-    var seenCode = {}, qids = {}, dupCodes = 0;
-    rows = rows.filter(function (r) { if (seenCode[r.code]) { dupCodes++; return false; } seenCode[r.code] = true; return true; });
-    rows.forEach(function (r) { if (r.qid) qids[r.qid] = (qids[r.qid] || 0) + 1; });
-    var cur = {};
-    Repo.all('HrEmployees').forEach(function (e) { cur[String(e.code)] = e; });
-    var out = { rows: rows.length, new_rows: rows.filter(function (r) { return !cur[r.code]; }).length,
-      gone: Object.keys(cur).filter(function (c) { return !seenCode[c] && cur[c].active !== false; }).length,
-      dup_qid: Object.keys(qids).filter(function (q) { return qids[q] > 1; }).length, dup_code: dupCodes, no_qid: rows.filter(function (r) { return !r.qid; }).length };
-    if (!p.apply) return out;
-    return withLock(function () {
-      var now = Util.nowIso();
-      var add = [];
-      rows.forEach(function (r) {
-        var row = {};
-        HrFile.EMP_FIELDS.forEach(function (k) { row[k] = r[k]; });
-        row.active = true; row.updated_at = now; row.updated_by = session.user_id;
-        if (cur[r.code]) Repo.update('HrEmployees', 'code', r.code, row); else add.push(row);
-      });
-      if (add.length) Repo.append('HrEmployees', add);
-      // no longer in the list: kept, marked inactive (MyFiles is the source; nothing is deleted here)
-      Object.keys(cur).forEach(function (c) { if (!seenCode[c] && cur[c].active !== false) Repo.update('HrEmployees', 'code', c, { active: false, updated_at: now, updated_by: session.user_id }); });
-      Settings.set('hr_emps_at', now);
-      Audit.log(session.user_id, 'hr_employees_import', 'HrEmployees', '', null, { rows: rows.length, new_rows: out.new_rows, gone: out.gone });
-      out.linked = HrFile.list(session).filter(function (e) { return e.user_id; }).length;
-      out.version = Version.bump();
-      return out;
-    });
-  },
-
-  /** HR: every employee of the copy, with the account linked to them. */
+  /** HR: every employee (MyFiles' list), with the account linked to them. */
   list: function (session) {
     // every active account, the developer's too (they may be an employee as well)
     var users = Repo.all('Users').filter(function (u) { return u.active === true; });
