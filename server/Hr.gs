@@ -51,6 +51,9 @@ var Hr = {
       out.seen_name = names[r.head_seen_by] || '';
       var d = Repo.find('Parties', 'party_id', r.dept_id);
       out.dept_name = d ? d.name : '';
+      // the employee's code in MyFiles' list (an approved leave is recorded on their MyFiles file)
+      var e = HrFile.rowOf(r.user_id);
+      out.emp_code = e ? String(e.code) : '';
     }
     // the answers HR may give while it waits (MyFiles' Tasks shows them as buttons)
     out.answers = r.status === 'pending' ? HR_ANSWERS(r) : [];
