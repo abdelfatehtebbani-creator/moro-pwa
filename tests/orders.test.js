@@ -596,7 +596,11 @@ test('daily sales: cash from the shifts, other channels by the accountant, sent 
   const day = g.api('sales.list', { date: today }, tok.acc).data.find((x) => x.shop_party_id === 'P002');
   assert.deepEqual([day.cash, day.not_received], [500, 1]);
   assert.equal(g.api('sales.save', { date: today, shop_party_id: 'P002', channels: { qlub: 10 } }, tok.acc).error.code, 'channel_invalid', 'qlub is not this shop\'s');
-  const sent = g.api('sales.save', { date: today, shop_party_id: 'P002', channels: { card: 300, talabat: 120 }, submit: true }, tok.acc).data.day;
+  // sending needs every channel of the shop written (0 when nothing came through it)
+  const miss = g.api('sales.save', { date: today, shop_party_id: 'P002', channels: { card: 300, talabat: 120 }, submit: true }, tok.acc).error;
+  assert.equal(miss.code, 'sales_channel_missing');
+  assert.equal(g.rows('DailySales').length, 0, 'nothing sent');
+  const sent = g.api('sales.save', { date: today, shop_party_id: 'P002', channels: { card: 300, talabat: 120, snoonu: 0, keeta: 0 }, submit: true }, tok.acc).data.day;
   assert.deepEqual([sent.status, sent.total], ['submitted', 920]);
   assert.equal(g.api('sales.save', { date: today, shop_party_id: 'P002', channels: { card: 1 } }, tok.acc).error.code, 'sales_locked');
   assert.deepEqual(g.api('data.bootstrap', {}, tok.admin).data.decisions.map((d) => d.key), ['sales']);
@@ -626,7 +630,7 @@ test('a shop account: invoices against its approved daily sales; payments are th
   assert.equal(g.api('accounts.pay', { client_id: 'x', party_id: 'P002', date: '2026-11-01', amount: 10, method: 'cash' }, tok.acc).error.code, 'party_invalid');
   g.api('orders.shiftEnd', { amount: 400 }, tok.cashier);
   const today = JSON.parse(g.run('JSON.stringify(Util.today())'));
-  const d = g.api('sales.save', { date: today, shop_party_id: 'P002', channels: { card: 100 }, submit: true }, tok.acc).data.day;
+  const d = g.api('sales.save', { date: today, shop_party_id: 'P002', channels: { card: 100, snoonu: 0, keeta: 0, talabat: 0 }, submit: true }, tok.acc).data.day;
   g.api('sales.decide', { day_id: d.day_id, ok: true }, tok.admin);
   const s = g.api('accounts.statement', { party_id: 'P002' }, tok.acc).data;
   assert.deepEqual(s.lines.map((e) => [e.kind, e.credit]), [['daily_sales', 500]]);
