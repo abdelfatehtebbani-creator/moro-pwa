@@ -99,6 +99,8 @@ var ROUTES = {
   'batches.save':     function (s, p) { return BatchRec.save(s, p); },
   'branches.note':    function (s, p) { return Branches.note(s, p); },
   'report.losses':    function (s, p) { return Finance.losses(s, p); },
+  // the accountant's reports built on the server (MyFiles); each checks its own report tick
+  'report.build':     function (s, p) { return SRep.build(s, p); },
   'report.margin':    function (s, p) { return Finance.margin(s, p); },
   'accounts.statement': function (s, p) { return Accounts.statement(s, p); },
   'accounts.balances': function () { return Accounts.balances(); },
