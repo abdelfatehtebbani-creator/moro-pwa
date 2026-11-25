@@ -182,12 +182,12 @@ var CAPS = (function () {
     'coffee.view':       ['nav.coffee', 'coffee.list'],
     'coffee.pack':       ['nav.coffee', 'coffee.list', 'coffee.pack', 'coffee.roastStart', 'coffee.roastFinish', 'coffee.packBags', 'kind.PROD_CONSUME', 'kind.PROD_OUTPUT', 'coffee.defaults'],
     // HR answers the employees' requests; a department head sees their departments' requests (information only)
-    'hr.decide':         ['nav.hr', 'hr.list', 'hr.decide', 'pen.people', 'pen.add', 'pen.list', 'pen.review', 'pen.decide', 'pen.setCategories'],
+    'hr.decide':         ['nav.hr', 'hr.list', 'hr.decide', 'pen.people', 'pen.add', 'pen.list', 'pen.review', 'pen.decide', 'pen.setCategories', 'pen.categories'],
     'hr.dept_view':      ['nav.hr', 'hr.list', 'hr.seen', 'pen.list'],
     // the employees list (a copy of MyFiles'): uploaded and linked to the accounts
     'hr.employees':      ['nav.hr', 'hr.empImport', 'hr.empList', 'hr.empLink', 'hr.empUsers'],
     // a department head, food safety, production: propose a penalty, HR issues it
-    'hr.penalty_propose': ['nav.hr', 'pen.people', 'pen.add', 'pen.list', 'hr.penalty_propose'],
+    'hr.penalty_propose': ['nav.hr', 'pen.people', 'pen.add', 'pen.list', 'hr.penalty_propose', 'pen.categories'],
     // maintenance: report a fault; the team's work (receive, answer, money, expenses, equipment); the accountant's money; the view of all
     'maint.report':      ['nav.maint', 'maint.places', 'maint.create', 'maint.list', 'maint.confirm'],
     'maint.manage':      ['nav.maint', 'maint.places', 'maint.create', 'maint.list', 'maint.confirm', 'maint.act', 'maint.askMoney', 'maint.expense', 'maint.saveAsset', 'maint.setFaults', 'maint.manage'],

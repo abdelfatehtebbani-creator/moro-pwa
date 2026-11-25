@@ -130,6 +130,7 @@ var ROUTES = {
   'hr.decide':        function (s, p) { return Hr.decide(s, p); },
   'hr.cancel':        function (s, p) { return Hr.cancel(s, p); },
   'pen.people':       function (s) { return Penalties.people(s); },
+  'pen.categories':   function () { return Penalties.categories(); },
   'pen.add':          function (s, p) { return Penalties.add(s, p); },
   'pen.mine':         function (s) { return Penalties.mine(s); },
   'pen.list':         function (s) { return Penalties.list(s); },
