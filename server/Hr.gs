@@ -180,6 +180,29 @@ var Hr = {
     });
   },
 
+  /** The approved advances, paid or not (the accountant pays them from MyFiles with a cash voucher). */
+  advances: function (session) {
+    var names = Hr.names();
+    return Repo.all('HrRequests').filter(function (r) { return r.kind === 'advance' && r.status === 'approved'; })
+      .slice(-300).reverse().map(function (r) { var v = Hr.view(r, names); v.paid_at = r.paid_at || ''; v.paid_ref = r.paid_ref || ''; return v; });
+  },
+
+  /** An approved advance was paid (its cash voucher number). p: {request_id, ref} */
+  advancePaid: function (session, p) {
+    var ref = Util.clean(p.ref).slice(0, 40);
+    Util.require(ref, 'hr_note_required');
+    return withLock(function () {
+      var r = Repo.find('HrRequests', 'request_id', String(p.request_id || ''));
+      Util.require(r && r.kind === 'advance' && r.status === 'approved', 'not_found');
+      Util.require(!r.paid_at, 'hr_already_paid');
+      Repo.update('HrRequests', 'request_id', r.request_id, { paid_at: Util.nowIso(), paid_by: session.user_id, paid_ref: ref });
+      Audit.log(session.user_id, 'hr_advance_paid', 'HrRequests', r.request_id, null, { ref: ref, amount: r.amount });
+      Push.toUsers([r.user_id], { ar: { title: 'صُرفت سلفتك', body: (Number(r.amount) || 0) + ' ر.ق – ' + ref }, en: { title: 'Your advance was paid', body: 'QR ' + (Number(r.amount) || 0) + ' – ' + ref }, page: 'hr', badge: 1 });
+      var v = Hr.view(Repo.find('HrRequests', 'request_id', r.request_id), Hr.names());
+      return { request: v, version: Version.bump() };
+    });
+  },
+
   /** The requester withdraws a request not answered yet. p: {request_id} */
   cancel: function (session, p) {
     Hr.requireLive();

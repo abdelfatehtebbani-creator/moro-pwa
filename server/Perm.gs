@@ -124,7 +124,7 @@ var CAPS = (function () {
     'accounts.sales':    ['nav.accounts', 'sales.list', 'sales.day', 'sales.save', 'see_prices'],
     'accounts.salesApprove': ['nav.accounts', 'sales.list', 'sales.decide', 'see_prices'],
     'accounts.takings':  ['nav.accounts', 'shifts.list', 'shifts.receive', 'see_prices'],
-    'accounts.pay':      ['nav.accounts', 'accounts.pay', 'accounts.void', 'see_prices', 'accounts.parties'],
+    'accounts.pay':      ['nav.accounts', 'accounts.pay', 'accounts.void', 'see_prices', 'accounts.parties', 'hr.advances', 'hr.advancePaid', 'pen.deductions'],
     'invoices.manage':   ['nav.invoices', 'invoices.list', 'invoices.get', 'invoices.create', 'orders.list'],
     'shop.hand':         ['nav.shoporders', 'shop.list', 'shop.hand', 'kind.ISSUE', 'trips.direct', 'trips.drivers'],
     'shop.unavailable':  ['shop.unavailable'],
@@ -182,7 +182,7 @@ var CAPS = (function () {
     'coffee.view':       ['nav.coffee', 'coffee.list'],
     'coffee.pack':       ['nav.coffee', 'coffee.list', 'coffee.pack', 'coffee.roastStart', 'coffee.roastFinish', 'coffee.packBags', 'kind.PROD_CONSUME', 'kind.PROD_OUTPUT', 'coffee.defaults'],
     // HR answers the employees' requests; a department head sees their departments' requests (information only)
-    'hr.decide':         ['nav.hr', 'hr.list', 'hr.decide', 'pen.people', 'pen.add', 'pen.list', 'pen.review', 'pen.decide', 'pen.setCategories', 'pen.categories'],
+    'hr.decide':         ['nav.hr', 'hr.list', 'hr.decide', 'pen.people', 'pen.add', 'pen.list', 'pen.review', 'pen.decide', 'pen.setCategories', 'pen.categories', 'pen.deductions'],
     'hr.dept_view':      ['nav.hr', 'hr.list', 'hr.seen', 'pen.list'],
     // the employees list (a copy of MyFiles'): uploaded and linked to the accounts
     'hr.employees':      ['nav.hr', 'hr.empList', 'hr.empLink', 'hr.empUsers'],

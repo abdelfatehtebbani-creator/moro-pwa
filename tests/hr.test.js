@@ -195,3 +195,28 @@ test('the HR role: answers the requests and penalties, links the employees; noth
   const r = g.api('hr.create', { kind: 'doc', type: 'work_cert' }, worker).data.request;
   assert.equal(g.api('hr.decide', { request_id: r.request_id, status: 'ready' }, hr).data.request.status, 'ready');
 });
+
+test('advances and deductions: the accountant sees the approved advances and marks one paid once; the month\'s penalties that stand', () => {
+  const { g, admin, worker } = env();
+  g.api('users.save', { username: 'acc', display_name: 'Acc', role: 'accountant', pin: '6666' }, admin);
+  const acc = g.api('auth.login', { username: 'acc', pin: '6666' }).data.token;
+  const r = g.api('hr.create', { kind: 'advance', type: 'advance', amount: 500, reason: 'rent' }, worker);
+  assert.equal(r.ok, true, JSON.stringify(r.error));
+  const id = r.data.request.request_id;
+  assert.deepEqual(g.api('hr.advances', {}, acc).data, [], 'not approved yet');
+  g.api('hr.decide', { request_id: id, status: 'approved' }, admin);
+  const list = g.api('hr.advances', {}, acc).data;
+  assert.deepEqual([list.length, list[0].paid_at], [1, '']);
+  assert.equal(g.api('hr.advancePaid', { request_id: id, ref: 'CPV-2026-0007' }, worker).error.code, 'forbidden');
+  assert.equal(g.api('hr.advancePaid', { request_id: id, ref: 'CPV-2026-0007' }, acc).ok, true);
+  assert.equal(g.api('hr.advancePaid', { request_id: id, ref: 'CPV-2026-0008' }, acc).error.code, 'hr_already_paid');
+  assert.equal(g.api('hr.advances', {}, acc).data[0].paid_ref, 'CPV-2026-0007');
+  // the month's deductions
+  const people = g.api('pen.people', {}, admin).data;
+  const who = people.find((x) => x.name === 'worker') || people[0];
+  g.api('pen.add', { user_id: who.user_id, date: JSON.parse(g.run('JSON.stringify(Util.today())')), reason: 'late', amount: 50, category: g.api('pen.categories', {}, admin).data[0] }, admin);
+  const month = JSON.parse(g.run('JSON.stringify(Util.today().slice(0, 7))'));
+  const d = g.api('pen.deductions', { month }, acc).data;
+  assert.deepEqual([d.rows.length, d.rows[0].amount, d.rows[0].stands], [1, 50, false], 'issued today: still open to an objection');
+  assert.equal(g.api('pen.deductions', { month: '2026-13' }, acc).error.code, 'date_invalid');
+});
