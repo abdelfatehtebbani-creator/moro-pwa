@@ -111,6 +111,11 @@ var Sales = {
       Util.require(a !== null && a >= 0, 'amount_invalid', k);
       ch[k] = Util.round(a);
     });
+    // sending: every channel of the shop is written, 0 when nothing came through it (an empty one is not sent by mistake)
+    if (p.submit === true) {
+      var missing = Sales.channels().filter(function (c) { return c.active && (!c.shops.length || c.shops.indexOf(shop.party_id) >= 0) && ch[c.id] === undefined; });
+      Util.require(!missing.length, 'sales_channel_missing', missing.map(function (c) { return c.name_ar || c.name_en || c.id; }).join('، '));
+    }
     return withLock(function () {
       var cur = Repo.all('DailySales').filter(function (r) { return r.date === date && r.shop_party_id === shop.party_id; })[0];
       Util.require(!cur || cur.status === 'draft' || cur.status === 'returned', 'sales_locked', cur ? cur.status : '');
