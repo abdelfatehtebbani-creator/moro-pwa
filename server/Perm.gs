@@ -8,7 +8,7 @@
  * Lists saved before the tree (receive, issue, masters…) are read through OLD_CAPS.
  * Every server action is checked once in the router; the finer rules (own records, stores…) in the services.
  */
-var ALL_ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'section_head', 'driver', 'fleet', 'hr', 'maintenance'];
+var ALL_ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'section_head', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
 
 /** Actions every signed-in user may call. */
 var BASE_PERMS = ['push.flush', 'photos.get', 'auth.me', 'report.build', 'auth.changePin', 'data.bootstrap', 'data.version', 'movements.query', 'requests.list', 'push.register', 'push.unregister',
@@ -258,6 +258,8 @@ var ROLE_CAPS = {
   hr:          ['hr.decide', 'hr.employees'],
   // the maintenance team (one shared account to begin with)
   maintenance: ['maint.manage'],
+  // a department's helper: asks the store for the department (a worker who opened their own account as a helper)
+  assistant:   ['requests.view', 'requests.create'],
   section_head: ['shop.view', 'shop.hand', 'shop.unavailable', 'production.view', 'production.post', 'hr.dept_view', 'hr.penalty_propose', 'maint.report'],
   // the general manager: their screen only, nothing to change
   pdg:         ['exec.view', 'maint.view'],
