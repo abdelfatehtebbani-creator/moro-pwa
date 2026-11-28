@@ -74,7 +74,7 @@ var Workers = {
       var ch = { qid_hash: h, qid: qid, name: name, job: job, kind: Workers.jobOf(job) };
       Repo.update('Workers', 'qid_hash', w.qid_hash, ch);
       // a worker with an account: its rights follow the job
-      if (w.user_id && ch.kind !== w.kind) Repo.update('Users', 'user_id', w.user_id, { caps: (WORKER_JOBS[ch.kind] || WORKER_JOBS.assistant).join(',') });
+      if (w.user_id && ch.kind !== w.kind) Repo.update('Users', 'user_id', w.user_id, ch.kind === 'chef' ? { role: 'section_head', caps: WORKER_JOBS.chef.join(',') } : { role: 'assistant', caps: '' });
       Audit.log(session.user_id, 'worker_save', 'Workers', w.user_id || name, { name: w.name, job: w.job }, { name: name, job: job });
       return { id: h, version: Version.bump() };
     });
@@ -120,8 +120,9 @@ var Workers = {
       var w = Workers.find(p.qid);
       var dept = Repo.find('Parties', 'party_id', p.dept);
       Util.require(dept && dept.kind === 'section' && dept.active === true, 'party_not_section');
-      var u = Auth.createUser({ username: p.username, display_name: w.name, role: 'section_head', pin: p.pin }, 'self');
-      Repo.update('Users', 'user_id', u.user_id, { caps: (WORKER_JOBS[w.kind] || WORKER_JOBS.assistant).join(','), depts: dept.party_id });
+      var chef = w.kind === 'chef';
+      var u = Auth.createUser({ username: p.username, display_name: w.name, role: chef ? 'section_head' : 'assistant', pin: p.pin }, 'self');
+      Repo.update('Users', 'user_id', u.user_id, { caps: chef ? WORKER_JOBS.chef.join(',') : '', depts: dept.party_id });
       Repo.update('Workers', 'qid_hash', w.qid_hash, { user_id: u.user_id, registered_at: Util.nowIso() });
       Audit.log(u.user_id, 'worker_register', 'Users', u.user_id, null, { name: w.name, job: w.kind, dept: dept.party_id });
       return Auth.login({ username: p.username, pin: p.pin });
