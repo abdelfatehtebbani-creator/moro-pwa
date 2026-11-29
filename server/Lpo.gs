@@ -25,20 +25,27 @@ var Lpo = {
 
   list: function (session, p) {
     var all = Repo.all('LPOs');
-    // the purchasing officer sees their own; whoever approves sees all
-    if (!Perm.has(session, 'lpo.decide')) all = all.filter(function (l) { return l.created_by === session.user_id; });
+    // the purchasing officer sees their own; whoever approves sees all; a reader only (the accountant) every one sent
+    if (!Perm.has(session, 'lpo.decide')) all = all.filter(function (l) { return Lpo.sees(session, l); });
     if (p && p.status) all = all.filter(function (l) { return l.status === p.status; });
     all.sort(function (a, b) { return (Number(b.lpo_no) || 0) - (Number(a.lpo_no) || 0); });
     return { lpos: all.slice(0, 500), next_no: Lpo.nextNo(), pending: Repo.all('LPOs').filter(function (l) { return l.status === 'submitted'; }).length };
   },
 
+  /** Its writer sees an order; someone who only reads orders (no writing: the accountant) sees every order once sent. */
+  sees: function (session, l) {
+    if (l.created_by === session.user_id) return true;
+    return !Perm.has(session, 'lpo.save') && l.status !== 'draft' && l.status !== 'cancelled';
+  },
+
   get: function (session, p) {
     var l = Repo.find('LPOs', 'lpo_id', p.lpo_id);
     Util.require(l, 'not_found');
-    Util.require(Perm.has(session, 'lpo.decide') || l.created_by === session.user_id, 'forbidden');
+    Util.require(Perm.has(session, 'lpo.decide') || Lpo.sees(session, l), 'forbidden');
     var lines = Repo.all('LPOLines').filter(function (x) { return x.lpo_id === l.lpo_id; })
       .sort(function (a, b) { return Number(a.line) - Number(b.line); });
-    return { lpo: l, lines: lines };
+    var party = Repo.find('Parties', 'party_id', l.party_id) || {};
+    return { lpo: l, lines: lines, party_name: party.name || l.party_id };
   },
 
   /**

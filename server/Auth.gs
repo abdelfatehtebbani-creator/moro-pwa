@@ -5,7 +5,7 @@
  * secret kept in Script Properties (never in code). Tokens stay valid offline on the device;
  * every request re-checks that the user still exists, is active and has not changed PIN since.
  */
-var ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'section_head', 'driver', 'fleet'];
+var ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'section_head', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
 var TOKEN_DAYS = 30;
 var MAX_TRIES = 5;          // wrong PINs before a temporary lock
 var LOCK_MINUTES = 10;
@@ -56,7 +56,7 @@ var Auth = {
     if (u.pin_changed_ms && Number(parts[1]) < Number(u.pin_changed_ms)) throw new AppError('auth_expired');
     return { user_id: u.user_id, username: u.username, display_name: u.display_name, role: u.role,
              caps: Perm.capsOf(u), perms: Perm.permsOf(u), stores: Stores.ofUser(u), store_ops: Stores.opsOf(u),
-             shop: String(u.shop || ''), depts: Auth.deptsOf(u), branches: Branches.ofUser(u) };
+             shop: String(u.shop || ''), depts: Auth.deptsOf(u), branches: Branches.ofUser(u), myfiles_email: String(u.myfiles_email || '') };
   },
 
   /** Departments of a user row (sections whose shop-order lines they prepare). */
@@ -65,7 +65,7 @@ var Auth = {
   publicUser: function (u) {
     return { user_id: u.user_id, username: u.username, display_name: u.display_name, role: u.role, caps: Perm.capsOf(u),
              custom_caps: !!String(u.caps || '').trim(), stores: Stores.ofUser(u), store_ops: Stores.opsOf(u),
-             shop: String(u.shop || ''), depts: Auth.deptsOf(u), branches: Branches.ofUser(u), developer: u.developer === true, vehicle: String(u.vehicle || '') };
+             shop: String(u.shop || ''), depts: Auth.deptsOf(u), branches: Branches.ofUser(u), developer: u.developer === true, vehicle: String(u.vehicle || ''), myfiles_email: String(u.myfiles_email || '') };
   },
 
   /** First run only: creates the admin account when the Users sheet is empty. */
@@ -105,6 +105,19 @@ var Auth = {
    * project's script id, so the production project can never do it.
    */
   noPin: function () { return ScriptApp.getScriptId() === DEV_SCRIPT_ID; },
+
+  /**
+   * Opened from MyFiles: the MyFiles account (its email, read by the server from a one-time ticket – never sent
+   * by the app) opens the MORO account it is linked to. No link, or an inactive account: the usual sign-in.
+   */
+  ssoLogin: function (email) {
+    var mail = String(email || '').trim().toLowerCase();
+    var u = mail ? Repo.all('Users').filter(function (x) { return x.active === true && String(x.myfiles_email || '').toLowerCase() === mail; })[0] : null;
+    Util.require(u, 'sso_no_user');
+    Repo.update('Users', 'user_id', u.user_id, { last_login: Util.nowIso() });
+    Audit.log(u.user_id, 'login_myfiles', 'Users', u.user_id, null, null);
+    return { token: Auth.issueToken(u), user: Auth.publicUser(u) };
+  },
 
   login: function (p) {
     var username = Util.clean(p.username).toLowerCase();
@@ -176,6 +189,14 @@ var Auth = {
       changes.shop = shop;
     }
     if (p.developer !== undefined) changes.developer = p.developer === true;
+    // the user's MyFiles account (its email): MORO opens from MyFiles straight into this account
+    if (p.myfiles_email !== undefined) {
+      var mail = Util.clean(p.myfiles_email).toLowerCase();
+      Util.require(!mail || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail), 'email_invalid');
+      var owner = mail ? Repo.all('Users').filter(function (x) { return x.user_id !== u.user_id && String(x.myfiles_email || '').toLowerCase() === mail; })[0] : null;
+      Util.require(!owner, 'myfiles_email_taken', owner ? owner.display_name : '');
+      changes.myfiles_email = mail;
+    }
     // a driver's vehicle (its plate): offered on each of their trips
     if (p.vehicle !== undefined) changes.vehicle = Util.clean(p.vehicle).slice(0, 30);
     // a branch manager's shops

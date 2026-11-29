@@ -11,7 +11,8 @@ import { shrink, photoButton } from '../photos.js';
 
 // until the admin switches HR on, the screen is shown and nothing is sent (every button says so)
 const live = () => (Data.boot || {}).hr_live === true || (Data.settings || {}).hr_live === '1';
-const READS = ['hr.mine', 'hr.list', 'pen.mine', 'pen.list', 'pen.people'];
+// reading, and HR's copy of the employees list (My file works before the requests are switched on)
+const READS = ['hr.mine', 'hr.list', 'pen.mine', 'pen.list', 'pen.people', 'hr.myFile', 'hr.empList', 'hr.empLink', 'hr.empUsers'];
 function call(action, p) {
   if (live() || READS.includes(action)) return send(action, p);
   if (action === 'pen.seen' || action === 'hr.seenMine') return Promise.resolve({});
@@ -26,7 +27,8 @@ const DOC_TYPES = ['work_cert', 'salary_cert', 'experience_cert', 'to_whom', 're
 const PAPERS = ['work_cert', 'salary_cert', 'experience_cert', 'to_whom'];
 const ST_CLASS = { pending: 'soon', approved: 'in', ready: 'in', rejected: 'out', cancelled: 'low' };
 const PEN_CLASS = { proposed: 'soon', issued: 'out', objected: 'soon', kept: 'out', cancelled: 'low', dismissed: 'low' };
-let tab = 'new';
+let tab = 'me';
+let meTab = 'myfile';          // inside "My services": my file, a new request, my requests, my penalties
 let hrTab = 'pending';
 
 const typeName = (r) => (r.kind === 'advance' ? t('hr_advance') : t((r.kind === 'leave' ? 'hr_lt_' : 'hr_dt_') + r.type));
@@ -39,29 +41,40 @@ const catName = (c) => { const p = String(c || '').split('|').map((x) => x.trim(
 const closed = (r) => ['kept', 'cancelled', 'dismissed'].includes(r.status) || (r.status === 'issued' && !r.can_object);
 
 /** Opens the screen on a tab (the banners: a new penalty → My penalties, a request accepted → My requests). */
-export function openTab(name) { tab = name; if (location.hash === '#/hr') window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/hr'; }
+export function openTab(name) { if (['myfile', 'new', 'mine', 'penmine'].includes(name)) { tab = 'me'; meTab = name; } else tab = name; if (location.hash === '#/hr') window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/hr'; }
 
 export function render(root) {
   const decide = Data.can('hr.decide');
   const head = !decide && Data.can('hr.seen') && ((Data.user || {}).depts || []).length > 0;
   const penAll = decide || Data.can('hr.penalty_propose') || head;
-  const tabs = [['new', 'hr_tab_new'], ['mine', 'hr_tab_mine'], ['penmine', 'pen_tab_mine']].concat(head ? [['dept', 'hr_tab_dept']] : []).concat(decide ? [['hr', 'hr_tab_hr']] : [])
-    .concat(penAll ? [['pen', 'pen_tab']] : []);
-  if (!tabs.some(([k]) => k === tab)) tab = 'new';
+  // "My services" (everyone's own: file, requests, penalties) first, then the work on the others' requests
+  const meTabs = [['myfile', 'hf_tab'], ['new', 'hr_tab_new'], ['mine', 'hr_tab_mine'], ['penmine', 'pen_tab_mine']];
+  const tabs = [['me', 'hr_tab_me']].concat(head ? [['dept', 'hr_tab_dept']] : []).concat(decide ? [['hr', 'hr_tab_hr']] : [])
+    .concat(penAll ? [['pen', 'pen_tab']] : []).concat(Data.can('hr.empList') ? [['emps', 'hf_tab_emps']] : []);
+  if (!tabs.some(([k]) => k === tab)) tab = 'me';
   const box = h('div');
   // the numbers on the tabs: what waits for this user there
-  const cnt = (k) => { const c = (Data.boot || {}).hr_counts || {}; return Number({ mine: c.my_req_new, penmine: c.my_pen_new, hr: c.hr_pending, pen: c.pen_todo }[k]) || 0; };
-  const bar = h('div.tabs.hr-tabs', tabs.map(([k, label]) => h('button', { type: 'button', class: tab === k ? 'on' : '', onclick: () => { tab = k; draw(); } }, t(label),
-    cnt(k) ? h('span.tab-badge', String(cnt(k))) : '')));
-  root.replaceChildren(h('div.card', h('div.card-head', h('h2', t('hr')), bar), live() ? '' : h('div.hr-preview', '🚧 ' + t('hr_preview_note')), box));
+  const cnt = (k) => { const c = (Data.boot || {}).hr_counts || {}; return Number({ me: (c.my_req_new || 0) + (c.my_pen_new || 0), mine: c.my_req_new, penmine: c.my_pen_new, hr: c.hr_pending, pen: c.pen_todo }[k]) || 0; };
+  const badge = (k) => (cnt(k) ? h('span.tab-badge', String(cnt(k))) : '');
+  const bar = h('div.tabs.hr-tabs', tabs.map(([k, label]) => h('button', { type: 'button', 'data-k': k, class: tab === k ? 'on' : '', onclick: () => { tab = k; draw(); } }, t(label), badge(k))));
+  const subbar = h('div.tabs.hr-sub.hr-me-tabs', meTabs.map(([k, label]) => h('button', { type: 'button', 'data-k': k, class: meTab === k ? 'on' : '', onclick: () => { meTab = k; draw(); } }, t(label), badge(k))));
+  const meFrame = h('div.hr-me', subbar);
+  const holder = h('div');
+  root.replaceChildren(h('div.card', h('div.card-head', h('h2', t('hr')), bar), live() ? '' : h('div.hr-preview', '🚧 ' + t('hr_preview_note')), holder));
 
   function draw() {
-    bar.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', tabs[i][0] === tab));
-    if (tab === 'new') newForm();
-    else if (tab === 'mine') { listOf('hr.mine', {}, 'mine'); seen('mine', 'hr.seenMine'); }
-    else if (tab === 'dept') listOf('hr.list', {}, 'dept');
-    else if (tab === 'penmine') { penList('pen.mine', 'mine'); seen('penmine', 'pen.seen'); }
-    else if (tab === 'pen') penBoard();
+    bar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === tab));
+    subbar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === meTab));
+    // My services: its own tabs in a frame, the content under them
+    if (tab === 'me') { meFrame.replaceChildren(subbar, box); holder.replaceChildren(meFrame); } else holder.replaceChildren(box);
+    const k = tab === 'me' ? meTab : tab;
+    if (k === 'myfile') myFile();
+    else if (k === 'emps') empsBoard();
+    else if (k === 'new') newForm();
+    else if (k === 'mine') { listOf('hr.mine', {}, 'mine'); seen('mine', 'hr.seenMine'); }
+    else if (k === 'dept') listOf('hr.list', {}, 'dept');
+    else if (k === 'penmine') { penList('pen.mine', 'mine'); seen('penmine', 'pen.seen'); }
+    else if (k === 'pen') penBoard();
     else hrList();
   }
 
@@ -69,10 +82,74 @@ export function render(root) {
   function seen(k, action) {
     if (!cnt(k)) return;
     call(action, {}).then(() => Data.refresh()).then(() => {
-      const b = bar.querySelectorAll('button')[tabs.findIndex((x) => x[0] === k)];
-      const s = b && b.querySelector('.tab-badge'); if (s) s.remove();
+      [subbar.querySelector('[data-k="' + k + '"] .tab-badge'), bar.querySelector('[data-k="me"] .tab-badge')].forEach((x) => { if (x) x.remove(); });
+      const b2 = bar.querySelector('[data-k="me"]'); if (b2 && cnt('me') - cnt(k) > 0) b2.append(h('span.tab-badge', String(cnt('me') - cnt(k))));
       window.dispatchEvent(new Event('moro:hrseen'));
     }).catch(() => {});
+  }
+
+  // ---------- My file: the employee's own data (a copy of MyFiles' list), documents with the days left
+  async function myFile() {
+    box.replaceChildren(h('p.empty', '…'));
+    try {
+      const r = await call('hr.myFile', {});
+      const f = r.file;
+      if (!f) { box.replaceChildren(h('p.empty', t('hf_not_linked'))); return; }
+      const today = Data.todayIso();
+      const left = (d) => (d ? Math.round((Date.parse(d) - Date.parse(today)) / 864e5) : null);
+      const doc = (label, no, exp) => {
+        const n = left(exp);
+        const cls = n === null ? '' : n < 0 ? 'hf-bad' : n <= 30 ? 'hf-warn' : 'hf-ok';
+        return h('tr', h('td', h('b', t(label))), h('td.num', no ? h('bdi', no) : '—'), h('td.num', exp ? fmtDate(exp) : '—'),
+          h('td', n === null ? '' : h('span', { class: 'pill ' + cls }, n < 0 ? t('hf_expired', { n: -n }) : t('hf_days_left', { n }))));
+      };
+      const years = f.joining_date ? Math.floor((Date.parse(today) - Date.parse(f.joining_date)) / (365.25 * 864e5) * 10) / 10 : null;
+      box.replaceChildren(h('div.hf',
+        h('div.hf-head', h('div.hf-name', h('b', h('bdi', f.name)), h('small.muted', ' · ' + t('hf_code') + ' ' + f.code)),
+          h('div.hf-meta', [f.job, f.company, f.nationality].filter(Boolean).map((x) => h('span.pill', h('bdi', x))))),
+        h('div.hf-facts', h('div', h('small.muted', t('hf_joining')), h('b', h('bdi', { dir: 'ltr' }, f.joining_date ? fmtDate(f.joining_date) : '—')), years !== null ? h('small.muted', ' (' + t('hf_years', { n: years }) + ')') : ''),
+          f.rejoin_date ? h('div', h('small.muted', t('hf_rejoin')), h('b', h('bdi', { dir: 'ltr' }, fmtDate(f.rejoin_date)))) : ''),
+        h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('hf_doc')), h('th', t('hf_no')), h('th', t('hf_expiry')), h('th', ''))),
+          h('tbody', doc('hf_qid', f.qid, f.qid_expiry), doc('hf_passport', f.passport_no, f.passport_expiry), doc('hf_health', f.health_no, f.health_expiry),
+            f.contract_expiry ? doc('hf_contract', '', f.contract_expiry) : ''))),
+        h('small.muted', t('hf_help', { t: r.updated_at ? fmtDate(String(r.updated_at).slice(0, 10)) : '—' }))));
+    } catch (e) { box.replaceChildren(h('p.empty', errText(e))); }
+  }
+
+  // ---------- HR: the employees list (read from MyFiles) and the accounts linked to it
+  async function empsBoard() {
+    const status = h('p.form-status', '');
+    box.replaceChildren(h('small.muted', t('hf_from_myfiles')), status, h('p.empty', '…'));
+    try {
+      const [list, users] = await Promise.all([call('hr.empList', {}), call('hr.empUsers', {}).catch(() => [])]);
+      // every account (HR themselves included), the ones already linked last
+      const taken = new Set(list.map((e) => e.user_id).filter(Boolean));
+      const people = users.map((u) => ({ value: u.user_id, label: u.name, alt: u.username, hint: [u.username, u.dept, taken.has(u.user_id) ? t('hf_linked') : ''].filter(Boolean).join(' · ') }))
+        .sort((a, b) => (taken.has(a.value) - taken.has(b.value)) || a.label.localeCompare(b.label));
+      const q = trackFilled(h('input.input', { type: 'search', placeholder: t('hf_search_ph') }));
+      const onlyFree = h('input', { type: 'checkbox' });
+      const body = h('tbody');
+      const fill = () => {
+        const s = q.value.trim().toLowerCase();
+        const rows = list.filter((e) => (!s || (e.name + ' ' + e.code + ' ' + e.company + ' ' + (e.user_name || '')).toLowerCase().includes(s)) && (!onlyFree.checked || !e.user_id));
+        body.replaceChildren(...rows.slice(0, 300).map((e) => {
+          const pick = combo({ id: 'hf-u-' + e.code, placeholder: t('hf_pick_user'), options: () => people, onPick: async (v) => {
+            if (!v) return;
+            try { await call('hr.empLink', { code: e.code, user_id: v }); toast(t('saved'), 'ok'); empsBoard(); } catch (er) { toast(errText(er), 'err'); }
+          } });
+          return h('tr', h('td.num', e.code), h('td.wrap', h('bdi', e.name), e.dup_qid ? h('span.pill.out', ' ' + t('hf_dup_qid')) : ''), h('td', h('bdi', e.job)),
+            h('td.wrap', e.user_id ? h('span', h('b', h('bdi', e.user_name)), e.by_hand ? h('button.link', { type: 'button', onclick: async () => {
+              try { await call('hr.empLink', { code: e.code, user_id: '' }); empsBoard(); } catch (er) { toast(errText(er), 'err'); } } }, ' ✕') : h('small.muted', ' · ' + t('hf_by_qid'))) : pick.el));
+        }));
+      };
+      q.addEventListener('input', fill); onlyFree.addEventListener('change', fill);
+      const linked = list.filter((e) => e.user_id).length;
+      box.replaceChildren(h('div.form-actions', upload), h('small.muted', t('hf_import_help')), status,
+        h('p', t('hf_count', { n: list.length, l: linked })),
+        h('div.search', q, h('label.check', onlyFree, ' ', t('hf_only_free'))),
+        h('div.table-wrap.tall', h('table', h('thead', h('tr', h('th', t('hf_code')), h('th', t('hf_name')), h('th', t('hf_job')), h('th', t('hf_account')))), body)));
+      fill();
+    } catch (e) { box.replaceChildren(h('div.form-actions', upload), h('p.empty', errText(e))); }
   }
 
   // ---------- a new request
@@ -116,7 +193,7 @@ export function render(root) {
       try {
         await call('hr.create', { kind, type: type.value, date_from: from.value, date_to: to.value, addressed_to: to2.value, amount: amount.value, reason: reason.value, client_id: newId() });
         toast(t('hr_sent'), 'ok');
-        tab = 'mine'; draw();
+        tab = 'me'; meTab = 'mine'; draw();
       } catch (e) { status.textContent = errText(e); status.className = 'form-status err'; send.disabled = false; }
     } }, t('hr_send'));
     const dept = ((Data.user || {}).depts || [])[0];

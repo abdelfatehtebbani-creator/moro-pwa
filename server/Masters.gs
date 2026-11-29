@@ -437,6 +437,7 @@ var Masters = {
       // the numbers on the HR screen's tabs, and the banners (a new penalty in red, a request accepted in green)
       hr_counts: Hr.counts(session),
       hr_live: Hr.live(),
+      maint_todo: Maint.todo(session),
       orders_pending: (Perm.has(session, 'orders.approve') ? Orders.pending() : 0) + (Perm.has(session, 'orders.route') ? Orders.pendingSpecial() : 0),
       follow_late: Perm.has(session, 'orders.follow') ? Orders.followLate() : 0,
       // customers' orders from their phones: the shop that makes them sees the screen, with the new ones on the menu
@@ -606,6 +607,18 @@ Masters.saveIssueDirect = function (session, p) {
     Settings.set('issue_direct_list', mode === 'chosen' ? ids.join(',') : before.list);
     Audit.log(session.user_id, 'settings_issue_direct', 'Settings', 'issue_direct', before, { mode: mode, list: Settings.get('issue_direct_list', '') });
     return { mode: mode, version: Version.bump() };
+  });
+};
+
+/** The address of MyFiles (the admin staff's app): a button opens it for the admin and HR. '' = no button. */
+Masters.saveMyFilesUrl = function (session, p) {
+  var url = Util.clean(p.url);
+  Util.require(!url || /^https?:\/\/[^\s]+$/.test(url), 'url_invalid');
+  return withLock(function () {
+    var before = Settings.get('myfiles_url', '');
+    Settings.set('myfiles_url', url);
+    Audit.log(session.user_id, 'settings_myfiles_url', 'Settings', 'myfiles_url', before, url);
+    return { url: url, version: Version.bump() };
   });
 };
 

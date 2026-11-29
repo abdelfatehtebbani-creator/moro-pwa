@@ -38,6 +38,7 @@ import * as online from './views/online.js';
 import { Gps } from './gps.js';
 import * as fleet from './views/fleet.js';
 import * as hrView from './views/hr.js';
+import * as maint from './views/maint.js';
 
 const ROUTES = {
   home:      { view: home, perm: 'data.bootstrap', group: 'nav_main' },
@@ -51,6 +52,8 @@ const ROUTES = {
   trips:     { view: trips, perm: 'nav.trips', group: 'nav_ops' },
   // the vehicles: the car park manager, and the driver's records on their vehicle
   fleet:     { view: fleet, perm: 'nav.fleet', group: 'nav_ops' },
+  // maintenance: a fault reported by a shop, a department or a store, fixed by the maintenance team
+  maint:     { view: maint, perm: 'nav.maint', group: 'nav_ops' },
   invoices:  { view: invoices, perm: 'nav.invoices', group: 'nav_ops' },
   returns:   { view: returns, perm: 'nav.returns', group: 'nav_ops' },
   accounts:  { view: accounts, perm: 'nav.accounts', group: 'nav_ops' },
@@ -104,8 +107,25 @@ window.addEventListener('moro:signed-out', async () => {
 });
 
 const step = (s) => { window.__moroStep = s + ' ' + APP_VERSION; };
+/** Opened from MyFiles (#sso=<ticket>): the linked account is signed in; another account on this device is signed out first. */
+async function fromMyFiles() {
+  const m = /[#&]sso=([A-Za-z0-9_-]{20,200})/.exec(location.hash);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);       // the ticket leaves the address at once
+  try {
+    const r = await call('auth.sso', { ticket: m[1] });
+    const was = String(session.token || '').split('.')[0];
+    if (was && was !== r.user.user_id) { try { await Push.signOut(); } catch { /* ignore */ } await kv.clear(); }
+    session.token = r.token;
+  } catch (e) {
+    // no linked account (or the ticket is old): the usual sign-in, with the reason
+    setTimeout(() => toast(errText(e), 'err'), 800);
+  }
+}
+
 async function start() {
   step('start');
+  await fromMyFiles();
   if (!session.token) {
     step('ping');
     let setupNeeded = false, noPin = false;
@@ -220,7 +240,7 @@ function buildShell() {
       } }, h('span', t(group)), h('span.nav-arrow', '▾')), items);
       navLinks.push(sec);
     }
-    (items || { append: (x) => navLinks.push(x) }).append(h('a', { href: '#/' + name, 'data-route': name }, icon(name), h('span', t(name)), ['lpo', 'requests', 'orderapprove', 'shoporders', 'production', 'orders', 'trips', 'invoices', 'returns', 'custorders', 'fleet', 'hr'].includes(name) ? h('span.badge', { hidden: true }) : null));
+    (items || { append: (x) => navLinks.push(x) }).append(h('a', { href: '#/' + name, 'data-route': name }, icon(name), h('span', t(name)), ['lpo', 'requests', 'orderapprove', 'shoporders', 'production', 'orders', 'trips', 'invoices', 'returns', 'custorders', 'fleet', 'hr', 'maint'].includes(name) ? h('span.badge', { hidden: true }) : null));
   }
   const side = h('aside.side',
     h('div.brand', h('img', { src: 'icons/logo.png', alt: '' }), h('div', h('b', t('app_name')), h('small', h('bdi', t('app_sub'))))),
@@ -232,7 +252,7 @@ function buildShell() {
   // phone: the first four allowed screens + "more" (opens the full menu)
   const phoneRoutes = Object.keys(ROUTES).filter(allowed).slice(0, 4);
   const bottom = h('nav.bottom-nav',
-    phoneRoutes.map((name) => h('a', { href: '#/' + name, 'data-route': name }, icon(name), h('span', t(name)), ['lpo', 'requests', 'orderapprove', 'shoporders', 'production', 'orders', 'trips', 'invoices', 'returns', 'custorders', 'fleet', 'hr'].includes(name) ? h('span.badge', { hidden: true }) : null)),
+    phoneRoutes.map((name) => h('a', { href: '#/' + name, 'data-route': name }, icon(name), h('span', t(name)), ['lpo', 'requests', 'orderapprove', 'shoporders', 'production', 'orders', 'trips', 'invoices', 'returns', 'custorders', 'fleet', 'hr', 'maint'].includes(name) ? h('span.badge', { hidden: true }) : null)),
     h('a', { href: '#/more', 'data-route': 'more' }, icon('more'), h('span', t('more'))));
 
   title = h('h1', '');
@@ -250,7 +270,7 @@ function buildShell() {
     guideFrom = currentName || '';
     location.hash = '#/guide?s=' + guideFrom;
   } }, '?');
-  shellEl = h('div.shell', side, h('div.main', h('header.topbar', title, help, h('div.spacer'),
+  shellEl = h('div.shell', side, h('div.main', h('header.topbar', h('img.top-logo', { src: 'icons/logo.png', alt: '', width: 34, height: 34 }), title, help, h('div.spacer'),
     // who is signed in, on every screen
     h('div.top-user', { title: Data.user.display_name + ' · ' + t('role_' + Data.user.role) }, h('span.top-user-ico', '👤'), h('bdi', Data.user.display_name)), syncEl,
     // the admin (and the developer's account): the version, the language and sign out always at hand
@@ -262,9 +282,17 @@ function buildShell() {
   updateBadges();
 }
 
+/** MyFiles (the admin staff's app), for whoever has a MyFiles account, when its address is set (Users, General settings). */
+function myFilesButton(tag) {
+  const url = (Data.settings || {}).myfiles_url;
+  // whoever has a MyFiles account (its email on their MORO account), as MyFiles shows MORO to whoever has a MORO account
+  if (!url || !String(Data.user.myfiles_email || '').trim()) return null;
+  return h(tag, { type: 'button', class: 'myfiles-btn', onclick: () => window.open(url, '_blank', 'noopener') }, '↗ ' + t('open_myfiles'));
+}
+
 /** The user's own buttons: in the side menu, and on the home screen (where the side menu is hidden). */
 function accountButtons() {
-  return [
+  return [myFilesButton('button'),
     h('button', { type: 'button', onclick: () => whatsNew(true) }, t('whats_new')),
     pushButton('button'),
     h('button', { type: 'button', onclick: changePin }, t('change_pin')),
@@ -368,6 +396,7 @@ function showMore() {
     h('div', h('b', u.display_name), ' · ', h('span.muted', t('role_' + u.role) + ' · v' + APP_VERSION)),
     h('nav.nav', { style: 'display:grid;gap:4px' }, Object.keys(ROUTES).filter(allowed).map((name) =>
       h('a', { href: '#/' + name, style: 'color:var(--ink)' }, icon(name), h('span', t(name))))),
+    myFilesButton('button.btn.secondary'),
     h('button.btn.secondary', { type: 'button', onclick: () => whatsNew(true) }, t('whats_new')),
     pushButton('button.btn.secondary'),
     h('button.btn.secondary', { type: 'button', onclick: changePin }, t('change_pin')),
@@ -457,12 +486,15 @@ function updateBadges() {
   // HR: requests to answer; a head: their department's requests not seen yet
   const hrn = allowed('hr') ? Number(bb.hr_todo) || 0 : 0;
   document.querySelectorAll('a[data-route="hr"] .badge').forEach((b) => { b.hidden = !hrn; b.textContent = String(hrn); });
-  Push.badge(n + r + o + bl + sp + pr + more + ol + fo + hrn);
+  // maintenance: new reports; the accountant: money to answer; the reporter: fixes to confirm
+  const mtn = allowed('maint') ? Number(bb.maint_todo) || 0 : 0;
+  document.querySelectorAll('a[data-route="maint"] .badge').forEach((b) => { b.hidden = !mtn; b.textContent = String(mtn); });
+  Push.badge(n + r + o + bl + sp + pr + more + ol + fo + hrn + mtn);
   hrBanner();
   // the same numbers for "waiting for you" on the admin's home screen
   const ot2 = (Data.boot || {}).order_todo || {};
   Counts.now = { lpo: n, requests: r, orderapprove: o, shoporders: sp, production: pr, orders: allowed('orders') ? Number(ot2.orders) || 0 : 0,
-    trips: allowed('trips') ? Number(ot2.trips) || 0 : 0, invoices: allowed('invoices') ? Number(ot2.invoices) || 0 : 0, returns: allowed('returns') ? Number(ot2.returns) || 0 : 0, custorders: ol, fleet: fo, hr: hrn };
+    trips: allowed('trips') ? Number(ot2.trips) || 0 : 0, invoices: allowed('invoices') ? Number(ot2.invoices) || 0 : 0, returns: allowed('returns') ? Number(ot2.returns) || 0 : 0, custorders: ol, fleet: fo, hr: hrn, maint: mtn };
   window.dispatchEvent(new Event('moro:badges'));
 }
 

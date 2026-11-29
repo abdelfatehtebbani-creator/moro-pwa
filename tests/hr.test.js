@@ -158,3 +158,65 @@ test('hr: switched off again, nothing is sent (shown as being built)', () => {
   assert.equal(g.api('hr.mine', {}, worker).ok, true, 'the lists still open');
   assert.equal(g.rows('HrRequests').length, 0);
 });
+
+test('my file: the employees come from MyFiles (no upload to MORO); a worker sees only their own row (by QID); HR links the others by hand', () => {
+  const { g, admin, worker, head } = env();
+  // MyFiles' employees list, as the PostgreSQL server shows it to MORO (the HrEmployees sheet)
+  g.seed('HrEmployees', [
+    { code: 'E1', name: 'Sami', qid: '28401112222', qid_expiry: '2027-03-01', passport_no: 'P123', passport_expiry: '2028-06-15', joining_date: '2020-01-05', job: 'Helper', active: true },
+    { code: 'E2', name: 'Head', qid: '28409990000', qid_expiry: '2026-01-01', active: true },
+    { code: 'E3', name: 'Twin', qid: '28409990000', active: true },
+  ]);
+  assert.equal(g.api('hr.empImport', { rows: [] }, admin).error.code, 'unknown_action', 'the upload is gone');
+  const mine = g.api('hr.myFile', {}, worker).data.file;
+  assert.deepEqual([mine.code, mine.qid, mine.passport_expiry], ['E1', '28401112222', '2028-06-15']);
+  // the head has no worker row: not linked until HR links them
+  assert.equal(g.api('hr.myFile', {}, head).data.file, null);
+  const headId = g.rows('Users').find((u) => u.username === 'head').user_id;
+  g.api('hr.empLink', { code: 'E2', user_id: headId }, admin);
+  assert.equal(g.api('hr.myFile', {}, head).data.file.code, 'E2');
+  assert.equal(g.api('hr.empList', {}, admin).data.filter((e) => e.user_id).length, 2);
+  assert.ok(g.api('hr.empList', {}, admin).data.find((e) => e.code === 'E2').dup_qid, 'two rows with one QID are shown');
+  // HR may link themselves too
+  const adminId = g.rows('Users').find((u) => u.username === 'admin').user_id;
+  g.spreadsheet.sheets.Users.data.find((r) => r[0] === adminId)[g.spreadsheet.sheets.Users.data[0].indexOf('developer')] = true;
+  g.api('hr.empLink', { code: 'E3', user_id: adminId }, admin);
+  assert.equal(g.api('hr.empList', {}, admin).data.find((e) => e.code === 'E3').user_id, adminId, 'a developer account shows linked too');
+  assert.ok(g.api('hr.empUsers', {}, admin).data.some((u) => u.username === 'admin'));
+});
+
+test('the HR role: answers the requests and penalties, links the employees; nothing of the stock', () => {
+  const { g, admin, worker } = env();
+  g.api('users.save', { username: 'hrm', display_name: 'HR', role: 'hr', pin: '4444' }, admin);
+  const hr = g.api('auth.login', { username: 'hrm', pin: '4444' }).data.token;
+  const p = g.api('data.bootstrap', {}, hr).data.permissions;
+  assert.ok(p.includes('hr.decide') && p.includes('hr.empList') && p.includes('pen.add'));
+  assert.ok(!p.includes('movements.save') && !p.includes('users.save'));
+  const r = g.api('hr.create', { kind: 'doc', type: 'work_cert' }, worker).data.request;
+  assert.equal(g.api('hr.decide', { request_id: r.request_id, status: 'ready' }, hr).data.request.status, 'ready');
+});
+
+test('advances and deductions: the accountant sees the approved advances and marks one paid once; the month\'s penalties that stand', () => {
+  const { g, admin, worker } = env();
+  g.api('users.save', { username: 'acc', display_name: 'Acc', role: 'accountant', pin: '6666' }, admin);
+  const acc = g.api('auth.login', { username: 'acc', pin: '6666' }).data.token;
+  const r = g.api('hr.create', { kind: 'advance', type: 'advance', amount: 500, reason: 'rent' }, worker);
+  assert.equal(r.ok, true, JSON.stringify(r.error));
+  const id = r.data.request.request_id;
+  assert.deepEqual(g.api('hr.advances', {}, acc).data, [], 'not approved yet');
+  g.api('hr.decide', { request_id: id, status: 'approved' }, admin);
+  const list = g.api('hr.advances', {}, acc).data;
+  assert.deepEqual([list.length, list[0].paid_at], [1, '']);
+  assert.equal(g.api('hr.advancePaid', { request_id: id, ref: 'CPV-2026-0007' }, worker).error.code, 'forbidden');
+  assert.equal(g.api('hr.advancePaid', { request_id: id, ref: 'CPV-2026-0007' }, acc).ok, true);
+  assert.equal(g.api('hr.advancePaid', { request_id: id, ref: 'CPV-2026-0008' }, acc).error.code, 'hr_already_paid');
+  assert.equal(g.api('hr.advances', {}, acc).data[0].paid_ref, 'CPV-2026-0007');
+  // the month's deductions
+  const people = g.api('pen.people', {}, admin).data;
+  const who = people.find((x) => x.name === 'worker') || people[0];
+  g.api('pen.add', { user_id: who.user_id, date: JSON.parse(g.run('JSON.stringify(Util.today())')), reason: 'late', amount: 50, category: g.api('pen.categories', {}, admin).data[0] }, admin);
+  const month = JSON.parse(g.run('JSON.stringify(Util.today().slice(0, 7))'));
+  const d = g.api('pen.deductions', { month }, acc).data;
+  assert.deepEqual([d.rows.length, d.rows[0].amount, d.rows[0].stands], [1, 50, false], 'issued today: still open to an objection');
+  assert.equal(g.api('pen.deductions', { month: '2026-13' }, acc).error.code, 'date_invalid');
+});

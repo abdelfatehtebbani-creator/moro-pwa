@@ -99,6 +99,8 @@ var ROUTES = {
   'batches.save':     function (s, p) { return BatchRec.save(s, p); },
   'branches.note':    function (s, p) { return Branches.note(s, p); },
   'report.losses':    function (s, p) { return Finance.losses(s, p); },
+  // the accountant's reports built on the server (MyFiles); each checks its own report tick
+  'report.build':     function (s, p) { return SRep.build(s, p); },
   'report.margin':    function (s, p) { return Finance.margin(s, p); },
   'accounts.statement': function (s, p) { return Accounts.statement(s, p); },
   'accounts.balances': function () { return Accounts.balances(); },
@@ -106,12 +108,14 @@ var ROUTES = {
   'accounts.void':    function (s, p) { return Accounts.void(s, p); },
   'accounts.lpo':     function (s, p) { return Accounts.lpoMatch(s, p); },
   'accounts.openings': function () { return Accounts.openings(); },
+  'accounts.parties': function () { return Accounts.parties(); },
   'accounts.setOpening': function (s, p) { return Accounts.setOpening(s, p); },
   'accounts.setStart': function (s, p) { return Accounts.setStart(s, p); },
   'shifts.list':      function (s, p) { return Takings.list(s, p); },
   'shifts.receive':   function (s, p) { return Takings.receive(s, p); },
   'report.takings':   function (s, p) { return Takings.list(s, p); },
   'sales.list':       function (s, p) { return Sales.list(s, p); },
+  'sales.day':        function (s, p) { Util.require(Util.isDate(String(p.date || '')), 'date_invalid'); return Sales.day(s, p); },
   'sales.save':       function (s, p) { return Sales.save(s, p); },
   'sales.decide':     function (s, p) { return Sales.decide(s, p); },
   'sales.setChannels': function (s, p) { return Sales.setChannels(s, p); },
@@ -126,6 +130,10 @@ var ROUTES = {
   'hr.decide':        function (s, p) { return Hr.decide(s, p); },
   'hr.cancel':        function (s, p) { return Hr.cancel(s, p); },
   'pen.people':       function (s) { return Penalties.people(s); },
+  'pen.categories':   function () { return Penalties.categories(); },
+  'pen.deductions':   function (s, p) { return Penalties.deductions(s, p); },
+  'hr.advances':      function (s) { return Hr.advances(s); },
+  'hr.advancePaid':   function (s, p) { return Hr.advancePaid(s, p); },
   'pen.add':          function (s, p) { return Penalties.add(s, p); },
   'pen.mine':         function (s) { return Penalties.mine(s); },
   'pen.list':         function (s) { return Penalties.list(s); },
@@ -135,7 +143,25 @@ var ROUTES = {
   'pen.seen':         function (s) { return Penalties.seenAll(s); },
   'pen.setCategories': function (s, p) { return Penalties.setCategories(s, p); },
   'hr.seenMine':      function (s) { return Hr.seenMine(s); },
+  'hr.myFile':        function (s) { return HrFile.mine(s); },
+  'hr.empList':       function (s) { return HrFile.list(s); },
+  'hr.empLink':       function (s, p) { return HrFile.link(s, p); },
+  'hr.empUsers':      function () { return HrFile.users(); },
+  'admin.export':     function (s, p) { return Export.table(s, p); },
+  'admin.exportTables': function () { return Export.tables(); },
+  'admin.fixDiv':     function (s, p) { return DivFix.apply(s, p); },
+  'maint.places':     function (s) { return { places: Maint.places(s), faults: Maint.faults(), assets: Maint.assets() }; },
+  'maint.create':     function (s, p) { return Maint.create(s, p); },
+  'maint.list':       function (s, p) { return Maint.list(s, p); },
+  'maint.act':        function (s, p) { return Maint.act(s, p); },
+  'maint.confirm':    function (s, p) { return Maint.confirm(s, p); },
+  'maint.askMoney':   function (s, p) { return Maint.askMoney(s, p); },
+  'maint.money':      function (s, p) { return Maint.money(s, p); },
+  'maint.expense':    function (s, p) { return Maint.expense(s, p); },
+  'maint.saveAsset':  function (s, p) { return Maint.saveAsset(s, p); },
+  'maint.setFaults':  function (s, p) { return Maint.setFaults(s, p); },
   'settings.hrLive':  function (s, p) { return Hr.setLive(s, p); },
+  'settings.myfilesUrl': function (s, p) { return Masters.saveMyFilesUrl(s, p); },
   'returns.create':   function (s, p) { return Returns.create(s, p); },
   'returns.decide':   function (s, p) { return Returns.decide(s, p); },
   'returns.receive':  function (s, p) { return Returns.receive(s, p); },
@@ -199,6 +225,8 @@ var ROUTES = {
 var PUBLIC = {
   'ping':        function () { return { api: API_VERSION, setup_needed: Repo.all('Users').length === 0, today: Util.today(), no_pin: Auth.noPin() }; },
   'auth.login':  function (p) { return Auth.login(p); },
+  // opened from MyFiles with a one-time ticket: only the PostgreSQL server (moro-next) reads tickets
+  'auth.sso':    function () { throw new AppError('sso_unavailable'); },
   'auth.setup':  function (p) { return withLock(function () { return Auth.setup(p); }); },
   // the shared device in the factory: its people (the device key, no session)
   'kiosk.users': function (p) { return Kiosk.users(p); },
@@ -254,7 +282,7 @@ function handleRequest(body) {
 }
 
 /** Adds sheets/columns introduced by a newer version once, the first time a request reaches it. */
-var SCHEMA_VERSION = '73';
+var SCHEMA_VERSION = '77';
 function ensureSchema() {
   if (Settings.get('stores_list', '') !== STORES.join(',')) {
     withLock(function () { Stores.addDropdowns(); Settings.set('stores_list', STORES.join(',')); });
@@ -290,6 +318,12 @@ function ensureSchema() {
     if (Number(Settings.get('schema_version', '0')) < 70) { Perm.addRoleLeaves({ admin: ['hr.decide'] }); Hr.addHeadLeaf(); }
     // penalties: food safety, production and the department heads with their own ticks may propose one
     if (Number(Settings.get('schema_version', '0')) < 72) { Perm.addRoleLeaves({ food_safety: ['hr.penalty_propose'], production: ['hr.penalty_propose'] }); Hr.addHeadLeaf('hr.penalty_propose'); }
+    // the employees list got its own tick: whoever answered HR's requests keeps it
+    if (Number(Settings.get('schema_version', '0')) < 75) Perm.addLeafWith('hr.decide', 'hr.employees');
+    // maintenance: the reporters, the accountant and the general manager with their own ticks get their tick
+    if (Number(Settings.get('schema_version', '0')) < 76) Maint.addLeaves();
+    // the admin with their own ticks sees every maintenance report and its figures
+    if (Number(Settings.get('schema_version', '0')) < 77) Perm.addRoleLeaves({ admin: ['maint.view'] });
     // the accounts start the day they are installed: what came before is the opening balance the accountant writes (0 until then)
     if (!Settings.get('accounts_start', '')) Settings.set('accounts_start', Util.today());
     Settings.set('schema_version', SCHEMA_VERSION);

@@ -481,8 +481,8 @@ test('the dashboard tick: users with their own ticks who saw the dashboard keep 
   set.data.find((r) => r[0] === 'schema_version')[1] = '25';
   g.api('auth.me', {}, tok.admin);
   const caps = (name) => g.rows('Users').find((u) => u.username === name).caps;
-  assert.equal(caps('storekeeper'), 'receive.view,receive.save,dash.view');
-  assert.equal(caps('production'), 'lpo.view,hr.penalty_propose', 'later steps: the production manager proposes penalties (schema 72)');
+  assert.equal(caps('storekeeper'), 'receive.view,receive.save,dash.view,maint.report');
+  assert.equal(caps('production'), 'lpo.view,hr.penalty_propose,maint.report', 'later steps: the production manager proposes penalties (schema 72)');
   assert.ok(!g.api('data.bootstrap', {}, tok.production).data.permissions.includes('nav.dashboard'));
   assert.ok(g.api('data.bootstrap', {}, tok.storekeeper).data.permissions.includes('nav.dashboard'));
 });
@@ -566,4 +566,22 @@ test('a raw material returned by a department: the stock goes up; only to a depa
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(bal('I0001'), 7);
   assert.equal(g.api('movements.save', { movements: [{ kind: 'DEPT_RETURN', date: TODAY, party_id: 'P002', item_id: 'I0001', qty: 1, unit: 'BAG' }] }, tok.storekeeper).error.code, 'party_not_section');
+});
+
+test('export for the move to PostgreSQL: the admin only, page by page, nothing changed', () => {
+  const { g, tok } = env();
+  assert.equal(g.api('admin.export', { table: 'Items' }, tok.storekeeper).error.code, 'forbidden');
+  assert.equal(g.api('admin.export', { table: 'Nope' }, tok.admin).error.code, 'not_found');
+  const all = g.api('admin.exportTables', {}, tok.admin).data;
+  const items = all.find((t) => t.table === 'Items').rows;
+  const p1 = g.api('admin.export', { table: 'Items', limit: 1 }, tok.admin).data;
+  assert.equal(p1.total, items);
+  assert.equal(p1.rows.length, Math.min(1, items));
+  assert.ok(p1.columns.includes('item_id'));
+});
+
+test('fixing test data works on the development copy only', () => {
+  const { g, tok } = env();
+  const r = g.api('admin.fixDiv', { ops: [{ table: 'Items', key: 'item_id', value: 'I0001', nth: 0, set: { name: 'X' } }] }, tok.admin);
+  assert.equal(r.error.code, 'forbidden');
 });

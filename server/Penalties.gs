@@ -227,6 +227,24 @@ var Penalties = {
     });
   },
 
+  /**
+   * The deductions of a month: every penalty issued in it that stands (kept, or issued and no longer open to an
+   * objection) – and, apart, those still open or objected (not deducted yet). p: {month: 'YYYY-MM'}
+   */
+  deductions: function (session, p) {
+    var month = String(p.month || '');
+    Util.require(/^\d{4}-(0[1-9]|1[0-2])$/.test(month), 'date_invalid');
+    var names = Penalties.names();
+    var rows = Repo.all('HrPenalties').filter(function (r) { return ['issued', 'objected', 'kept'].indexOf(r.status) >= 0 && String(r.issued_at || '').slice(0, 7) === month; })
+      .map(function (r) {
+        var v = Penalties.view(r, names, true);
+        var e = HrFile.rowOf(r.user_id);
+        return { penalty_id: r.penalty_id, user_name: v.user_name, emp_code: e ? String(e.code) : '', dept_name: v.dept_name, date: r.date, category: r.category || '',
+          reason: r.reason, amount: Number(r.amount) || 0, status: r.status, stands: r.status === 'kept' || (r.status === 'issued' && !Penalties.canObject(r)) };
+      });
+    return { month: month, rows: rows };
+  },
+
   /** For the menu number: HR – proposals and objections to answer; the employee – penalties not seen yet. */
   todo: function (session) {
     var hr = Perm.has(session, 'hr.decide');
