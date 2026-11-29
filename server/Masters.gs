@@ -27,6 +27,44 @@ var Masters = {
     return n;
   },
 
+  /**
+   * The company's menu applied to the final products (names, prices and pictures, one row each, from its file):
+   * p.rows: [{item_id, name, name_ar, final_price, photo (data URL)}]. Each row is checked first (a final product,
+   * a name no other item has); a picture replaces the item's picture. Nothing else of the item changes.
+   */
+  menuApply: function (session, p) {
+    Util.require(Perm.has(session, 'rename.items') && Perm.has(session, 'final_price'), 'forbidden');
+    var rows = (p.rows || []).slice(0, 25);
+    Util.require(rows.length, 'nothing_to_save');
+    return withLock(function () {
+      var out = [];
+      rows.forEach(function (r) {
+        var it = Repo.find('Items', 'item_id', String(r.item_id || ''));
+        Util.require(it && Stores.of(it) === 'FINAL', 'item_unknown', String(r.item_id || ''));
+        var ch = {};
+        var name = Util.clean(r.name);
+        if (name) {
+          var dup = Repo.all('Items').filter(function (i) { return Util.key(i.name) === Util.key(name) && i.item_id !== it.item_id; });
+          Util.require(!dup.length, 'name_taken', name + ' (' + (dup.length ? dup[0].item_id : '') + ')');
+          ch.name = name;
+        }
+        if (Util.clean(r.name_ar)) ch.name_ar = Util.clean(r.name_ar);
+        if (r.final_price !== undefined && r.final_price !== '' && r.final_price !== null) {
+          var pr = Util.num(r.final_price);
+          Util.require(pr !== null && pr >= 0 && pr <= 1e5, 'amount_invalid', it.item_id);
+          ch.final_price = Util.round(pr);
+        }
+        if (r.photo) ch.online_photo = Photos.add(session, it.item_id, [r.photo])[0];
+        if (!Object.keys(ch).length) return;
+        var res = Repo.update('Items', 'item_id', it.item_id, ch);
+        Audit.log(session.user_id, 'item_menu', 'Items', it.item_id, { name: res.before.name, name_ar: res.before.name_ar, final_price: res.before.final_price },
+          { name: res.after.name, name_ar: res.after.name_ar, final_price: res.after.final_price, photo: ch.online_photo ? 'new' : '' });
+        out.push(it.item_id);
+      });
+      return { done: out, version: Version.bump() };
+    });
+  },
+
   /** payload: {item_id?, name, store (or category from older apps), unit, min_stock, image, active} */
   saveItem: function (session, p) {
     return withLock(function () {
