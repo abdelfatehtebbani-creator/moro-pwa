@@ -46,7 +46,13 @@ var Masters = {
         if (name) {
           var dup = Repo.all('Items').filter(function (i) { return Util.key(i.name) === Util.key(name) && i.item_id !== it.item_id; });
           Util.require(!dup.length, 'name_taken', name + ' (' + (dup.length ? dup[0].item_id : '') + ')');
-          ch.name = name;
+          if (name !== it.name) {
+            ch.name = name;
+            // the old name stays an other name of the item (found by it in searches), as with any rename
+            var aliases = String(it.aliases || '').split(' | ').filter(String);
+            if (aliases.indexOf(it.name) < 0) aliases.push(it.name);
+            ch.aliases = aliases.join(' | ');
+          }
         }
         if (Util.clean(r.name_ar)) ch.name_ar = Util.clean(r.name_ar);
         if (r.final_price !== undefined && r.final_price !== '' && r.final_price !== null) {
