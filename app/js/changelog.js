@@ -3,64 +3,64 @@
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
   { v: '0.9.300', date: '2026-11-28', ar: { news: [
-    '(نسخة التطوير) أُزيل القرص الدوار والساعة من الشاشة الرئيسية، وصار الشعار بحجم عادي في زاوية الشريط العلوي.',
-    '(نسخة التطوير) على الهاتف لم تعد الصفحة تتحرك يمينًا ويسارًا: الجداول العريضة تُمرَّر داخل إطارها.',
-    '(نسخة التطوير) دور جديد «مساعد»: يأخذه العامل الذي يفتح حسابه بنفسه كمساعد، ويطلب من المخزن لقسمه.',
-    '(نسخة التطوير) طلبية الكاشير: «المخزن» و«القسم» عنوانان يفتح كل منهما قائمته ويطوي الأخرى، والمواد بطاقات كنقطة البيع والأكثر طلبًا أولًا، وزرّا «إضافة إلى الإذن» و«إرسال الطلبية» ثابتان في أسفل الشاشة.',
+    'أُزيل القرص الدوار والساعة من الشاشة الرئيسية، وصار الشعار بحجم عادي في زاوية الشريط العلوي.',
+    'على الهاتف لم تعد الصفحة تتحرك يمينًا ويسارًا: الجداول العريضة تُمرَّر داخل إطارها.',
+    'دور جديد «مساعد»: يأخذه العامل الذي يفتح حسابه بنفسه كمساعد، ويطلب من المخزن لقسمه.',
+    'طلبية الكاشير: «المخزن» و«القسم» عنوانان يفتح كل منهما قائمته ويطوي الأخرى، والمواد بطاقات كنقطة البيع والأكثر طلبًا أولًا، وزرّا «إضافة إلى الإذن» و«إرسال الطلبية» ثابتان في أسفل الشاشة.',
   ] }, en: { news: [
-    '(Development copy) The turning disc and the clock left the home screen; the logo sits, ordinary size, at the corner of the top bar.',
-    '(Development copy) On a phone the page no longer moves sideways: wide tables scroll inside their own box.',
-    '(Development copy) A new role, Assistant: a worker who opens their own account as a helper gets it, and asks the store for their department.',
-    '(Development copy) The cashier’s order: Store and Department are headings that each open their list and fold the other, the items are cards like a point of sale with the most ordered first, and Add to the order and Send the order stay at the bottom of the screen.',
+    'The turning disc and the clock left the home screen; the logo sits, ordinary size, at the corner of the top bar.',
+    'On a phone the page no longer moves sideways: wide tables scroll inside their own box.',
+    'A new role, Assistant: a worker who opens their own account as a helper gets it, and asks the store for their department.',
+    'The cashier’s order: Store and Department are headings that each open their list and fold the other, the items are cards like a point of sale with the most ordered first, and Add to the order and Send the order stay at the bottom of the screen.',
   ] } },
   { v: '0.9.299', date: '2026-11-24', ar: { news: [
-    '(نسخة التطوير) زر «↗ فتح MyFiles» يظهر الآن لكل من في حسابه بريد MyFiles، لا للمدير وHR وحدهما. وزر MORO في MyFiles يظهر كذلك لمن له حساب في MORO فقط.',
+    'زر «↗ فتح MyFiles» يظهر الآن لكل من في حسابه بريد MyFiles، لا للمدير وHR وحدهما. وزر MORO في MyFiles يظهر كذلك لمن له حساب في MORO فقط.',
   ] }, en: { news: [
-    '(Development copy) The Open MyFiles button now shows for everyone with a MyFiles email on their account, not only the admin and HR. Likewise, the MORO button in MyFiles shows only for people with a MORO account.',
+    'The Open MyFiles button now shows for everyone with a MyFiles email on their account, not only the admin and HR. Likewise, the MORO button in MyFiles shows only for people with a MORO account.',
   ] } },
   { v: '0.9.298', date: '2026-11-24', ar: { news: [
-    '(نسخة التطوير) في شاشة المستخدمين حقل جديد «بريد حساب MyFiles». عند فتح MORO من زر MyFiles يدخل صاحب البريد إلى حسابه في MORO مباشرة، دون اسم مستخدم أو رمز.',
+    'في شاشة المستخدمين حقل جديد «بريد حساب MyFiles». عند فتح MORO من زر MyFiles يدخل صاحب البريد إلى حسابه في MORO مباشرة، دون اسم مستخدم أو رمز.',
   ] }, en: { news: [
-    '(Development copy) The users screen has a new field, MyFiles account email. When MORO is opened from the MyFiles button, the owner of that email goes straight into their MORO account, without a username or PIN.',
+    'The users screen has a new field, MyFiles account email. When MORO is opened from the MyFiles button, the owner of that email goes straight into their MORO account, without a username or PIN.',
   ] } },
   { v: '0.9.297', date: '2026-11-23', ar: { news: [
-    '(نسخة التطوير) شاشة «الصيانة» الجديدة: الكاشير ومدير المحل ومدير الإنتاج ومسؤول القسم وأمين المخزن يبلّغون عن عطل في مكانهم، مع العتاد ونوع العطل والوصف وصورتين.',
-    '(نسخة التطوير) الصيانة تستلم البلاغ بدرجة استعجاله، وترد بحل مقترح أو بموعد تدخل، ثم تسجّل النتيجة: كليًا أو جزئيًا أو لم يُصلح. والمُبلِّغ يؤكد الإصلاح أو يقول «ما زال العطل».',
-    '(نسخة التطوير) الصيانة تطلب المال من المحاسب، فيوافق ويصرف أو يرفض، وتسجّل كل نفقة بصورة فاتورتها. وتقارير للإدارة: الأماكن والعتاد والأعطال الأكثر تكرارًا، والعتاد الأكثر كلفة، وأزمنة الاستجابة، والمتأخر.',
+    'شاشة «الصيانة» الجديدة: الكاشير ومدير المحل ومدير الإنتاج ومسؤول القسم وأمين المخزن يبلّغون عن عطل في مكانهم، مع العتاد ونوع العطل والوصف وصورتين.',
+    'الصيانة تستلم البلاغ بدرجة استعجاله، وترد بحل مقترح أو بموعد تدخل، ثم تسجّل النتيجة: كليًا أو جزئيًا أو لم يُصلح. والمُبلِّغ يؤكد الإصلاح أو يقول «ما زال العطل».',
+    'الصيانة تطلب المال من المحاسب، فيوافق ويصرف أو يرفض، وتسجّل كل نفقة بصورة فاتورتها. وتقارير للإدارة: الأماكن والعتاد والأعطال الأكثر تكرارًا، والعتاد الأكثر كلفة، وأزمنة الاستجابة، والمتأخر.',
   ] }, en: { news: [
-    '(Development copy) New Maintenance screen: the cashier, shop manager, production manager, department head and storekeeper report a fault in their place, with the equipment, the kind of fault, a description and two photos.',
-    '(Development copy) Maintenance receives the report with its urgency, answers with a fix to try or a visit date, then records the result: fully, partly or not fixed. The reporter confirms the fix or says it is still broken.',
-    '(Development copy) Maintenance asks the accountant for money (approved and paid, or refused) and records every expense with its invoice photo. Figures for the management: most frequent places, equipment and faults, most costly equipment, response times and late reports.',
+    'New Maintenance screen: the cashier, shop manager, production manager, department head and storekeeper report a fault in their place, with the equipment, the kind of fault, a description and two photos.',
+    'Maintenance receives the report with its urgency, answers with a fix to try or a visit date, then records the result: fully, partly or not fixed. The reporter confirms the fix or says it is still broken.',
+    'Maintenance asks the accountant for money (approved and paid, or refused) and records every expense with its invoice photo. Figures for the management: most frequent places, equipment and faults, most costly equipment, response times and late reports.',
   ] } },
   {
     v: '0.9.296', date: '2026-11-23',
-    ar: {"news": ["(نسخة التطوير) زر «↗ فتح MyFiles» في القائمة وفي «المزيد» للمدير والموارد البشرية، يفتح تطبيق MyFiles في نافذة جديدة. عنوانه يُكتب في «المستخدمون ← الإعدادات العامة ← رابط MyFiles»."]},
-    en: {"news": ["(Development copy) An Open MyFiles button in the menu and in More, for the admin and HR, opens the MyFiles app in a new window. Its address is set in Users, General settings, MyFiles link."]}
+    ar: {"news": ["زر «↗ فتح MyFiles» في القائمة وفي «المزيد» للمدير والموارد البشرية، يفتح تطبيق MyFiles في نافذة جديدة. عنوانه يُكتب في «المستخدمون ← الإعدادات العامة ← رابط MyFiles»."]},
+    en: {"news": ["An Open MyFiles button in the menu and in More, for the admin and HR, opens the MyFiles app in a new window. Its address is set in Users, General settings, MyFiles link."]}
   },
   {
     v: '0.9.295', date: '2026-11-23',
-    ar: {"news": ["(نسخة التطوير) «الموارد البشرية»: تبويبات الموظف (ملفي، طلب جديد، طلباتي، مخالفاتي) صارت تحت تبويب واحد «خدماتي» في إطار خاص، وبجانبه تبويبات العمل: «الطلبات» و«المخالفات» و«الموظفون». و«الموظفون» صار له صلاحية مستقلة في شجرة الصلاحيات «قائمة الموظفين وربطها بالحسابات»، ويحتفظ بها من كان يرد على الطلبات."]},
-    en: {"news": ["(Development copy) Human resources: the employee's tabs (My file, New request, My requests, My penalties) are under one tab, My services, in their own frame, next to the work tabs Requests, Penalties and Employees. Employees has its own tick now (The employees list and its links to the accounts); whoever answered the requests keeps it."]}
+    ar: {"news": ["«الموارد البشرية»: تبويبات الموظف (ملفي، طلب جديد، طلباتي، مخالفاتي) صارت تحت تبويب واحد «خدماتي» في إطار خاص، وبجانبه تبويبات العمل: «الطلبات» و«المخالفات» و«الموظفون». و«الموظفون» صار له صلاحية مستقلة في شجرة الصلاحيات «قائمة الموظفين وربطها بالحسابات»، ويحتفظ بها من كان يرد على الطلبات."]},
+    en: {"news": ["Human resources: the employee's tabs (My file, New request, My requests, My penalties) are under one tab, My services, in their own frame, next to the work tabs Requests, Penalties and Employees. Employees has its own tick now (The employees list and its links to the accounts); whoever answered the requests keeps it."]}
   },
   {
     v: '0.9.294', date: '2026-11-23',
-    ar: {"news": ["(نسخة التطوير) دور جديد «الموارد البشرية»: يرد على طلبات الموظفين (الإجازة، الوثائق، السلفة)، ويسجّل المخالفات ويصدرها ويفصل في الاعتراضات، ويرفع قائمة الموظفين ويربطها بالحسابات. لا يرى المخزون ولا المستخدمين."]},
-    en: {"news": ["(Development copy) A new role, Human resources: answers the employees' requests (leave, documents, advances), records and issues penalties and rules on objections, uploads the employees list and links it to the accounts. No stock, no users."]}
+    ar: {"news": ["دور جديد «الموارد البشرية»: يرد على طلبات الموظفين (الإجازة، الوثائق، السلفة)، ويسجّل المخالفات ويصدرها ويفصل في الاعتراضات، ويرفع قائمة الموظفين ويربطها بالحسابات. لا يرى المخزون ولا المستخدمين."]},
+    en: {"news": ["A new role, Human resources: answers the employees' requests (leave, documents, advances), records and issues penalties and rules on objections, uploads the employees list and links it to the accounts. No stock, no users."]}
   },
   {
     v: '0.9.293', date: '2026-11-22',
-    ar: {"news": ["(نسخة التطوير) «الموظفون»: الحساب المربوط يظهر في عمود «حسابه في MORO» لكل الحسابات، ومنها حساب المطوّر."]},
-    en: {"news": ["(Development copy) Employees: the linked account shows in the MORO account column for every account, the developer's included."]}
+    ar: {"news": ["«الموظفون»: الحساب المربوط يظهر في عمود «حسابه في MORO» لكل الحسابات، ومنها حساب المطوّر."]},
+    en: {"news": ["Employees: the linked account shows in the MORO account column for every account, the developer's included."]}
   },
   {
     v: '0.9.292', date: '2026-11-22',
-    ar: {"news": ["(نسخة التطوير) «الموظفون»: قائمة اختيار الحساب تشمل كل الحسابات النشطة، ومنها حساب الموارد البشرية نفسه، مع اسم المستخدم والقسم. والحسابات المربوطة من قبل تظهر في الآخر بعلامة «مربوط»."]},
-    en: {"news": ["(Development copy) Employees: the account list has every active account, HR's own included, with the username and department; accounts already linked come last, marked linked."]}
+    ar: {"news": ["«الموظفون»: قائمة اختيار الحساب تشمل كل الحسابات النشطة، ومنها حساب الموارد البشرية نفسه، مع اسم المستخدم والقسم. والحسابات المربوطة من قبل تظهر في الآخر بعلامة «مربوط»."]},
+    en: {"news": ["Employees: the account list has every active account, HR's own included, with the username and department; accounts already linked come last, marked linked."]}
   },
   {
     v: '0.9.291', date: '2026-11-22',
-    ar: {"news": ["(نسخة التطوير) «الموارد البشرية ← ملفي»: يرى كل موظف بياناته هو فقط: الرمز والوظيفة والشركة وتاريخ الالتحاق وسنوات الخدمة، ووثائقه (البطاقة، الجواز، البطاقة الصحية) مع الأيام المتبقية لانتهاء كل منها بلون. يعمل حتى والشاشة «قيد البناء».", "(نسخة التطوير) تبويب «الموظفون» للموارد البشرية: رفع قائمة الموظفين (ملف Excel المصدَّر من MyFiles). العامل يُربط بحسابه تلقائيًا برقم بطاقته، والباقون يُربطون من الجدول. من لم يعد في الملف يُعلَّم غير نشط ولا يُحذف."]},
-    en: {"news": ["(Development copy) Human resources, My file: each employee sees their own data only: code, job, company, joining date and years of service, and their documents (ID card, passport, health card) with the days left on each, in colour. It works even while the screen is being built.", "(Development copy) An Employees tab for HR: upload the employees list (the Excel exported from MyFiles). A worker is linked to their account by their QID; the others are linked in the table. Who is no longer in the file is marked inactive, not deleted."]}
+    ar: {"news": ["«الموارد البشرية ← ملفي»: يرى كل موظف بياناته هو فقط: الرمز والوظيفة والشركة وتاريخ الالتحاق وسنوات الخدمة، ووثائقه (البطاقة، الجواز، البطاقة الصحية) مع الأيام المتبقية لانتهاء كل منها بلون. يعمل حتى والشاشة «قيد البناء».", "تبويب «الموظفون» للموارد البشرية: رفع قائمة الموظفين (ملف Excel المصدَّر من MyFiles). العامل يُربط بحسابه تلقائيًا برقم بطاقته، والباقون يُربطون من الجدول. من لم يعد في الملف يُعلَّم غير نشط ولا يُحذف."]},
+    en: {"news": ["Human resources, My file: each employee sees their own data only: code, job, company, joining date and years of service, and their documents (ID card, passport, health card) with the days left on each, in colour. It works even while the screen is being built.", "An Employees tab for HR: upload the employees list (the Excel exported from MyFiles). A worker is linked to their account by their QID; the others are linked in the table. Who is no longer in the file is marked inactive, not deleted."]}
   },
   {
     v: '0.9.290', date: '2026-11-22',
