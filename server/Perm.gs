@@ -11,7 +11,7 @@
 var ALL_ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'section_head', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
 
 /** Actions every signed-in user may call. */
-var BASE_PERMS = ['push.flush', 'photos.get', 'auth.me', 'report.build', 'auth.changePin', 'data.bootstrap', 'data.version', 'movements.query', 'requests.list', 'push.register', 'push.unregister',
+var BASE_PERMS = ['push.flush', 'photos.get', 'items.photos', 'auth.me', 'report.build', 'auth.changePin', 'data.bootstrap', 'data.version', 'movements.query', 'requests.list', 'push.register', 'push.unregister',
   // every employee asks HR for themselves (a leave, a document)
   'nav.hr', 'hr.mine', 'hr.create', 'hr.cancel', 'pen.mine', 'pen.respond', 'pen.seen', 'hr.seenMine', 'hr.myFile'];
 
@@ -161,7 +161,7 @@ var CAPS = (function () {
     'items.min':         ['items.save', 'min_stock'],
     'items.packaging':   ['items.save', 'packaging'],
     'items.convert':     ['items.convertUnit'],
-    'items.final_price': ['items.save', 'final_price', 'items.import', 'recipes.cost', 'overhead.list'],
+    'items.final_price': ['items.save', 'final_price', 'items.import', 'recipes.cost', 'overhead.list', 'items.menuApply'],
     'parties.view':      ['nav.masters', 'tab.parties'],
     'parties.add':       ['parties.save'],
     'parties.rename':    ['parties.save', 'rename.parties'],

@@ -1221,3 +1221,8 @@ html, body { max-width: 100%; overflow-x: clip; }
 .pos-bar-row .btn { white-space: nowrap; padding-inline: 10px; }
 .pos-bar-row .input { min-width: 0; }
 @media (max-width: 860px) { .pos-bar { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); margin: 0 -12px -12px; } .pos-cards { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); max-height: 46vh; } }
+
+/* an item's picture, faint behind the card's name (a watermark) */
+.pos-card.has-pic { overflow: hidden; isolation: isolate; }
+.pos-card.has-pic::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pic, none) center / cover no-repeat; opacity: .22; }
+.pos-card.has-pic.on::before { opacity: .32; }

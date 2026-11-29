@@ -27,6 +27,7 @@ var ROUTES = {
   'items.namesAr':    function (s, p) { return Masters.namesAr(s, p); },
   'items.import':     function (s, p) { return Masters.importItems(s, p); },
   'items.importRaw':  function (s, p) { return Masters.importRaw(s, p); },
+  'items.menuApply':  function (s, p) { return Masters.menuApply(s, p); },
   'parties.save':     function (s, p) { return Masters.saveParty(s, p); },
   'locations.save':   function (s, p) { return Masters.saveLocation(s, p); },
   'units.save':       function (s, p) { return Masters.saveUnit(s, p); },
@@ -122,6 +123,17 @@ var ROUTES = {
   'report.salesChannels': function (s, p) { return { days: Sales.list(s, { from: p.from, to: p.to }), channels: Sales.channels() }; },
   'settings.close':   function (s, p) { return Period.save(s, p); },
   'photos.get':       function (s, p) { return Photos.get(s, p); },
+  // the photos of items (their picture), several at once: the cashier's cards show them faintly behind the name
+  'items.photos':     function (s, p) {
+    var mine = {};
+    Repo.all('Items').forEach(function (i) { if (i.online_photo) mine[String(i.online_photo)] = true; });
+    var want = {};
+    (p.ids || []).slice(0, 60).forEach(function (id) { if (mine[String(id)]) want[String(id)] = []; });
+    Repo.all('Photos').forEach(function (x) { if (want[x.photo_id]) want[x.photo_id].push(x); });
+    var out = {};
+    Object.keys(want).forEach(function (id) { if (want[id].length) out[id] = want[id].sort(function (a, b) { return Number(a.part) - Number(b.part); }).map(function (x) { return String(x.data); }).join(''); });
+    return out;
+  },
   'returns.list':     function (s, p) { return Returns.list(s, p); },
   'hr.create':        function (s, p) { return Hr.create(s, p); },
   'hr.mine':          function (s) { return Hr.mine(s); },

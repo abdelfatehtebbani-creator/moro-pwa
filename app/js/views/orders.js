@@ -10,6 +10,7 @@ import { Data, STORES } from '../data.js';
 import { t, errText } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { field, newId } from '../components.js';
+import { kv } from '../db.js';
 import { shrink, photoButton } from '../photos.js';
 import { Outbox } from '../outbox.js';
 
@@ -133,6 +134,24 @@ export async function render(root, name) {
   let orderFreq = {};        // item → how many of this shop's recent orders had it
   let redrawCatalog = null;
   let srcOpen = '';          // which list of the picker is open: 'store', 'dept' or none
+  // the items' pictures (faint, behind the card's name): fetched once, kept on the device
+  const pics = {};
+  async function paintPics(box) {
+    const els = [...box.querySelectorAll('[data-pic]')].filter((e) => e.dataset.pic);
+    const want = [];
+    for (const e of els) {
+      const id = e.dataset.pic;
+      if (pics[id] === undefined) { const got = await kv.get('pic:' + id).catch(() => null); if (got) pics[id] = got; }
+      if (pics[id]) e.style.setProperty('--pic', 'url("' + pics[id] + '")'); else if (!want.includes(id)) want.push(id);
+    }
+    for (let i = 0; i < want.length; i += 60) {
+      try {
+        const got = await call('items.photos', { ids: want.slice(i, i + 60) });
+        for (const [id, data] of Object.entries(got || {})) { pics[id] = data; kv.set('pic:' + id, data).catch(() => {}); }
+      } catch { return; }
+    }
+    if (want.length) els.forEach((e) => { if (pics[e.dataset.pic]) e.style.setProperty('--pic', 'url("' + pics[e.dataset.pic] + '")'); });
+  }
   function drawEditor() {
     // the stores (final products come by department) and the producing departments
     const depts = Data.producingDepts();
@@ -163,11 +182,13 @@ export async function render(root, name) {
         // the most ordered first, then by name
         .sort((a, b) => (orderFreq[b.item_id] || 0) - (orderFreq[a.item_id] || 0) || Data.nameOf(a).localeCompare(Data.nameOf(b)));
       const inOrder = new Set(lines.map((l) => l.item_id));
-      cards.replaceChildren(...(list.length ? list.slice(0, 120).map((i) => h('button.pos-card' + (item.value === i.item_id ? '.on' : '') + (inOrder.has(i.item_id) ? '.in' : ''), { type: 'button',
+      const shown = list.slice(0, 120);
+      cards.replaceChildren(...(list.length ? shown.map((i) => h('button.pos-card' + (item.value === i.item_id ? '.on' : '') + (inOrder.has(i.item_id) ? '.in' : '') + (i.online_photo ? '.has-pic' : ''), { type: 'button', 'data-pic': i.online_photo || '',
         onclick: () => { item.value = item.value === i.item_id ? '' : i.item_id; drawCards(); drawBar(); if (item.value) { qty.focus(); qty.select(); } } },
         h('bdi.pos-name', Data.nameOf(i)), h('small.pos-unit', i.unit || ''),
         h('span.pos-av.' + (Data.qty(i.item_id) > 0 ? 'in' : 'low'), Data.qty(i.item_id) > 0 ? t('ord_available') : t('ord_not_available')),
         orderFreq[i.item_id] ? h('span.pos-hot', '★') : '')) : [h('p.empty', t('no_rows'))]));
+      paintPics(cards);
     };
     find.addEventListener('input', drawCards);
     redrawCatalog = () => { if (cards.isConnected) drawCards(); };
