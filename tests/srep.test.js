@@ -54,3 +54,19 @@ test('a write is applied to the sheets before the lock is released (two requests
   const order = JSON.parse(g.run('JSON.stringify(__order)'));
   assert.ok(order.indexOf('flush') >= 0 && order.indexOf('flush') < order.lastIndexOf('release'), order.join(','));
 });
+
+test('the menu applied to final products: names, prices and a picture; a name another item has is refused; the cards read the picture', () => {
+  const g = createGas();
+  g.seed('Items', [{ item_id: 'I0001', name: 'BAKLAWA GREEN', category: 'Food', unit: 'KG', active: true, store: 'FINAL', final_price: 50 },
+    { item_id: 'I0002', name: 'SUGAR', category: 'Food', unit: 'KG', active: true, store: 'DRY' }]);
+  g.api('auth.setup', { username: 'admin', display_name: 'Admin', pin: '1234' });
+  const admin = g.api('auth.login', { username: 'admin', pin: '1234' }).data.token;
+  assert.equal(g.api('items.menuApply', { rows: [{ item_id: 'I0002', name: 'X' }] }, admin).error.code, 'item_unknown', 'final products only');
+  assert.equal(g.api('items.menuApply', { rows: [{ item_id: 'I0001', name: 'sugar' }] }, admin).error.code, 'name_taken');
+  const r = g.api('items.menuApply', { rows: [{ item_id: 'I0001', name: 'Turkish Green Baklava Extra', name_ar: 'بقلاوة تركية خضراء', final_price: 95, photo: 'data:image/jpeg;base64,AAAA' }] }, admin);
+  assert.deepEqual(r.data.done, ['I0001']);
+  const it = g.rows('Items').find((i) => i.item_id === 'I0001');
+  assert.deepEqual([it.name, it.name_ar, Number(it.final_price), !!it.online_photo], ['Turkish Green Baklava Extra', 'بقلاوة تركية خضراء', 95, true]);
+  const pics = g.api('items.photos', { ids: [it.online_photo] }, admin).data;
+  assert.ok(String(pics[it.online_photo]).startsWith('data:image/jpeg'));
+});

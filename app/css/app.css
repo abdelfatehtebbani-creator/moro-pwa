@@ -1221,3 +1221,15 @@ html, body { max-width: 100%; overflow-x: clip; }
 .pos-bar-row .btn { white-space: nowrap; padding-inline: 10px; }
 .pos-bar-row .input { min-width: 0; }
 @media (max-width: 860px) { .pos-bar { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); margin: 0 -12px -12px; } .pos-cards { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); max-height: 46vh; } }
+
+/* an item's picture, faint behind the card's name (a watermark) */
+.pos-card.has-pic { overflow: hidden; isolation: isolate; }
+.pos-card.has-pic::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pic, none) center / cover no-repeat; opacity: .7; }
+.pos-card.has-pic.on::before { opacity: .9; }
+/* the name and unit stay readable over the picture */
+.pos-card.has-pic .pos-name, .pos-card.has-pic .pos-unit { text-shadow: 0 0 3px #fff, 0 0 6px #fff, 0 0 10px #fff; }
+.pos-card.has-pic .pos-name { background: rgba(255,255,255,.72); border-radius: 6px; padding: 1px 4px; justify-self: start; }
+/* the chosen item: a bold frame drawn above its picture */
+/* an item already in the order: a wide orange frame; the chosen one: a red frame (red wins when both) */
+.pos-card.in { outline: 4px solid #ea580c; outline-offset: -4px; }
+.pos-card.on { outline: 3px solid #dc2626; outline-offset: -3px; box-shadow: 0 0 0 3px rgba(220,38,38,.35); }
