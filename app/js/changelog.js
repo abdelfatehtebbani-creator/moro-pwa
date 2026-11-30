@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.306', date: '2026-11-30', ar: { news: [
+    'طلب المواد: لم تعد عبارة «غير متوفر» تظهر على المواد عند الطلب، وتبقى «متوفر» حين يكون للمادة رصيد.',
+  ] }, en: { news: [
+    'Ordering items: Not available no longer shows on items while ordering; Available still shows when an item has stock.',
+  ] } },
   { v: '0.9.305', date: '2026-11-30', ar: { news: [
     'طلبية الكاشير: البطاقة المختارة صار إطارها أزرق ليتميز عن الإطار البرتقالي للأصناف المضافة إلى الإذن.',
   ] }, en: { news: [
