@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.313', date: '2026-11-30', ar: { news: [
+    'نافذة المادة (المواد والموردون) فيها الآن «صورة الصنف»: تُعرض الصورة، ويمكن إضافتها أو تغييرها أو حذفها مباشرة. هي الصورة التي تظهر خلف بطاقة الصنف في الطلبية وفي صفحة الطلب أونلاين.',
+  ] }, en: { news: [
+    'The item window (Items and suppliers) now has Item picture: the picture is shown and can be added, changed or removed at once. It is the picture behind the item’s card in the order and on the online order page.',
+  ] } },
   { v: '0.9.312', date: '2026-11-30', ar: { news: [
     'طلبية الكاشير: عنوانا «المخزن» و«القسم» في سطر واحد، واسم القسم يظهر بلغة الشاشة فقط (مثل «البقلاوة عربي» بدل «Section (البقلاوة عربي) Arabic Baklava»).',
     '«طلبية عادية / خاصة» زر واحد يتبدل اسمه عند الضغط، وهو مع «المخزن» و«القسم» في سطر واحد بخط أدق.',

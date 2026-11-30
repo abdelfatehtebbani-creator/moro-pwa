@@ -216,6 +216,8 @@ var ROUTES = {
   'online.settings':  function () { return Online.settings(); },
   'online.saveSettings': function (s, p) { return Online.saveSettings(s, p); },
   'online.setPhoto':  function (s, p) { return Online.setPhoto(s, p); },
+  // the item's picture from its own window (Items): the same picture as the online page's
+  'items.setPhoto':   function (s, p) { return Online.setPhoto(s, p); },
   'workers.import':   function (s, p) { return Workers.importRows(s, p); },
   'workers.summary':  function (s, p) { return Workers.summary(); },
   'workers.save':     function (s, p) { return Workers.save(s, p); },
