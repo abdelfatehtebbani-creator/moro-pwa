@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.315', date: '2026-11-30', ar: { news: [
+    'ألوان جديدة: كحلي للشريط، وتركواز داكن للأزرار والعناوين، وحقول بيضاء على خلفية رمادية فاتحة، وأزرق باهت للحقول المقروءة فقط، والأخضر للحالات الناجحة.',
+  ] }, en: { news: [
+    'New colours: navy for the bars, dark turquoise for buttons and headings, white fields on a light grey background, pale blue only for read-only fields, and green for successful states.',
+  ] } },
   { v: '0.9.314', date: '2026-11-30', ar: { news: [
     'نافذة المادة (المواد والموردون) فيها الآن «صورة الصنف»: تُعرض الصورة، ويمكن إضافتها أو تغييرها أو حذفها مباشرة. هي الصورة التي تظهر خلف بطاقة الصنف في الطلبية وفي صفحة الطلب أونلاين.',
     'في قائمة المواد يحمل كل منتج نهائي 📷 إن كانت له صورة أو «بلا صورة» إن لم تكن، وخيار جديد يعرض المنتجات بلا صورة فقط. وأُزيلت خانة «رابط الصورة» القديمة التي لم يعد لها استعمال.',
