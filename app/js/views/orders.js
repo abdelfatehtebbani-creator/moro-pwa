@@ -8,7 +8,7 @@
 import { call } from '../api.js';
 import { Data, STORES } from '../data.js';
 import { t, errText } from '../i18n.js';
-import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
+import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog, icon } from '../ui.js';
 import { field, newId } from '../components.js';
 import { kv } from '../db.js';
 import { shrink, photoButton } from '../photos.js';
@@ -57,7 +57,11 @@ export async function render(root, name) {
   }
   const parts = [];
   if (!approveMode) {
-    parts.push(h('div.shift-bar', h('span', t('shift_in'), ' ', h('b', h('bdi', shopName(shop)))),
+    // the cashier's order screen is about the order only: on a phone the top and bottom bars give way to this
+    // one bar (back home, the shop, end the shift)
+    document.body.classList.add('pos-focus');
+    parts.push(h('div.shift-bar', h('a.pos-home', { href: '#/home', title: t('home'), 'aria-label': t('home') }, icon('home'), h('span', t('home'))),
+      h('span.shift-shop', h('b', h('bdi', shopName(shop)))),
       h('button.btn.secondary', { type: 'button', onclick: async () => {
         // the amount collected in this shift, before the shop is free for another cashier
         const res = await dialog((close) => {
@@ -322,15 +326,17 @@ export async function render(root, name) {
       catalogBox.hidden = !catalogBox.hidden;
       e.currentTarget.textContent = (catalogBox.hidden ? '▸ ' : '▾ ') + t('special_catalog');
     } }, (catalogBox.hidden ? '▸ ' : '▾ ') + t('special_catalog')) : null;
-    editorBox.replaceChildren(h('div.form-card', editing ? null : kindBar, h('h3', editing ? t('order_edit_draft', { n: editing.order_no }) : t(special ? 'order_new_special' : 'order_new')),
-      h('small.muted', t(special ? 'order_special_help' : 'order_new_help')), specialBox, catalogToggle, catalogBox,
+    editorBox.replaceChildren(h('div.form-card', editing ? h('h3', t('order_edit_draft', { n: editing.order_no })) : kindBar,
+      special ? h('small.muted', t('order_special_help')) : null, specialBox, catalogToggle, catalogBox,
       h('div.form-grid', field(t('note'), note, { wide: true })),
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('qty')), h('th', ''), h('th', ''))), body)),
       h('div.form-actions',
+        // send beside save as draft, away from "add to the order" (the bar below), so the two are not mixed up
+        h('button.btn.save-btn', { type: 'button', onclick: (e) => save(true, e.currentTarget) }, t('order_send')),
         h('button.btn.secondary', { type: 'button', onclick: (e) => save(false, e.currentTarget) }, t('save_draft')),
         editing ? h('button.btn.secondary', { type: 'button', onclick: () => { editing = null; lines = []; sp = {}; kind = 'normal'; drawEditor(); } }, t('close')) : null),
       // always at hand: the chosen item, its quantity, "add to the order" and "send the order"
-      h('div.pos-bar', barItem, h('div.pos-bar-row', qty, addBtn, h('button.btn.save-btn', { type: 'button', onclick: (e) => save(true, e.currentTarget) }, t('order_send'))))));
+      h('div.pos-bar', barItem, h('div.pos-bar-row.one', qty, addBtn))));
     drawSrc(); drawCards(); drawBar();
     draw();
   }

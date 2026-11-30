@@ -1233,3 +1233,29 @@ html, body { max-width: 100%; overflow-x: clip; }
 /* an item already in the order: a wide orange frame; the chosen one: a blue frame (blue wins when both) */
 .pos-card.in { outline: 4px solid #ea580c; outline-offset: -4px; }
 .pos-card.on { outline: 3px solid #2563eb; outline-offset: -3px; box-shadow: 0 0 0 3px rgba(37,99,235,.4); }
+
+/* the cashier's order screen, on a phone: only the order. One bar on top (home, the shop, end the shift)
+   in place of the top bar and the bottom bar */
+.pos-home { display: inline-flex; align-items: center; gap: 6px; color: var(--navy); text-decoration: none; font-weight: 600; padding: 6px 10px; border-radius: 10px; background: var(--surface); }
+.pos-home svg { width: 20px; height: 20px; }
+.shift-bar .shift-shop { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 860px) {
+  body.pos-focus .topbar, body.pos-focus .bottom-nav { display: none; }
+  body.pos-focus .shift-bar { position: sticky; top: 0; z-index: 6; margin: -14px -12px 0; border-radius: 0; padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+  body.pos-focus .shift-bar .btn { padding: 6px 10px; }
+  body.pos-focus .card-head h2 { display: none; }
+  body.pos-focus .pos-bar { bottom: env(safe-area-inset-bottom, 0px); }
+  body.pos-focus .content { padding-bottom: 12px; }
+}
+/* the bar at the bottom: its buttons fit the phone's width (a long label wraps rather than runs off) */
+.pos-bar-row .btn { white-space: normal; line-height: 1.2; min-width: 0; }
+.pos-bar-row.one { grid-template-columns: minmax(64px, 110px) 1fr; }
+/* the cashier's order on a phone: the tabs on one short line (slid sideways when they do not fit), and
+   normal / special a small switch, so the items start right under the bar */
+@media (max-width: 860px) {
+  body.pos-focus .card-head .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; }
+  body.pos-focus .card-head .tabs::-webkit-scrollbar { display: none; }
+  body.pos-focus .card-head .tabs button { white-space: nowrap; padding: 4px 9px; font-size: 12.5px; }
+  body.pos-focus .order-kind { margin-bottom: 6px; }
+  body.pos-focus .order-kind button { padding: 3px 10px; font-size: 12px; }
+}
