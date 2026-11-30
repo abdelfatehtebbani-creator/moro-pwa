@@ -326,7 +326,7 @@ export async function render(root, name) {
       catalogBox.hidden = !catalogBox.hidden;
       e.currentTarget.textContent = (catalogBox.hidden ? '▸ ' : '▾ ') + t('special_catalog');
     } }, (catalogBox.hidden ? '▸ ' : '▾ ') + t('special_catalog')) : null;
-    editorBox.replaceChildren(h('div.form-card', editing ? null : kindBar, h('h3', editing ? t('order_edit_draft', { n: editing.order_no }) : t(special ? 'order_new_special' : 'order_new')),
+    editorBox.replaceChildren(h('div.form-card', editing ? h('h3', t('order_edit_draft', { n: editing.order_no })) : kindBar,
       special ? h('small.muted', t('order_special_help')) : null, specialBox, catalogToggle, catalogBox,
       h('div.form-grid', field(t('note'), note, { wide: true })),
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('qty')), h('th', ''), h('th', ''))), body)),
