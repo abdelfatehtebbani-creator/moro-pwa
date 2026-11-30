@@ -172,9 +172,12 @@ export async function render(root, name) {
     const deptHead = h('button.pos-src-head', { type: 'button', onclick: () => { srcOpen = srcOpen === 'dept' ? '' : 'dept'; drawSrc(); } });
     const drawSrc = () => {
       const isStore = source.startsWith('s:'), isDept = source.startsWith('d:');
-      storeHead.replaceChildren(h('span', (srcOpen === 'store' ? '▾ ' : '▸ ') + t('store')), isStore ? h('b', ' ' + srcName()) : '');
-      deptHead.replaceChildren(h('span', (srcOpen === 'dept' ? '▾ ' : '▸ ') + t('department')), isDept ? h('b', ' ' + srcName()) : '');
-      storeHead.classList.toggle('on', srcOpen === 'store' || isStore); deptHead.classList.toggle('on', srcOpen === 'dept' || isDept);
+      // the choice takes the heading's place; the heading is marked while its list is open, or holds the choice
+      // and the other list is not open
+      storeHead.replaceChildren(h('span', srcOpen === 'store' ? '▾ ' : '▸ '), isStore ? h('b', srcName()) : t('store'));
+      deptHead.replaceChildren(h('span', srcOpen === 'dept' ? '▾ ' : '▸ '), isDept ? h('b', srcName()) : t('department'));
+      storeHead.classList.toggle('on', srcOpen === 'store' || (isStore && srcOpen !== 'dept'));
+      deptHead.classList.toggle('on', srcOpen === 'dept' || (isDept && srcOpen !== 'store'));
       // one list open at a time: opening the store's folds the department's, and back
       storeList.hidden = srcOpen !== 'store'; deptList.hidden = srcOpen !== 'dept';
       storeList.replaceChildren(...STORES.filter((x) => x !== 'FINAL').map((x) => chip('s:' + x, t('store_' + x))));
