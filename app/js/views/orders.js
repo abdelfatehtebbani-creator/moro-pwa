@@ -186,7 +186,7 @@ export async function render(root, name) {
       cards.replaceChildren(...(list.length ? shown.map((i) => h('button.pos-card' + (item.value === i.item_id ? '.on' : '') + (inOrder.has(i.item_id) ? '.in' : '') + (i.online_photo ? '.has-pic' : ''), { type: 'button', 'data-pic': i.online_photo || '',
         onclick: () => { item.value = item.value === i.item_id ? '' : i.item_id; drawCards(); drawBar(); if (item.value) { qty.focus(); qty.select(); } } },
         h('bdi.pos-name', Data.nameOf(i)), h('small.pos-unit', i.unit || ''),
-        h('span.pos-av.' + (Data.qty(i.item_id) > 0 ? 'in' : 'low'), Data.qty(i.item_id) > 0 ? t('ord_available') : t('ord_not_available')),
+        Data.qty(i.item_id) > 0 ? h('span.pos-av.in', t('ord_available')) : Data.storeOf(i) === 'FINAL' ? '' : h('span.pos-av.low', t('ord_not_available')),
         orderFreq[i.item_id] ? h('span.pos-hot', '★') : '')) : [h('p.empty', t('no_rows'))]));
       paintPics(cards);
     };
@@ -204,7 +204,7 @@ export async function render(root, name) {
       }
       const it = Data.items.get(l.item_id) || { name: l.item_id, unit: '' };
       return h('tr', h('td.wrap', h('bdi', Data.nameOf(it))), h('td.num', fmtNum(l.qty) + ' ' + (it.unit || '')),
-        h('td', Data.qty(l.item_id) > 0 ? h('span.pill.in', t('ord_available')) : h('span.pill.low', t('ord_not_available'))),
+        h('td', Data.qty(l.item_id) > 0 ? h('span.pill.in', t('ord_available')) : Data.storeOf(it) === 'FINAL' ? '' : h('span.pill.low', t('ord_not_available'))),
         h('td', h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); draw(); } }, t('delete'))));
     }) : [h('tr', h('td.empty', { colspan: 4 }, t('no_lines')))])) || (typeof drawBar === 'function' && drawBar());
     const add = () => {
