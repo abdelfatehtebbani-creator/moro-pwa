@@ -2,10 +2,12 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
-  { v: '0.9.313', date: '2026-11-30', ar: { news: [
+  { v: '0.9.314', date: '2026-11-30', ar: { news: [
     'نافذة المادة (المواد والموردون) فيها الآن «صورة الصنف»: تُعرض الصورة، ويمكن إضافتها أو تغييرها أو حذفها مباشرة. هي الصورة التي تظهر خلف بطاقة الصنف في الطلبية وفي صفحة الطلب أونلاين.',
+    'في قائمة المواد يحمل كل منتج نهائي 📷 إن كانت له صورة أو «بلا صورة» إن لم تكن، وخيار جديد يعرض المنتجات بلا صورة فقط. وأُزيلت خانة «رابط الصورة» القديمة التي لم يعد لها استعمال.',
   ] }, en: { news: [
     'The item window (Items and suppliers) now has Item picture: the picture is shown and can be added, changed or removed at once. It is the picture behind the item’s card in the order and on the online order page.',
+    'In the items list each final product carries 📷 when it has a picture or No picture when not, with a new option to show only those without one. The old Picture link field, no longer used, is gone.',
   ] } },
   { v: '0.9.312', date: '2026-11-30', ar: { news: [
     'طلبية الكاشير: عنوانا «المخزن» و«القسم» في سطر واحد، واسم القسم يظهر بلغة الشاشة فقط (مثل «البقلاوة عربي» بدل «Section (البقلاوة عربي) Arabic Baklava»).',
