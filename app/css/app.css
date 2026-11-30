@@ -1280,3 +1280,14 @@ html, body { max-width: 100%; overflow-x: clip; }
 :root { --field-ro: #EAF2F8; }
 .input[readonly], .input[disabled], .input.locked { background: var(--field-ro); color: var(--ink); }
 .topbar h1, .card h2, .card-head h2, .dialog h3, .form-card h3 { color: var(--teal); }
+/* the palette: the entry card stays white on every store (its store shown only by a thin line on top), its
+   heading and the chosen store's button in turquoise; green is kept for successful states */
+body[data-zone] .form-card { background: var(--surface); border-color: var(--line); }
+body[data-zone] .form-card h2 { color: var(--teal); }
+body[data-zone="dry"] .form-card { border-top: 4px solid var(--food); }
+body[data-zone="pack"] .form-card { border-top: 4px solid var(--pack); }
+body[data-zone="chilled"] .form-card { border-top: 4px solid var(--chilled); }
+body[data-zone="final"] .form-card { border-top: 4px solid var(--final); }
+body[data-zone="clean"] .form-card { border-top: 4px solid var(--clean); }
+body[data-zone="equip"] .form-card { border-top: 4px solid var(--equip); }
+.zone-btn.on[data-store] { background: var(--teal); border-color: var(--teal); color: #fff; }
