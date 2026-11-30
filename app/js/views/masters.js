@@ -7,6 +7,7 @@ import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js'
 import { combo, field, storePill } from '../components.js';
 import { STORES } from '../data.js';
 import { readXlsx } from '../xlsx-read.js';
+import { shrink } from '../photos.js';
 
 let tab = 'items';
 let cleanup = null;
@@ -194,6 +195,38 @@ function items(body, isAdmin) {
     unit.input.addEventListener('change', () => { stockLbl.textContent = unit.input.value.trim().toUpperCase(); fillShow(); });
     buyUnit.addEventListener('input', fillShow);
     fillShow();
+    // the item's picture (shown faintly behind its card in the cashier's order and on the online page):
+    // seen here, replaced or removed at once (not with Save)
+    const canPic = it && (Data.can('rename.items') || Data.can('final_price'));
+    const picBox = h('div.item-pic');
+    const drawPic = (id) => {
+      const img = h('img.item-pic-img', { alt: '', hidden: true });
+      const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+      const status = h('small.muted', id ? '…' : t('item_pic_none'));
+      file.addEventListener('change', async () => {
+        const f = file.files[0];
+        if (!f) return;
+        status.textContent = '…';
+        try {
+          const data = await shrink(f);
+          const r = await call('items.setPhoto', { item_id: it.item_id, photo: data });
+          it.online_photo = r.photo; const cached = Data.items.get(it.item_id); if (cached) cached.online_photo = r.photo;
+          toast(t('saved'), 'ok'); drawPic(r.photo);
+        } catch (e) { status.textContent = ''; toast(errText(e), 'err'); }
+      });
+      const remove = h('button.link.err-text', { type: 'button', hidden: !id, onclick: async () => {
+        if (!(await dialog((close) => [h('p', t('item_pic_remove_confirm')), h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn.danger', { type: 'button', onclick: () => close(true) }, t('item_pic_remove')))]))) return;
+        try {
+          await call('items.setPhoto', { item_id: it.item_id, photo: '' });
+          it.online_photo = ''; const cached = Data.items.get(it.item_id); if (cached) cached.online_photo = '';
+          toast(t('saved'), 'ok'); drawPic('');
+        } catch (e) { toast(errText(e), 'err'); }
+      } }, t('item_pic_remove'));
+      picBox.replaceChildren(img, h('div.item-pic-side', status,
+        h('button.btn.secondary.small', { type: 'button', onclick: () => file.click() }, id ? t('item_pic_change') : t('item_pic_add')), remove, file));
+      if (id) call('items.photos', { ids: [id] }).then((got) => { if (got && got[id]) { img.src = got[id]; img.hidden = false; status.textContent = ''; } else status.textContent = t('item_pic_none'); }).catch(() => { status.textContent = ''; });
+    };
+    if (canPic) drawPic(it.online_photo || '');
     const image = trackFilled(h('input.input#e-image', { type: 'url', value: it ? it.image || '' : '', placeholder: 'https://…', dir: 'ltr' }));
     // final products: a fixed price per stock unit, set by the admin, used by every receipt
     const canFinal = Data.can('final_price');
@@ -281,6 +314,7 @@ function items(body, isAdmin) {
         h('small.muted', t('item_units_help')), convertBtn),
       famField,
       field(t('min_stock_in', { u: it ? it.unit : '' }), min),
+      canPic ? h('div.field', h('label', t('item_pic')), picBox) : null,
       field(t('picture_link'), image), h('label.check', active, ' ', t('active')), it && !isAdmin ? h('small.muted', t('rename_admin_only')) : null, err,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('save')))];
   }).then((r) => { if (r) fill(); });
