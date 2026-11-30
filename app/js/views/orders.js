@@ -198,7 +198,7 @@ export async function render(root, name) {
     };
     find.addEventListener('input', drawCards);
     redrawCatalog = () => { if (cards.isConnected) drawCards(); };
-    const srcBar = h('div.pos-src', h('div.pos-heads', storeHead, deptHead), storeList, deptList, find);
+    const srcBar = h('div.pos-src', storeList, deptList, find);
     const qty = trackFilled(h('input.input.num#o-qty', { type: 'number', step: 'any', min: 0 }));
     const note = trackFilled(h('input.input#o-note', { value: editing ? editing.note || '' : '' }));
     const body = h('tbody');
@@ -223,8 +223,9 @@ export async function render(root, name) {
     qty.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
     // ---- the special order: who, when, where, and the products described
     const special = kind === 'special';
-    const kindBar = h('div.tabs.order-kind', ['normal', 'special'].map((k) => h('button', { type: 'button', class: k === kind ? 'on' : '',
-      onclick: () => { if (k === kind) return; kind = k; if (k === 'normal') lines = lines.filter((l) => l.item_id); drawEditor(); } }, t('order_kind_' + k))));
+    // normal / special: one button that says which it is, a press switches to the other
+    const kindBtn = h('button.pos-src-head.pos-kind' + (kind === 'special' ? '.special' : ''), { type: 'button', title: t('order_kind_' + (kind === 'special' ? 'normal' : 'special')),
+      onclick: () => { kind = kind === 'special' ? 'normal' : 'special'; if (kind === 'normal') lines = lines.filter((l) => l.item_id); drawEditor(); } }, '⇄ ' + t('order_kind_' + kind));
     const inp = (id, type, v) => trackFilled(h('input.input#' + id, { type, value: v || '' }));
     const cName = inp('o-cname', 'text', sp.customer_name), cPhone = inp('o-cphone', 'tel', sp.customer_phone);
     const dDate = inp('o-ddate', 'date', sp.delivery_date), dTime = inp('o-dtime', 'time', sp.delivery_time);
@@ -324,11 +325,15 @@ export async function render(root, name) {
     };
     const hasCatalog = lines.some((l) => l.item_id);
     catalogBox.hidden = special && !hasCatalog;
+    // one line: normal / special, the store and the department (these two only while the item cards show)
+    const headsRow = h('div.pos-heads' + (editing ? '.two' : ''), editing ? null : kindBtn, storeHead, deptHead);
+    const syncHeads = () => { storeHead.hidden = deptHead.hidden = catalogBox.hidden; };
+    syncHeads();
     const catalogToggle = special ? h('button.btn.secondary', { type: 'button', onclick: (e) => {
-      catalogBox.hidden = !catalogBox.hidden;
+      catalogBox.hidden = !catalogBox.hidden; syncHeads();
       e.currentTarget.textContent = (catalogBox.hidden ? '▸ ' : '▾ ') + t('special_catalog');
     } }, (catalogBox.hidden ? '▸ ' : '▾ ') + t('special_catalog')) : null;
-    editorBox.replaceChildren(h('div.form-card', editing ? h('h3', t('order_edit_draft', { n: editing.order_no })) : kindBar,
+    editorBox.replaceChildren(h('div.form-card', editing ? h('h3', t('order_edit_draft', { n: editing.order_no })) : null, headsRow,
       special ? h('small.muted', t('order_special_help')) : null, specialBox, catalogToggle, catalogBox,
       h('div.form-grid', field(t('note'), note, { wide: true })),
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('qty')), h('th', ''), h('th', ''))), body)),
