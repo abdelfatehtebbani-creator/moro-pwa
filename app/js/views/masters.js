@@ -7,6 +7,7 @@ import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js'
 import { combo, field, storePill } from '../components.js';
 import { STORES } from '../data.js';
 import { readXlsx } from '../xlsx-read.js';
+import { shrink } from '../photos.js';
 
 let tab = 'items';
 let cleanup = null;
@@ -49,6 +50,9 @@ function items(body, isAdmin) {
   const canMin = Data.can('min_stock');
   const search = trackFilled(h('input.input#m-search', { type: 'search', placeholder: t('lookup_hint') }));
   const showInactive = h('input#m-inactive', { type: 'checkbox' });
+  // final products without a picture (the picture behind their card in the order)
+  const noPicOnly = h('input#m-nopic', { type: 'checkbox' });
+  const picMark = (i) => (Data.storeOf(i) !== 'FINAL' ? null : i.online_photo ? h('span.pic-mark.has', { title: t('item_pic') }, '📷') : h('span.pill.low.pic-mark', t('no_pic')));
   // by department, or by store (the four material stores)
   const deptFilter = h('select.input#m-dept', h('option', { value: '' }, t('all_depts')),
     h('optgroup', { label: t('departments') }, Data.producingDepts().map((p) => h('option', { value: p.party_id }, p.name))),
@@ -101,15 +105,16 @@ function items(body, isAdmin) {
   const fill = () => {
     const q = search.value.trim().toLowerCase();
     const rows = [...Data.items.values()].filter((i) => (showInactive.checked || i.active === true) && (!q || (i.name + ' ' + (i.name_ar || '')).toLowerCase().includes(q))
-      && byFilter(i) && byFamily(i))
+      && byFilter(i) && byFamily(i) && (!noPicOnly.checked || (Data.storeOf(i) === 'FINAL' && !i.online_photo)))
       .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 400);
     tb.replaceChildren(...rows.map((i) => h('tr.click', { onclick: () => edit(i) },
-      h('td.num', i.item_id), h('td.wrap', h('bdi', i.name), i.name_ar ? h('small.muted.name-ar', h('bdi', i.name_ar)) : null), h('td', storePill(Data.storeOf(i))),
+      h('td.num', i.item_id), h('td.wrap', h('bdi', i.name), ' ', picMark(i), i.name_ar ? h('small.muted.name-ar', h('bdi', i.name_ar)) : null), h('td', storePill(Data.storeOf(i))),
       h('td', i.unit), showPrice ? h('td.num', priceOf(i) === '' ? '' : fmtNum(priceOf(i))) : null, h('td.num', fmtNum(Data.qty(i.item_id))),
       h('td', i.active === true ? '' : h('span.pill.out', t('inactive'))))));
   };
   search.addEventListener('input', fill);
   showInactive.addEventListener('change', fill);
+  noPicOnly.addEventListener('change', fill);
   deptFilter.addEventListener('change', fill);
   famFilter.addEventListener('change', fill);
   watch(fill);
@@ -194,7 +199,38 @@ function items(body, isAdmin) {
     unit.input.addEventListener('change', () => { stockLbl.textContent = unit.input.value.trim().toUpperCase(); fillShow(); });
     buyUnit.addEventListener('input', fillShow);
     fillShow();
-    const image = trackFilled(h('input.input#e-image', { type: 'url', value: it ? it.image || '' : '', placeholder: 'https://…', dir: 'ltr' }));
+    // the item's picture (shown faintly behind its card in the cashier's order and on the online page):
+    // seen here, replaced or removed at once (not with Save)
+    const canPic = it && (Data.can('rename.items') || Data.can('final_price'));
+    const picBox = h('div.item-pic');
+    const drawPic = (id) => {
+      const img = h('img.item-pic-img', { alt: '', hidden: true });
+      const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+      const status = h('small.muted', id ? '…' : t('item_pic_none'));
+      file.addEventListener('change', async () => {
+        const f = file.files[0];
+        if (!f) return;
+        status.textContent = '…';
+        try {
+          const data = await shrink(f);
+          const r = await call('items.setPhoto', { item_id: it.item_id, photo: data });
+          it.online_photo = r.photo; const cached = Data.items.get(it.item_id); if (cached) cached.online_photo = r.photo;
+          toast(t('saved'), 'ok'); drawPic(r.photo);
+        } catch (e) { status.textContent = ''; toast(errText(e), 'err'); }
+      });
+      const remove = h('button.link.err-text', { type: 'button', hidden: !id, onclick: async () => {
+        if (!(await dialog((close) => [h('p', t('item_pic_remove_confirm')), h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn.danger', { type: 'button', onclick: () => close(true) }, t('item_pic_remove')))]))) return;
+        try {
+          await call('items.setPhoto', { item_id: it.item_id, photo: '' });
+          it.online_photo = ''; const cached = Data.items.get(it.item_id); if (cached) cached.online_photo = '';
+          toast(t('saved'), 'ok'); drawPic('');
+        } catch (e) { toast(errText(e), 'err'); }
+      } }, t('item_pic_remove'));
+      picBox.replaceChildren(img, h('div.item-pic-side', status,
+        h('button.btn.secondary.small', { type: 'button', onclick: () => file.click() }, id ? t('item_pic_change') : t('item_pic_add')), remove, file));
+      if (id) call('items.photos', { ids: [id] }).then((got) => { if (got && got[id]) { img.src = got[id]; img.hidden = false; status.textContent = ''; } else status.textContent = t('item_pic_none'); }).catch(() => { status.textContent = ''; });
+    };
+    if (canPic) drawPic(it.online_photo || '');
     // final products: a fixed price per stock unit, set by the admin, used by every receipt
     const canFinal = Data.can('final_price');
     const finalPrice = trackFilled(h('input.input.num#e-fprice', { type: 'number', min: 0, step: 'any', value: it && it.final_price !== undefined ? it.final_price : '', disabled: !canFinal }));
@@ -236,7 +272,6 @@ function items(body, isAdmin) {
       const p = { name: name.value, store: cat.value, unit: it ? it.unit : unit.input.value.trim().toUpperCase() };
       if (it) { p.item_id = it.item_id; if (!isAdmin) p.name = it.name; p.active = active.checked; }
       if (canMin) p.min_stock = Number(min.value) || 0;
-      p.image = image.value.trim();
       if (!it || Data.can('rename.items')) p.dept = cat.value === 'FINAL' ? deptSel.value : '';
       if (!it || Data.can('rename.items')) p.name_ar = nameAr.value.trim();
       if (canPack) {
@@ -281,7 +316,8 @@ function items(body, isAdmin) {
         h('small.muted', t('item_units_help')), convertBtn),
       famField,
       field(t('min_stock_in', { u: it ? it.unit : '' }), min),
-      field(t('picture_link'), image), h('label.check', active, ' ', t('active')), it && !isAdmin ? h('small.muted', t('rename_admin_only')) : null, err,
+      canPic ? h('div.field', h('label', t('item_pic')), picBox) : null,
+      h('label.check', active, ' ', t('active')), it && !isAdmin ? h('small.muted', t('rename_admin_only')) : null, err,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('save')))];
   }).then((r) => { if (r) fill(); });
 
@@ -379,7 +415,7 @@ function items(body, isAdmin) {
       Data.can('items.import') ? h('button.btn.secondary', { type: 'button', onclick: importItems }, t('import_items')) : null,
       Data.can('items.importRaw') ? h('button.btn.secondary', { type: 'button', onclick: importRaw }, t('raw_import')) : null,
       showPrice ? h('button.btn.secondary', { type: 'button', onclick: choosePrint }, t('price_list_print')) : null),
-    h('label.check', showInactive, ' ', t('show_inactive')),
+    h('label.check', showInactive, ' ', t('show_inactive')), h('label.check', noPicOnly, ' ', t('no_pic_only')),
     h('div.table-wrap.tall', h('table', h('thead', h('tr', h('th', 'ID'), h('th', t('item')), h('th', t('store')), h('th', t('unit')),
       showPrice ? h('th', t('price')) : null, h('th', t('balance')), h('th', ''))), tb)));
   fill();
