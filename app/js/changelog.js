@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.305', date: '2026-11-30', ar: { news: [
+    'طلبية الكاشير: البطاقة المختارة صار إطارها أزرق ليتميز عن الإطار البرتقالي للأصناف المضافة إلى الإذن.',
+  ] }, en: { news: [
+    'The cashier’s order: the chosen card’s frame is now blue, to stand apart from the orange frame of items already in the order.',
+  ] } },
   { v: '0.9.304', date: '2026-11-30', ar: { news: [
     'طلبية الكاشير: صورة الصنف تظهر خلف بطاقته، والبطاقة المختارة بإطار أحمر، والأصناف المضافة إلى الإذن بإطار برتقالي عريض.',
   ] }, en: { news: [

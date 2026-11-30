@@ -1230,6 +1230,6 @@ html, body { max-width: 100%; overflow-x: clip; }
 .pos-card.has-pic .pos-name, .pos-card.has-pic .pos-unit { text-shadow: 0 0 3px #fff, 0 0 6px #fff, 0 0 10px #fff; }
 .pos-card.has-pic .pos-name { background: rgba(255,255,255,.72); border-radius: 6px; padding: 1px 4px; justify-self: start; }
 /* the chosen item: a bold frame drawn above its picture */
-/* an item already in the order: a wide orange frame; the chosen one: a red frame (red wins when both) */
+/* an item already in the order: a wide orange frame; the chosen one: a blue frame (blue wins when both) */
 .pos-card.in { outline: 4px solid #ea580c; outline-offset: -4px; }
-.pos-card.on { outline: 3px solid #dc2626; outline-offset: -3px; box-shadow: 0 0 0 3px rgba(220,38,38,.35); }
+.pos-card.on { outline: 3px solid #2563eb; outline-offset: -3px; box-shadow: 0 0 0 3px rgba(37,99,235,.4); }
