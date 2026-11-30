@@ -1229,3 +1229,5 @@ html, body { max-width: 100%; overflow-x: clip; }
 /* the name and unit stay readable over the picture */
 .pos-card.has-pic .pos-name, .pos-card.has-pic .pos-unit { text-shadow: 0 0 3px #fff, 0 0 6px #fff, 0 0 10px #fff; }
 .pos-card.has-pic .pos-name { background: rgba(255,255,255,.72); border-radius: 6px; padding: 1px 4px; justify-self: start; }
+/* the chosen item: a bold frame drawn above its picture */
+.pos-card.on { outline: 3px solid #ea580c; outline-offset: -3px; box-shadow: 0 0 0 3px rgba(234,88,12,.35); }
