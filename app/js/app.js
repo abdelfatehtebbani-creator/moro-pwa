@@ -315,6 +315,7 @@ function homeCtx(resume) {
 function route() {
   closeIdleHome();
   if (current && current.dispose) current.dispose();
+  document.body.classList.remove('pos-focus');
   let name = hashName();
   currentName = '';
   shellEl.classList.remove('at-home');
@@ -350,6 +351,7 @@ setInterval(() => {
 
 function showIdleHome() {
   idleFrom = currentName;
+  document.body.classList.remove('pos-focus');
   content.hidden = true;
   homeLayer.hidden = false;
   shellEl.classList.add('at-home');
@@ -371,6 +373,7 @@ function resumeIdle() {
   const name = idleFrom;
   closeIdleHome();
   lastActive = Date.now();
+  if (content.querySelector('.pos-home')) document.body.classList.add('pos-focus');
   shellEl.classList.toggle('at-home', name === 'home');
   title.textContent = t(name);
   document.querySelectorAll('[data-route]').forEach((a) => a.classList.toggle('active', a.dataset.route === name));

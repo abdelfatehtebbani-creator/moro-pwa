@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.307', date: '2026-11-30', ar: { news: [
+    'شاشة «طلبيتي» على الهاتف تركّز على الطلب: شريط واحد في الأعلى فيه «الرئيسية» واسم المحل و«إنهاء النوبة» بدل الشريطين العلوي والسفلي، وحُذفت ملاحظة الطلب العادي، وأزرار الأسفل تتسع لعرض الشاشة.',
+  ] }, en: { news: [
+    'My order on a phone is about the order: one bar on top with Home, the shop and End the shift in place of the top and bottom bars; the normal order’s note is gone, and the buttons at the bottom fit the screen.',
+  ] } },
   { v: '0.9.306', date: '2026-11-30', ar: { news: [
     'طلب المواد: لم تعد عبارة «غير متوفر» تظهر على المواد عند الطلب، وتبقى «متوفر» حين يكون للمادة رصيد.',
   ] }, en: { news: [
