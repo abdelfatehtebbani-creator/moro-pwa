@@ -7,7 +7,7 @@
 //    may be changed or set to 0), or the order is rejected with a reason.
 import { call } from '../api.js';
 import { Data, STORES } from '../data.js';
-import { t, errText } from '../i18n.js';
+import { t, errText, getLang } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog, icon } from '../ui.js';
 import { field, newId } from '../components.js';
 import { kv } from '../db.js';
@@ -163,20 +163,22 @@ export async function render(root, name) {
       : Data.storeOf(i) === 'FINAL' && i.dept === source.slice(2));
     // the item chosen on a card (POS): its quantity is typed in the bar that stays at hand
     const item = { value: '', input: null, clear() { this.value = ''; drawCards(); } };
-    const srcName = () => (source.startsWith('s:') ? t('store_' + source.slice(2)) : source.startsWith('d:') ? ((Data.parties.get(source.slice(2)) || {}).name || '') : '');
+    // a department named "Section (عربي) English": only the part in the screen's language, so it fits one line
+    const deptName = (n) => { const m = /^\s*section\s*\(([^)]+)\)\s*(.+)$/i.exec(String(n || '')); return m ? (getLang() === 'ar' ? m[1] : m[2]).trim() : String(n || ''); };
+    const srcName = () => (source.startsWith('s:') ? t('store_' + source.slice(2)) : source.startsWith('d:') ? deptName((Data.parties.get(source.slice(2)) || {}).name) : '');
     const chip = (key, label) => h('button.chip' + (source === key ? '.on' : ''), { type: 'button', onclick: () => { source = source === key ? 'all' : key; srcOpen = ''; item.value = ''; drawSrc(); drawCards(); } }, label);
     const storeList = h('div.pos-chips'), deptList = h('div.pos-chips');
     const storeHead = h('button.pos-src-head', { type: 'button', onclick: () => { srcOpen = srcOpen === 'store' ? '' : 'store'; drawSrc(); } });
     const deptHead = h('button.pos-src-head', { type: 'button', onclick: () => { srcOpen = srcOpen === 'dept' ? '' : 'dept'; drawSrc(); } });
     const drawSrc = () => {
       const isStore = source.startsWith('s:'), isDept = source.startsWith('d:');
-      storeHead.replaceChildren(h('span', (srcOpen === 'store' ? '▾ ' : '▸ ') + t('store')), isStore ? h('b', ' · ' + srcName()) : '');
-      deptHead.replaceChildren(h('span', (srcOpen === 'dept' ? '▾ ' : '▸ ') + t('department')), isDept ? h('b', ' · ' + srcName()) : '');
+      storeHead.replaceChildren(h('span', (srcOpen === 'store' ? '▾ ' : '▸ ') + t('store')), isStore ? h('b', ' ' + srcName()) : '');
+      deptHead.replaceChildren(h('span', (srcOpen === 'dept' ? '▾ ' : '▸ ') + t('department')), isDept ? h('b', ' ' + srcName()) : '');
       storeHead.classList.toggle('on', srcOpen === 'store' || isStore); deptHead.classList.toggle('on', srcOpen === 'dept' || isDept);
       // one list open at a time: opening the store's folds the department's, and back
       storeList.hidden = srcOpen !== 'store'; deptList.hidden = srcOpen !== 'dept';
       storeList.replaceChildren(...STORES.filter((x) => x !== 'FINAL').map((x) => chip('s:' + x, t('store_' + x))));
-      deptList.replaceChildren(...depts.map((d) => chip('d:' + d.party_id, d.name)));
+      deptList.replaceChildren(...depts.map((d) => chip('d:' + d.party_id, deptName(d.name))));
     };
     const find = trackFilled(h('input.input#o-find', { type: 'search', placeholder: t('pos_search') }));
     const cards = h('div.pos-cards');

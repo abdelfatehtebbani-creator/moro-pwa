@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.310', date: '2026-11-30', ar: { news: [
+    'طلبية الكاشير: عنوانا «المخزن» و«القسم» في سطر واحد، واسم القسم يظهر بلغة الشاشة فقط (مثل «البقلاوة عربي» بدل «Section (البقلاوة عربي) Arabic Baklava»).',
+  ] }, en: { news: [
+    'The cashier’s order: the Store and Department headings take one line each, and a department shows its name in the screen’s language only (Arabic Baklava rather than Section (…) Arabic Baklava).',
+  ] } },
   { v: '0.9.309', date: '2026-11-30', ar: { news: [
     'شاشة «طلبيتي» على الهاتف تركّز على الطلب: شريط واحد في الأعلى فيه «الرئيسية» واسم المحل و«إنهاء النوبة» بدل الشريطين العلوي والسفلي، وحُذفت ملاحظة الطلب العادي، وأزرار الأسفل تتسع لعرض الشاشة.',
     'زر «إرسال الطلبية» صار بجوار «حفظ كمسودة»، وبقي «إضافة إلى الإذن» وحده في الشريط السفلي.',
