@@ -1271,3 +1271,5 @@ html, body { max-width: 100%; overflow-x: clip; }
 .item-pic { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .item-pic-img { width: 110px; height: 110px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
 .item-pic-side { display: grid; gap: 6px; justify-items: start; }
+.pic-mark { font-size: 11px; vertical-align: middle; }
+.pic-mark.has { font-size: 13px; }
