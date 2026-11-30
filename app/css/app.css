@@ -1259,3 +1259,11 @@ html, body { max-width: 100%; overflow-x: clip; }
   body.pos-focus .order-kind { margin-bottom: 6px; }
   body.pos-focus .order-kind button { padding: 3px 10px; font-size: 12px; }
 }
+/* the store / department headings: one line each (the chosen one's name cut short with … if long) */
+.pos-src-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding: 8px 10px; }
+/* normal / special, store and department on one line, in a finer type */
+.pos-heads { grid-template-columns: auto 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.pos-heads.two { grid-template-columns: 1fr 1fr; }
+.pos-heads .pos-src-head { font-size: 12.5px; padding: 6px 8px; }
+.pos-kind { font-weight: 600; color: var(--navy); }
+.pos-kind.special { border-color: #7c3aed; background: #f5f3ff; color: #6d28d9; }
