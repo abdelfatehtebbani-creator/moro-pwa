@@ -1249,3 +1249,4 @@ html, body { max-width: 100%; overflow-x: clip; }
 }
 /* the bar at the bottom: its buttons fit the phone's width (a long label wraps rather than runs off) */
 .pos-bar-row .btn { white-space: normal; line-height: 1.2; min-width: 0; }
+.pos-bar-row.one { grid-template-columns: minmax(64px, 110px) 1fr; }

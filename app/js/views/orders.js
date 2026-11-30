@@ -331,10 +331,12 @@ export async function render(root, name) {
       h('div.form-grid', field(t('note'), note, { wide: true })),
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('qty')), h('th', ''), h('th', ''))), body)),
       h('div.form-actions',
+        // send beside save as draft, away from "add to the order" (the bar below), so the two are not mixed up
+        h('button.btn.save-btn', { type: 'button', onclick: (e) => save(true, e.currentTarget) }, t('order_send')),
         h('button.btn.secondary', { type: 'button', onclick: (e) => save(false, e.currentTarget) }, t('save_draft')),
         editing ? h('button.btn.secondary', { type: 'button', onclick: () => { editing = null; lines = []; sp = {}; kind = 'normal'; drawEditor(); } }, t('close')) : null),
       // always at hand: the chosen item, its quantity, "add to the order" and "send the order"
-      h('div.pos-bar', barItem, h('div.pos-bar-row', qty, addBtn, h('button.btn.save-btn', { type: 'button', onclick: (e) => save(true, e.currentTarget) }, t('order_send'))))));
+      h('div.pos-bar', barItem, h('div.pos-bar-row.one', qty, addBtn))));
     drawSrc(); drawCards(); drawBar();
     draw();
   }
