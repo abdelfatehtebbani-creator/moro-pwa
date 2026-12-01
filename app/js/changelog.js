@@ -2,6 +2,15 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.320', date: '2026-12-01', ar: { news: [
+    'زر «إنهاء النوبة» يظهر للكاشير في الشريط العلوي على كل الشاشات ما دامت نوبته مفتوحة.',
+    'طلبيتي: صورة الصنف في أعلى بطاقته واسمه تحتها بخط دقيق.',
+    'قائمة التحميل مقسمة حسب القسم أو المخزن في «حسب الصنف» و«حسب المحل» وفي الطباعة.',
+  ] }, en: { news: [
+    'End the shift shows in the top bar on every screen for a cashier whose shift is open.',
+    'My order: the item’s picture at the top of its card, its name under it in fine type.',
+    'The loading list is split by department or store in By item and By shop, and when printed.',
+  ] } },
   { v: '0.9.319', date: '2026-12-01', ar: { news: [
     'دور جديد «مساعد توزيع» وشاشة «قائمة التحميل»: الطلبيات المعتمدة ليوم التوزيع حسب الصنف (المجموع وتوزيعه على المحلات) وحسب المحل، مع ملاحظات على أي صنف أو محل يرد عليها مسؤول التوزيع، وعلامة «حُمّل» لكل محل، وطباعة القائمتين.',
   ] }, en: { news: [

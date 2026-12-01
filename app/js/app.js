@@ -274,7 +274,10 @@ function buildShell() {
   } }, '?');
   shellEl = h('div.shell', side, h('div.main', h('header.topbar', h('img.top-logo', { src: 'icons/logo.png', alt: '', width: 34, height: 34 }), title, help, h('div.spacer'),
     // who is signed in, on every screen
-    h('div.top-user', { title: Data.user.display_name + ' · ' + t('role_' + Data.user.role) }, h('span.top-user-ico', '👤'), h('bdi', Data.user.display_name)), syncEl,
+    h('div.top-user', { title: Data.user.display_name + ' · ' + t('role_' + Data.user.role) }, h('span.top-user-ico', '👤'), h('bdi', Data.user.display_name)),
+    // a cashier on shift: ending the shift always at hand, on every screen
+    shiftBtn = h('button.btn.secondary.small.top-shift', { type: 'button', hidden: true, onclick: async () => { if (await orders.endShift()) route(); } }, t('shift_end')),
+    syncEl,
     // the admin (and the developer's account): the version, the language and sign out always at hand
     Data.user.role === 'admin' ? h('div.top-admin', h('span.top-ver', { title: t('whats_new'), onclick: () => whatsNew(true) }, 'v' + APP_VERSION),
       h('button.btn.secondary.small', { type: 'button', onclick: toggleLang }, t('lang_other')),
@@ -317,6 +320,7 @@ function homeCtx(resume) {
 function route() {
   closeIdleHome();
   if (current && current.dispose) current.dispose();
+  updateShiftBtn();
   document.body.classList.remove('pos-focus');
   let name = hashName();
   currentName = '';
@@ -595,7 +599,12 @@ async function refreshNow() {
   } finally { refreshing = false; syncEl.querySelector('.sync-btn').classList.remove('spin'); updateSync(); }
 }
 
+let shiftBtn = null;
+window.addEventListener('moro-shift', () => updateShiftBtn());
+/** The cashier's "end the shift" in the top bar: shown while their shift is open. */
+function updateShiftBtn() { if (shiftBtn) shiftBtn.hidden = !(Data.user && Data.user.shop && Data.can('orders.shiftEnd')); }
 function updateSync() {
+  updateShiftBtn();
   if (!syncEl || refreshing) return;
   const online = navigator.onLine && lastSyncOk;
   syncEl.classList.toggle('offline', !online);
