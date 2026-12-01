@@ -1298,3 +1298,19 @@ html, body { max-width: 100%; overflow-x: clip; }
 .card .table-wrap:has(> .ld-items), .ld-shop .table-wrap { max-height: none; }
 .ld-items td.wrap, .ld-shop td.wrap { min-width: 0; }
 .ld-shop td { padding: 6px 8px; }
+/* the cashier's "end the shift" in the top bar */
+.top-shift { white-space: nowrap; flex: none; }
+@media (max-width: 640px) { .top-shift { padding: 4px 8px; font-size: 12px; } }
+/* the cashier's order: an item with a picture shows the picture on top and its name under it, in fine type */
+.pos-card.has-pic { padding: 82px 8px 8px; gap: 2px; }
+.pos-card.has-pic::before { inset: 0 0 auto 0; height: 76px; opacity: 1; z-index: 0; border-radius: 11px 11px 0 0; }
+.pos-card.has-pic.on::before { opacity: 1; }
+.pos-card.has-pic .pos-name { background: none; padding: 0; font-size: 12px; line-height: 1.35; font-weight: 600; text-shadow: none; }
+.pos-card.has-pic .pos-unit { text-shadow: none; font-size: 11px; }
+.pos-card.has-pic .pos-hot { position: absolute; top: 4px; inset-inline-end: 6px; z-index: 1; text-shadow: 0 0 3px #fff; }
+.pos-card.has-pic .pos-av { position: absolute; top: 54px; inset-inline-start: 6px; z-index: 1; }
+/* the loading list: the store / department headings */
+.ld-group td { background: var(--teal-soft); color: var(--teal); font-weight: 700; font-size: 13px; padding: 5px 10px; }
+@media print { .ld-group td { background: #e6eef0 !important; font-weight: 700; } }
+/* the wide screen: "end the shift" is in the top bar, not repeated in the order's bar */
+@media (min-width: 861px) { .shift-bar > .btn { display: none; } }

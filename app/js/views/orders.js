@@ -29,6 +29,20 @@ const STAGES = ['sent', 'approved', 'ready', 'in_trip', 'loaded', 'delivered', '
 const tabs = { orders: 'new', orderapprove: 'sent' };
 let cleanup = null;
 
+/** The cashier ends the shift with the amount collected in it (before the shop is free for another cashier).
+ *  Also from the button in the top bar, on every screen. True when the shift was ended. */
+export async function endShift() {
+  const res = await dialog((close) => {
+    const amount = trackFilled(h('input.input.num#sh-amount', { type: 'number', step: 'any', min: 0, inputmode: 'decimal' }));
+    const note = trackFilled(h('input.input#sh-note'));
+    const ok = () => (amount.value === '' || Number(amount.value) < 0 ? flash(amount) : close({ amount: Number(amount.value), note: note.value.trim() }));
+    return [h('h3', t('shift_end')), h('p', t('shift_end_confirm')), field(t('shift_amount'), amount), field(t('note'), note),
+      h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('shift_end')))];
+  });
+  if (!res) return false;
+  try { await call('orders.shiftEnd', res); await Data.refresh(); window.dispatchEvent(new Event('moro-shift')); return true; } catch (e) { toast(errText(e), 'err'); return false; }
+}
+
 export async function render(root, name) {
   if (cleanup) cleanup();
   const approveMode = name === 'orderapprove';
@@ -43,13 +57,13 @@ export async function render(root, name) {
       h('div.form-actions', h('button.btn.save-btn', { type: 'button', onclick: async (e) => {
         if (!sel.value) return flash(sel);
         const btn = e.currentTarget; btn.disabled = true;
-        try { await call('orders.shift', { shop: sel.value }); await Data.refresh(); render(root, name); }
+        try { await call('orders.shift', { shop: sel.value }); await Data.refresh(); window.dispatchEvent(new Event('moro-shift')); render(root, name); }
         catch (ex) {
           btn.disabled = false;
           if (ex.code !== 'shop_taken') return toast(errText(ex), 'err');
           // left open by a cashier who signed out: taken over, that shift closes without its amount
           if (!(await confirm(t('shift_takeover_confirm', { name: ex.detail || '' })))) return;
-          try { await call('orders.shift', { shop: sel.value, takeover: true }); await Data.refresh(); render(root, name); }
+          try { await call('orders.shift', { shop: sel.value, takeover: true }); await Data.refresh(); window.dispatchEvent(new Event('moro-shift')); render(root, name); }
           catch (e2) { toast(errText(e2), 'err'); }
         }
       } }, t('shift_start')))));
@@ -62,18 +76,7 @@ export async function render(root, name) {
     document.body.classList.add('pos-focus');
     parts.push(h('div.shift-bar', h('a.pos-home', { href: '#/home', title: t('home'), 'aria-label': t('home') }, icon('home'), h('span', t('home'))),
       h('span.shift-shop', h('b', h('bdi', shopName(shop)))),
-      h('button.btn.secondary', { type: 'button', onclick: async () => {
-        // the amount collected in this shift, before the shop is free for another cashier
-        const res = await dialog((close) => {
-          const amount = trackFilled(h('input.input.num#sh-amount', { type: 'number', step: 'any', min: 0, inputmode: 'decimal' }));
-          const note = trackFilled(h('input.input#sh-note'));
-          const ok = () => (amount.value === '' || Number(amount.value) < 0 ? flash(amount) : close({ amount: Number(amount.value), note: note.value.trim() }));
-          return [h('h3', t('shift_end')), h('p', t('shift_end_confirm')), field(t('shift_amount'), amount), field(t('note'), note),
-            h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('shift_end')))];
-        });
-        if (!res) return;
-        try { await call('orders.shiftEnd', res); await Data.refresh(); render(root, name); } catch (e) { toast(errText(e), 'err'); }
-      } }, t('shift_end'))));
+      h('button.btn.secondary', { type: 'button', onclick: async () => { if (await endShift()) render(root, name); } }, t('shift_end'))));
   }
 
   // ---------- tabs

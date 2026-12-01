@@ -4,13 +4,32 @@
 // marks a shop "loaded". Both lists print.
 import { call } from '../api.js';
 import { Data } from '../data.js';
-import { t, errText } from '../i18n.js';
+import { t, errText, getLang } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { newId } from '../components.js';
 
 let view = 'item';      // 'item' | 'shop'
 let day = '';
 let timer = null;
+
+// the store or the department a line comes from: a final product by the department that makes it, any
+// other item by its store; the shop's own descriptions (special orders) on their own
+const deptShort = (n) => { const m = /^\s*section\s*\(([^)]+)\)\s*(.+)$/i.exec(String(n || '')); return m ? (getLang() === 'ar' ? m[1] : m[2]).trim() : String(n || ''); };
+function groupOf(l) {
+  if (!l.item_id) return { k: '9', label: t('special') };
+  const it = Data.items.get(l.item_id) || {};
+  const st = Data.storeOf(it);
+  if (st === 'FINAL' && it.dept) { const p = Data.parties.get(it.dept); const n = deptShort(p ? p.name : it.dept); return { k: '1|' + n, label: n }; }
+  return { k: '2|' + st, label: t('store_' + st) };
+}
+/** Rows of a table split by store / department: a heading row before each group. */
+function grouped(list, cols, row) {
+  const out = [];
+  let last = null;
+  list.forEach((x) => { if (x.group.k !== last) { last = x.group.k; out.push(h('tr.ld-group', h('td', { colspan: cols }, x.group.label))); } out.push(...[].concat(row(x))); });
+  return out;
+}
+const byGroup = (a, b) => a.group.k.localeCompare(b.group.k);
 
 export async function render(root) {
   root.replaceChildren(h('div.card', h('p.muted', t('loading'))));
@@ -27,12 +46,13 @@ export async function render(root) {
   const items = {};
   res.shops.forEach((s) => s.lines.forEach((l) => {
     const k = key(l);
-    const it = items[k] || (items[k] = { key: k, item_id: l.item_id, name: itemName(l), unit: l.unit, qty: 0, shops: [] });
+    const it = items[k] || (items[k] = { key: k, item_id: l.item_id, name: itemName(l), unit: l.unit, qty: 0, shops: [], group: groupOf(l) });
     it.qty += l.qty;
     const sh = it.shops.find((x) => x.shop === s.shop_party_id);
     if (sh) sh.qty += l.qty; else it.shops.push({ shop: s.shop_party_id, name: s.shop_name, qty: l.qty });
   }));
-  const itemList = Object.values(items).sort((a, b) => a.name.localeCompare(b.name));
+  const itemList = Object.values(items).sort((a, b) => byGroup(a, b) || a.name.localeCompare(b.name));
+  res.shops.forEach((s) => { s.lines.forEach((l) => { l.group = groupOf(l); l.name = itemName(l); }); s.lines.sort((a, b) => byGroup(a, b) || a.name.localeCompare(b.name)); });
 
   const reload = () => render(root);
   const write = async (kind, ref, label) => {
@@ -78,7 +98,7 @@ export async function render(root) {
   if (!res.shops.length) body = h('p.empty', t('ld_none'));
   else if (view === 'item') {
     body = h('div.table-wrap', h('table.ld-items', h('thead', h('tr', h('th', t('item')), h('th.num', t('qty')), h('th.num', t('ld_shops')), h('th', ''))),
-      h('tbody', ...itemList.flatMap((it) => {
+      h('tbody', ...grouped(itemList, 4, (it) => {
         const detail = h('tr.ld-detail', { hidden: true }, h('td', { colspan: 4 },
           h('table.ld-sub', h('tbody', it.shops.map((s) => h('tr', h('td', h('bdi', s.name)), h('td.num', fmtNum(s.qty) + ' ' + it.unit))))), notesBlock('item', it.item_id || it.key)));
         const hasNotes = notesOf('item', it.item_id || it.key).length;
@@ -97,7 +117,7 @@ export async function render(root) {
         h('div.card-head', h('b', h('bdi', s.shop_name)), h('small.muted', s.orders.map((o) => o.order_no).join(' · ')),
           s.mark ? h('span.pill.in', '✓ ' + t('ld_loaded_by', { n: s.mark.by, at: String(s.mark.at).replace('T', ' ').slice(11, 16) })) : null,
           h('span.spacer'), mark, noteBtn('shop', s.shop_party_id, s.shop_name)),
-        h('div.table-wrap', h('table', h('tbody', s.lines.map((l) => h('tr', h('td.wrap', h('bdi', itemName(l))), h('td.num.nowrap', h('b', fmtNum(l.qty)), ' ', h('small', l.unit)),
+        h('div.table-wrap', h('table', h('tbody', grouped(s.lines, 3, (l) => h('tr', h('td.wrap', h('bdi', l.name)), h('td.num.nowrap', h('b', fmtNum(l.qty)), ' ', h('small', l.unit)),
           h('td', l.prepared ? '' : h('small.pill.soon', t('ld_preparing')))))))),
         notesBlock('shop', s.shop_party_id));
     }));
@@ -113,11 +133,11 @@ function print(res, itemList) {
   const title = t('loading_list') + ' – ' + fmtDate(res.day);
   const parts = view === 'item'
     ? [h('table.pr-table', h('thead', h('tr', h('th', t('item')), h('th', t('qty')), h('th', t('unit')), h('th', t('ld_shops')))),
-      h('tbody', itemList.map((it) => h('tr', h('td', it.name, h('div', { style: 'font-size:8pt;color:#555' }, it.shops.map((s) => s.name + ': ' + fmtNum(s.qty)).join(' · '))),
+      h('tbody', grouped(itemList, 4, (it) => h('tr', h('td', it.name, h('div', { style: 'font-size:8pt;color:#555' }, it.shops.map((s) => s.name + ': ' + fmtNum(s.qty)).join(' · '))),
         h('td.num', fmtNum(it.qty)), h('td', it.unit), h('td.num', String(it.shops.length))))))]
     : res.shops.map((s) => h('div', { style: 'break-inside: avoid; margin-bottom: 10pt' }, h('h4', { style: 'margin: 6pt 0 3pt' }, s.shop_name, ' ', h('small', s.orders.map((o) => o.order_no).join(' · '))),
       h('table.pr-table', h('thead', h('tr', h('th', t('item')), h('th', t('qty')), h('th', t('unit')), h('th', '✓'))),
-        h('tbody', s.lines.map((l) => h('tr', h('td', nm(l)), h('td.num', fmtNum(l.qty)), h('td', l.unit), h('td', '')))))));
+        h('tbody', grouped(s.lines, 4, (l) => h('tr', h('td', nm(l)), h('td.num', fmtNum(l.qty)), h('td', l.unit), h('td', '')))))));
   const area = h('div#print-area', { dir: document.documentElement.dir || 'rtl' }, h('div.pr-company', 'ALAKER SWEETS'), h('div.pr-title', title),
     h('div.pr-meta', h('b', t('ld_by_' + view)), h('span', new Date().toLocaleString('en-GB'))), ...parts);
   document.body.append(area);
