@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.330', date: '2026-12-01',
+    ar: { news: ['السائق: «بدء الدوام» و«إنهاء الدوام» في الشريط العلوي على كل الشاشات (البدء يسأل عن السيارة).', 'دوام السائق يُعدّ منتهيًا تلقائيًا بعد 20 ساعة إذا لم ينهه (كان 16).'] },
+    en: { news: ['Driver: “Start the shift” and “End the shift” in the top bar on every screen (the start asks for the car).', 'A driver’s shift is taken as ended after 20 hours if they do not end it (was 16).'] } },
   { v: '0.9.329', date: '2026-12-01',
     ar: { news: ['«المواد والموردين»: عمود «وحدة المخزن» في قائمة الأصناف (مثل BOX = 12 PC)، و«—» للصنف الذي ليس له وحدة مخزن.'] },
     en: { news: ['“Items & suppliers”: a “Store unit” column in the item list (such as BOX = 12 PC), and “—” for an item without one.'] } },
