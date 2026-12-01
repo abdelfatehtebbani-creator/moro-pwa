@@ -1342,3 +1342,19 @@ html, body { max-width: 100%; overflow-x: clip; }
   .dist-inv .di-signs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20pt; margin-top: 22pt; text-align: center; }
   .dist-inv .di-signs > div { border-top: 1px solid #333; padding-top: 4pt; margin-top: 30pt; }
 }
+/* the item guide: picture, English and Arabic names, unit */
+.ig-tools { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; margin-bottom: 6px; }
+@media (max-width: 640px) { .ig-tools { grid-template-columns: 1fr; } }
+.ig-list { display: grid; gap: 6px; margin-top: 8px; }
+.ig-group { background: var(--teal-soft); color: var(--teal); font-weight: 700; font-size: 13px; padding: 5px 10px; border-radius: 8px; margin-top: 6px; }
+.ig-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff); }
+.ig-pic { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: #f3f4f6; }
+.ig-nopic { display: grid; place-items: center; font-size: 26px; opacity: .45; }
+.ig-names { display: grid; gap: 2px; min-width: 0; }
+.ig-en { font-weight: 700; font-size: 15px; text-align: start; overflow-wrap: anywhere; }
+.ig-ar { font-size: 15px; color: var(--ink-soft, #475569); overflow-wrap: anywhere; }
+.ig-unit { color: var(--muted, #64748b); white-space: nowrap; }
+.pos-card { -webkit-touch-callout: none; user-select: none; }
+.pos-card input { user-select: text; }
+html[dir=rtl] .ig-names > * { text-align: right; }
+html[dir=ltr] .ig-names > * { text-align: left; }
