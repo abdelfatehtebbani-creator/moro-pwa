@@ -1314,3 +1314,31 @@ html, body { max-width: 100%; overflow-x: clip; }
 @media print { .ld-group td { background: #e6eef0 !important; font-weight: 700; } }
 /* the wide screen: "end the shift" is in the top bar, not repeated in the order's bar */
 @media (min-width: 861px) { .shift-bar > .btn { display: none; } }
+/* the quantity of the chosen item, in its card: － / ＋, the number and ✓ (adds it to the order) */
+.pos-card { cursor: pointer; }
+.pos-qty { display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px 34px; gap: 4px; margin-top: 6px; position: relative; z-index: 1; }
+.pos-qty .input { padding: 5px 4px; text-align: center; min-width: 0; font-size: 15px; }
+.pos-qty .pos-step, .pos-qty .pos-ok { padding: 0; height: 34px; font-size: 16px; line-height: 1; }
+.pos-card.on { grid-column: span 2; }
+/* the distribution invoice (printed): one page per shop of the trip */
+@media print {
+  #print-area.dist-inv { font: 9.5pt Calibri, Arial, sans-serif; color: #111; }
+  .dist-inv .di-page { break-after: page; }
+  .dist-inv .di-page:last-child { break-after: auto; }
+  .dist-inv .di-head { display: grid; grid-template-columns: 70pt 1fr 90pt; align-items: center; }
+  .dist-inv .di-logo { width: 54pt; height: 54pt; object-fit: contain; }
+  .dist-inv .di-title { text-align: center; font-size: 17pt; }
+  .dist-inv .di-shop { font-weight: 700; font-size: 18pt; }
+  .dist-inv .di-page-no { text-align: right; font-size: 8pt; color: #555; }
+  .dist-inv .di-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 2pt 20pt; margin: 8pt 0; font-size: 11pt; }
+  .dist-inv .di-table { width: 100%; border-collapse: collapse; }
+  .dist-inv .di-table th { border: 1px solid #333; padding: 4pt; background: #f0f0f0 !important; font-weight: 700; }
+  .dist-inv .di-table td { border: 1px solid #999; padding: 2pt 5pt; }
+  .dist-inv .di-table thead { display: table-header-group; }
+  .dist-inv .di-table tr { break-inside: avoid; }
+  .dist-inv .di-code { width: 52pt; }
+  .dist-inv .di-c { text-align: center; width: 52pt; }
+  .dist-inv .di-group td { background: #d9d9d9 !important; font-weight: 700; text-align: center; }
+  .dist-inv .di-signs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20pt; margin-top: 22pt; text-align: center; }
+  .dist-inv .di-signs > div { border-top: 1px solid #333; padding-top: 4pt; margin-top: 30pt; }
+}

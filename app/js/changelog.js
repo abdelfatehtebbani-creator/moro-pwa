@@ -2,6 +2,13 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.322', date: '2026-12-01', ar: { news: [
+    'طلبيتي: الضغط على بطاقة صنف يُظهر فيها خانة الكمية مع － و＋ وزر ✓ للإضافة، وحُذف الشريط السفلي القديم.',
+    'الرحلات: زر «فاتورة التوزيع» يطبع لكل محل في الرحلة صفحة بنموذج الشركة: الرمز والاسم بالإنجليزية والعربية والوحدة والكمية، مقسمة إلى المستودع ثم كل قسم، مع توقيع مسؤول التوزيع والسائق والمستلم.',
+  ] }, en: { news: [
+    'My order: pressing an item’s card shows its quantity box in the card, with − and + and ✓ to add it; the old bottom bar is gone.',
+    'Trips: Distribution invoice prints a page per shop of the trip in the company’s form: code, English and Arabic names, unit and quantity, the store first then each department, signed by distribution, the driver and the receiver.',
+  ] } },
   { v: '0.9.321', date: '2026-12-01', ar: { news: [
     'زر «إنهاء النوبة» يظهر للكاشير في الشريط العلوي على كل الشاشات ما دامت نوبته مفتوحة.',
     'طلبيتي: صورة الصنف في أعلى بطاقته واسمه تحتها بخط دقيق.',
