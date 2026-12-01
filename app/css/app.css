@@ -1384,3 +1384,11 @@ html[dir=ltr] .ig-names > * { text-align: left; }
 .fl-tile.bad { color: #b91c1c; border-color: #fecaca; }
 .fl-last { display: grid; gap: 8px; margin-top: 6px; }
 .fl-last h3 { margin: 0; font-size: 14px; color: var(--muted); }
+/* the driver's reminder: the car is not checked today */
+.check-due { display: block; padding: 6px 16px; background: var(--warn-soft); color: var(--warn); font-size: 13px; font-weight: 600; text-decoration: none; border-bottom: 1px solid #f5d9a8; }
+.check-due[hidden] { display: none; }
+/* required fields: a light mark */
+.field.req > label::after { content: ' *'; color: var(--warn); }
+.field.req .input { background: #fffaf0; border-color: #f2d49b; }
+.fl-msg:empty { display: none; }
+.fl-last-odo { margin-top: -6px; }
