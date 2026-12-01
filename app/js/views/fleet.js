@@ -6,7 +6,7 @@
 import { call } from '../api.js';
 import { Data } from '../data.js';
 import { t, errText } from '../i18n.js';
-import { h, toast, dialog, fmtNum, fmtDate } from '../ui.js';
+import { h, toast, dialog, fmtNum, fmtDate, flash } from '../ui.js';
 import { field, newId } from '../components.js';
 import { shrink, photoButton } from '../photos.js';
 import { driverMap } from '../drivermap.js';
@@ -26,7 +26,8 @@ export function render(root) {
     bar.replaceChildren(...keys.map((k) => h('button', { type: 'button', class: tab === k ? 'on' : '', onclick: () => { tab = k; draw(); } }, t('fl_tab_' + k))));
     ({ mycar: myCar, cars, problems, log, map: (b) => driverMap(b) })[tab](box);
   };
-  root.replaceChildren(h('div.card', h('div.card-head', h('h2', t('fleet')), keys.length > 1 ? bar : ''), box));
+  // one tab (the driver): the screen's title in the top bar is enough
+  root.replaceChildren(h('div.card', keys.length > 1 ? h('div.card-head', h('h2', t('fleet')), bar) : null, box));
   draw();
 }
 
@@ -96,8 +97,7 @@ function myCar(box) {
     mineCache = m;
     const sel = h('select.input', h('option', { value: '' }, t('fl_pick_car')), m.vehicles.map((v) => h('option', { value: v.plate }, v.plate + (v.model ? ' – ' + v.model : ''))));
     sel.value = m.plate || '';
-    const status = h('div.fl-status', { class: m.checked_today ? 'ok' : 'todo' }, m.checked_today ? '✅ ' + t('fl_checked_today') : '⏳ ' + t('fl_check_todo'));
-    const go = (kind) => () => { if (!sel.value) { toast(t('fl_pick_car'), 'err'); return; } form(kind, sel.value, m.plate === sel.value ? m.last_odo : 0, reload); };
+    const go = (kind) => () => { if (!sel.value) { toast(t('fl_pick_car'), 'err'); return; } form(kind, sel.value, (m.odos || {})[sel.value] || (m.plate === sel.value ? m.last_odo : 0), reload); };
     // the shift: from its start the phone shares its position (the car park manager sees the car), until its end
     const here = () => new Promise((res) => {
       if (!navigator.geolocation) return res({});
@@ -116,15 +116,27 @@ function myCar(box) {
         reload();
       } catch (e) { toast(errText(e), 'err'); shiftBtn.disabled = false; }
     } }, m.shift ? '⏹ ' + t('fl_shift_end') : '▶️ ' + t('fl_shift_start'));
-    const shiftBox = h('div.fl-shift', { class: m.shift ? 'on' : '' },
-      h('div', h('b', m.shift ? t('fl_on_shift', { t: String(m.shift.at).slice(11, 16), p: m.shift.plate }) : t('fl_off_shift')),
-        h('small.muted', m.shift ? (Gps.on ? '📡 ' + t('fl_gps_on') : '⚠️ ' + t('fl_gps_ask')) : t('fl_shift_help'))), shiftBtn);
     if (m.shift) Gps.start();
-    body.replaceChildren(shiftBox, field(t('fl_car'), sel), sel.value === m.plate ? status : '',
-      h('div.fl-big', h('button.btn', { type: 'button', onclick: go('check') }, '🔍 ' + t('fl_k_check')),
-        h('button.btn', { type: 'button', onclick: go('fuel') }, '⛽ ' + t('fl_k_fuel')),
-        h('button.btn.danger', { type: 'button', onclick: go('issue') }, '🔧 ' + t('fl_k_issue'))),
-      h('h3', t('fl_my_last')), ...(m.logs.length ? m.logs.map((l) => logRow(l)) : [h('p.empty', t('fl_none'))]));
+    // on shift: one quiet line (the car is the shift's; ending is in the top bar);
+    // off shift: the car to take and "start", the one thing to do
+    const car = (p) => { const v = m.vehicles.find((x) => String(x.plate) === String(p)); return p + (v && v.model ? ' · ' + v.model : ''); };
+    if (m.shift) sel.value = m.shift.plate;
+    const shiftBox = m.shift
+      ? h('div.fl-on', h('span.fl-dot'), h('div', h('b', '🚚 ' + car(m.shift.plate)), h('small.muted', t('fl_since', { t: String(m.shift.at).slice(11, 16) }) + ' · ' + (Gps.on ? '📡 ' + t('fl_gps_short') : '⚠️ ' + t('fl_gps_ask')))))
+      : h('div.fl-off', h('small.muted', t('fl_shift_help')), field(t('fl_car'), sel), shiftBtn);
+    // the day's check: the first button says whether it is done
+    const checked = m.checked_today && sel.value === m.plate;
+    const tile = (cls, ico, label, kind, sub) => h('button.fl-tile' + cls, { type: 'button', onclick: go(kind) }, h('span.fl-ico', ico), h('span', label), sub ? h('small', sub) : null);
+    const tiles = h('div.fl-tiles',
+      tile(checked ? '.done' : '.todo', checked ? '✅' : '🔍', t('fl_k_check'), 'check', checked ? t('fl_done_today') : t('fl_todo_today')),
+      tile('', '⛽', t('fl_k_fuel'), 'fuel'),
+      tile('.bad', '🔧', t('fl_k_issue'), 'issue'));
+    // the last records: the three newest, the rest on demand
+    const logs = m.logs.map((l) => logRow(l));
+    const more = logs.length > 3 ? h('button.link', { type: 'button', onclick: (e) => { logs.slice(3).forEach((x) => { x.hidden = false; }); e.currentTarget.remove(); } }, t('fl_more', { n: logs.length - 3 })) : null;
+    logs.slice(3).forEach((x) => { x.hidden = true; });
+    body.replaceChildren(shiftBox, tiles,
+      h('div.fl-last', h('h3', t('fl_my_last')), ...(logs.length ? logs : [h('p.empty', t('fl_none'))]), more));
   };
   const reload = () => call('fleet.mine').then((m) => { if (box.isConnected) draw(m); }).catch((e) => { if (!mineCache) body.replaceChildren(h('p.empty', errText(e))); });
   if (mineCache) draw(mineCache); else body.replaceChildren(h('p.empty', t('refreshing')));
@@ -132,6 +144,9 @@ function myCar(box) {
 }
 
 /** The record's form (a dialog): sent in one call, with its photos made small on the phone. */
+/** A required field: a light mark so it is seen. */
+const req = (f) => { f.classList.add('req'); return f; };
+
 async function form(kind, plate, lastOdo, done) {
   const odo = h('input.input', { type: 'number', inputmode: 'numeric', min: lastOdo || 0, placeholder: lastOdo ? t('fl_odo_last', { n: fmtNum(lastOdo) }) : '' });
   const parts = [];
@@ -144,19 +159,23 @@ async function form(kind, plate, lastOdo, done) {
       ok.addEventListener('click', () => set('ok')); bad.addEventListener('click', () => set('bad'));
       parts.push(h('div.fl-check', h('span', t('fl_c_' + k)), h('span.fl-pair', ok, bad)));
     });
-    const fuel = h('select.input', [0, 1, 2, 3, 4].map((n) => h('option', { value: n }, t('fl_fuel_' + n))));
-    fuel.value = 4;
+    // empty at first: the driver chooses the level
+    const fuel = h('select.input', h('option', { value: '' }, '—'), [0, 1, 2, 3, 4].map((n) => h('option', { value: n }, t('fl_fuel_' + n))));
+    fuel.value = '';
     const cold = h('input.input', { type: 'number', inputmode: 'decimal', step: 'any', placeholder: '°C' });
-    parts.push(field(t('fl_fuel_level'), fuel), field(t('fl_cold'), cold));
+    parts.push(req(field(t('fl_fuel_level'), fuel)), req(field(t('fl_cold'), cold)));
+    data._check = () => (fuel.value === '' ? [fuel, t('err.fleet_fuel')] : cold.value === '' || !isFinite(Number(cold.value)) ? [cold, t('err.fleet_cold')] : null);
     data._read = () => { data.fuel = Number(fuel.value); data.cold = cold.value; };
   } else if (kind === 'fuel') {
     const liters = h('input.input', { type: 'number', inputmode: 'decimal', step: 'any' }), amount = h('input.input', { type: 'number', inputmode: 'decimal', step: 'any' });
-    parts.push(field(t('fl_liters'), liters), field(t('fl_amount'), amount));
+    parts.push(req(field(t('fl_liters'), liters)), req(field(t('fl_amount'), amount)));
+    data._check = () => (!(Number(liters.value) > 0) ? [liters, t('err.fleet_liters')] : amount.value === '' || Number(amount.value) < 0 ? [amount, t('err.amount_invalid')] : null);
     data._read = () => { data.liters = liters.value; data.amount = amount.value; };
   } else {
     const text = h('textarea.input', { rows: 3, placeholder: t('fl_issue_ph') });
     const urgent = h('input', { type: 'checkbox' });
-    parts.push(field(t('fl_issue_what'), text), h('label.fl-urgent', urgent, ' 🚨 ' + t('fl_urgent')));
+    parts.push(req(field(t('fl_issue_what'), text)), h('label.fl-urgent', urgent, ' 🚨 ' + t('fl_urgent')));
+    data._check = () => (!text.value.trim() ? [text, t('err.fleet_text')] : null);
     data._read = () => { data.text = text.value; data.urgent = urgent.checked; };
   }
   const photos = [];
@@ -168,17 +187,34 @@ async function form(kind, plate, lastOdo, done) {
     file.value = '';
   });
   const note = h('input.input', { placeholder: t('note') });
-  const ok = await dialog((close) => [h('h3', t('fl_k_' + kind) + ' · ' + plate),
-    kind !== 'issue' ? field(t('fl_odometer'), odo) : field(t('fl_odometer_opt'), odo), ...parts,
+  // the dialog stays open until the required fields are right: the field is marked, the reason written under the title
+  const msg = h('p.err-text.fl-msg', '');
+  const needOdo = kind !== 'issue';
+  const valid = () => {
+    msg.textContent = '';
+    const o = odo.value === '' ? null : Number(odo.value);
+    if (needOdo && !(o > 0)) return [odo, t('err.fleet_odometer')];
+    if (o !== null && lastOdo && o < lastOdo) return [odo, t('err.fleet_odometer_back', { d: fmtNum(lastOdo) })];
+    return data._check ? data._check() : null;
+  };
+  const ok = await dialog((close) => [h('h3', t('fl_k_' + kind) + ' · ' + plate), msg,
+    needOdo ? req(field(t('fl_odometer'), odo)) : field(t('fl_odometer_opt'), odo),
+    ...parts,
     h('div.fl-photo', h('button.btn.secondary', { type: 'button', onclick: () => { if (photos.length < 3) file.click(); } }, '📷 ' + t(kind === 'fuel' ? 'fl_photo_receipt' : 'fl_photo')), phCount, file),
     field(t('note'), note),
-    h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')), h('button.btn', { type: 'button', onclick: () => close(true) }, t('save')))]);
+    h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')), h('button.btn', { type: 'button', onclick: () => {
+      const bad = valid();
+      if (!bad) { close(true); return; }
+      msg.textContent = bad[1];
+      flash(bad[0]); bad[0].focus();
+    } }, t('save')))]);
   if (!ok) return;
   data._read();
-  delete data._read;
+  delete data._read; delete data._check;
   try {
     await call('fleet.add', { client_id: newId(), kind, plate, odometer: odo.value, data, photos, note: note.value });
     toast(t('saved'), 'ok');
+    if (kind === 'check' && Data.boot) { Data.boot.check_due = false; window.dispatchEvent(new Event('moro-shift')); }
     done();
   } catch (e) { toast(errText(e), 'err'); }
 }

@@ -286,7 +286,9 @@ function buildShell() {
     // the admin (and the developer's account): the version, the language and sign out always at hand
     Data.user.role === 'admin' ? h('div.top-admin', h('span.top-ver', { title: t('whats_new'), onclick: () => whatsNew(true) }, 'v' + APP_VERSION),
       h('button.btn.secondary.small', { type: 'button', onclick: toggleLang }, t('lang_other')),
-      h('button.btn.secondary.small', { type: 'button', onclick: logout }, t('logout'))) : null), content, homeLayer));
+      h('button.btn.secondary.small', { type: 'button', onclick: logout }, t('logout'))) : null),
+    // a driver whose car is not checked today: a thin reminder on every screen until the check is saved
+    checkBar = h('a.check-due', { href: '#/fleet', hidden: true }, '⏳ ' + t('fl_check_banner')), content, homeLayer));
   root.replaceChildren(shellEl, bottom);
   updateSync();
   updateBadges();
@@ -604,15 +606,17 @@ async function refreshNow() {
   } finally { refreshing = false; syncEl.querySelector('.sync-btn').classList.remove('spin'); updateSync(); }
 }
 
-let shiftBtn = null, driverBtn = null;
+let shiftBtn = null, driverBtn = null, checkBar = null;
 window.addEventListener('moro-shift', () => updateShiftBtn());
 /** The cashier's "end the shift" in the top bar: shown while their shift is open. */
 function updateShiftBtn() {
   if (shiftBtn) shiftBtn.hidden = !(Data.user && Data.user.shop && Data.can('orders.shiftEnd'));
+  if (checkBar) checkBar.hidden = !(Data.boot || {}).check_due;
   // the driver's shift: "start" while off shift, "end" while on it
   if (driverBtn) {
     const on = !!(Data.boot || {}).on_shift;
-    driverBtn.hidden = !(Data.user && Data.user.role === 'driver' && Data.can('fleet.add'));
+    // off shift on "my car" itself, the screen has its own "start" (with the car): not twice
+    driverBtn.hidden = !(Data.user && Data.user.role === 'driver' && Data.can('fleet.add')) || (!on && location.hash.startsWith('#/fleet'));
     driverBtn.classList.toggle('danger', on);
     driverBtn.textContent = on ? '⏹ ' + t('fl_shift_end') : '▶️ ' + t('fl_shift_start');
   }
