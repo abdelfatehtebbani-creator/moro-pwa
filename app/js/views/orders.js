@@ -48,6 +48,17 @@ export async function render(root, name) {
   const approveMode = name === 'orderapprove';
   const shop = (Data.user || {}).shop;
   const shopName = (id) => (Data.parties.get(id) || {}).name || id;
+  // the cashier ("My order") orders and reads quantities in the unit the storekeeper set for the item (its store
+  // unit: BOX = 12 PC); the server keeps the base unit. Approving (distribution) stays in the base unit.
+  const su = (itOrId) => {
+    const it = typeof itOrId === 'string' ? Data.items.get(itOrId) : itOrId;
+    const f = !approveMode && it && it.store_unit ? Data.factorOf(it, it.store_unit) : null;
+    return f && f !== 1 ? { f, u: String(it.store_unit).toUpperCase() } : { f: 1, u: (it && it.unit) || '' };
+  };
+  const r6 = (n) => Math.round(n * 1e6) / 1e6;
+  const inSu = (it, q) => { const x = su(it); return fmtNum(r6(Number(q) / x.f)) + ' ' + x.u; };
+  // a quantity typed in the store unit, back in the base unit (ref: the base quantity it should match when unchanged)
+  const toBase = (it, v, ref) => { const b = r6(Number(v) * su(it).f); return ref !== undefined && Math.abs(b - ref) < 1e-3 ? ref : b; };
 
   // ---------- the cashier's shift: the shop they work in now
   if (!approveMode && !shop) {
@@ -206,7 +217,7 @@ export async function render(root, name) {
           onpointerup: () => clearTimeout(longT), onpointerleave: () => clearTimeout(longT), onpointercancel: () => clearTimeout(longT),
           oncontextmenu: (e) => e.preventDefault(),
           onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); choose(i.item_id); } } },
-        h('bdi.pos-name', Data.nameOf(i)), h('small.pos-unit', i.unit || ''),
+        h('bdi.pos-name', Data.nameOf(i)), h('small.pos-unit', su(i).u),
         Data.qty(i.item_id) > 0 ? h('span.pos-av.in', t('ord_available')) : '',
         orderFreq[i.item_id] ? h('span.pos-hot', '★') : '',
         item.value === i.item_id ? qtyBox : '')) : [h('p.empty', t('no_rows'))]));
@@ -230,7 +241,7 @@ export async function render(root, name) {
           h('td', h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); draw(); } }, t('delete'))));
       }
       const it = Data.items.get(l.item_id) || { name: l.item_id, unit: '' };
-      return h('tr', h('td.wrap', h('bdi', Data.nameOf(it))), h('td.num', fmtNum(l.qty) + ' ' + (it.unit || '')),
+      return h('tr', h('td.wrap', h('bdi', Data.nameOf(it))), h('td.num', inSu(it, l.qty)),
         h('td', Data.qty(l.item_id) > 0 ? h('span.pill.in', t('ord_available')) : ''),
         h('td', h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); draw(); } }, t('delete'))));
     }) : [h('tr', h('td.empty', { colspan: 4 }, t('no_lines')))])) || (typeof drawBar === 'function' && drawBar());
@@ -238,7 +249,8 @@ export async function render(root, name) {
       if (!item.value) { flash(cards); toast(t('pos_pick'), 'err'); return; }
       if (!(Number(qty.value) > 0)) { flash(qty); qty.focus(); return; }
       const same = lines.find((l) => l.item_id === item.value);
-      if (same) same.qty = Math.round((same.qty + Number(qty.value)) * 1e6) / 1e6; else lines.push({ item_id: item.value, qty: Number(qty.value) });
+      const base = toBase(item.value, qty.value);
+      if (same) same.qty = r6(same.qty + base); else lines.push({ item_id: item.value, qty: base });
       item.value = ''; qty.value = ''; qty.dispatchEvent(new Event('change')); draw(); drawCards(); drawBar();
     };
     qty.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
@@ -324,7 +336,7 @@ export async function render(root, name) {
         h('div.table-wrap', h('table', h('tbody', sendGroups().flatMap(([g, ls]) => [h('tr.send-group', h('th', { colspan: 2 }, g, ' ', h('small.muted', String(ls.length))))]
           .concat(ls.map((l) => h('tr',
             h('td.wrap', h('bdi', l.item_id ? Data.nameOf(Data.items.get(l.item_id) || { name: l.item_id }) : l.description)),
-            h('td.num', fmtNum(l.qty) + ' ' + (l.item_id ? (Data.items.get(l.item_id) || {}).unit || '' : l.unit || ''))))))))),
+            h('td.num', l.item_id ? inSu(l.item_id, l.qty) : fmtNum(l.qty) + ' ' + (l.unit || ''))))))))),
         h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
           h('button.btn', { type: 'button', onclick: () => close(true) }, t('order_send')))]))) return;
       btn.disabled = true;
@@ -342,7 +354,7 @@ export async function render(root, name) {
     const barItem = h('div.pos-bar-item');
     const drawBar = () => {
       const it = item.value ? Data.items.get(item.value) : null;
-      barItem.replaceChildren(it ? h('bdi', Data.nameOf(it)) : h('span.muted', t('pos_pick_short')), it ? h('small.muted', ' ' + (it.unit || '')) : '',
+      barItem.replaceChildren(it ? h('bdi', Data.nameOf(it)) : h('span.muted', t('pos_pick_short')), it ? h('small.muted', ' ' + su(it).u) : '',
         h('small.pos-count', ' · ' + t('pos_lines', { n: lines.length })));
     };
     const hasCatalog = lines.some((l) => l.item_id);
@@ -467,11 +479,12 @@ export async function render(root, name) {
       if (inp) inputs.push({ line_no: l.line_no, inp });
       let recv = null;
       if (receiving && l.status !== 'removed' && l.handed_qty > 0) {
-        const q = trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, max: l.handed_qty, value: l.handed_qty }));
+        const hq = r6(l.handed_qty / su(l.item_id || it).f);   // in the store unit
+        const q = trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, max: hq, value: hq }));
         const why = h('select.input.small', h('option', { value: '' }, t('short_reason')), SHORT_REASONS.map((r) => h('option', { value: r }, t('short_' + r))));
         const note = trackFilled(h('input.input.small', { placeholder: t('note') }));
         const extra = h('span.recv-short', { hidden: true }, why, note);
-        q.addEventListener('input', () => { extra.hidden = !(Number(q.value) < l.handed_qty); });
+        q.addEventListener('input', () => { extra.hidden = !(toBase(l.item_id || it, q.value, l.handed_qty) < l.handed_qty); });
         got.push({ line: l, q, why, note });
         recv = h('span', q, extra);
       }
@@ -481,8 +494,9 @@ export async function render(root, name) {
         pick = h('select.input.small', h('option', { value: '' }, '—'), ['returned', 'lost'].map((d) => h('option', { value: d }, t('diff_' + d))));
         decide.push({ line_no: l.line_no, pick });
       }
+      const sq = (q) => fmtNum(r6(Number(q) / (l.item_id ? su(it).f : 1)));   // a base quantity in the store unit
       const received = l.received_qty !== '' && l.received_qty !== undefined
-        ? h('span', fmtNum(l.received_qty), l.short_reason ? h('small.err-text', ' −' + fmtNum(l.handed_qty - l.received_qty) + ' ' + t('short_' + l.short_reason) + (l.short_note ? ': ' + l.short_note : '')) : '',
+        ? h('span', sq(l.received_qty), l.short_reason ? h('small.err-text', ' −' + sq(l.handed_qty - l.received_qty) + ' ' + t('short_' + l.short_reason) + (l.short_note ? ': ' + l.short_note : '')) : '',
           l.short_decision ? h('small.muted', ' · ' + t('diff_' + l.short_decision)) : '', pick ? h('div', pick) : '') : '';
       const state = o.status === 'approved' || o.status === 'ready'
         ? h('span', { class: 'pill ' + ({ handed: 'in', unavailable: 'low', removed: 'out' }[l.status] || 'soon') }, t('line_' + l.status))
@@ -492,8 +506,8 @@ export async function render(root, name) {
       const label = l.item_id ? h('span', h('bdi', Data.nameOf(it)), atShop ? h('small.pickup', ' · 📍 ' + t('pickup_at', { p: (Data.parties.get(atShop) || {}).name || atShop })) : '') : h('span', h('span.pill.soon', t('special')), ' ', h('bdi', l.description), ' ',
         h('small.muted', money(l.price) + ' QR' + (l.purchase === 'buy' ? ' (' + t('price_final') + ')' : l.dept === PURCHASE && !l.purchase ? ' (' + t('price_estimate') + ')' : '')), l.dept ? h('small.muted', ' · ' + (l.dept === PURCHASE ? t('route_purchase') : (Data.parties.get(l.dept) || {}).name || l.dept)) : '',
         ' ', photoButton(l.photos) || '', l.direct ? h('small.muted', ' · ' + t('direct_to_shop')) : '');
-      return h('tr', h('td.wrap', label), h('td.num', fmtNum(l.qty) + ' ' + (it.unit || '')),
-        h('td.num', l.approved_qty === '' ? '' : fmtNum(l.approved_qty)), h('td.num', l.handed_qty ? fmtNum(l.handed_qty) : ''),
+      return h('tr', h('td.wrap', label), h('td.num', sq(l.qty) + ' ' + (l.item_id ? su(it).u : it.unit || '')),
+        h('td.num', l.approved_qty === '' ? '' : sq(l.approved_qty)), h('td.num', l.handed_qty ? sq(l.handed_qty) : ''),
         h('td', state, l.reason ? h('small.muted', ' ' + l.reason) : ''), h('td', inp || recv || (route && route.sel) || received));
     });
     const actions = h('div.form-actions');
@@ -514,13 +528,13 @@ export async function render(root, name) {
         const btn = e.currentTarget;
         if (temp.value === '' || !isFinite(Number(temp.value))) { flash(temp); toast(t('err.temp_invalid'), 'err'); return; }
         for (const x of got) {
-          const v = Number(x.q.value);
+          const v = x.q.value === '' ? -1 : toBase(x.line.item_id, x.q.value, x.line.handed_qty);
           if (x.q.value === '' || v < 0 || v > x.line.handed_qty) return flash(x.q);
           if (v < x.line.handed_qty && !x.why.value) return flash(x.why);
         }
         btn.disabled = true;
         try {
-          await act('orders.receive', { order_id: o.order_id, temp: Number(temp.value), lines: got.map((x) => ({ line_no: x.line.line_no, qty: Number(x.q.value), reason: x.why.value, note: x.note.value })) });
+          await act('orders.receive', { order_id: o.order_id, temp: Number(temp.value), lines: got.map((x) => ({ line_no: x.line.line_no, qty: toBase(x.line.item_id, x.q.value, x.line.handed_qty), reason: x.why.value, note: x.note.value })) });
           toast(t('order_received'), 'ok'); loadList();
         } catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
       } }, t('order_receive')));
