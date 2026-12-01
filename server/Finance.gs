@@ -280,6 +280,17 @@ var Takings = {
       diff: got === '' ? '' : Util.round(got - (Number(s.amount) || 0)) };
   },
 
+  /** The shops now: each active shop with the cashier on shift there (an open shift) and since when, or none. */
+  open: function (session) {
+    var open = {};
+    Repo.all('Shifts').forEach(function (s) { if (!s.closed_at && s.shop_party_id) open[s.shop_party_id] = s; });
+    return Repo.all('Parties').filter(function (p) { return p.kind === 'shop' && p.active !== false; }).map(function (p) {
+      var s = open[p.party_id];
+      var u = s ? Repo.find('Users', 'user_id', s.user_id) || {} : null;
+      return { shop_party_id: p.party_id, shop_name: p.name, cashier: s ? (u.display_name || s.user_id) : '', opened_at: s ? s.opened_at : '' };
+    }).sort(function (a, b) { return (a.cashier ? 0 : 1) - (b.cashier ? 0 : 1) || String(a.shop_name).localeCompare(String(b.shop_name)); });
+  },
+
   /** p: {from, to, waiting}. Closed shifts by closing date; waiting: not received yet (whatever their date). */
   list: function (session, p) {
     p = p || {};

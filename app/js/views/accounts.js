@@ -124,6 +124,20 @@ export async function render(root) {
 
   // ---- the cash of the shifts: waiting to be received, then the period
   function takings() {
+    // the shops now: who is on shift in each shop, since when
+    const nowBox = h('div');
+    async function loadNow() {
+      try {
+        const list = await call('shifts.open', {});
+        const on = list.filter((s) => s.cashier).length;
+        nowBox.replaceChildren(h('details.fold.home-group', { open: true }, h('summary', h('b', t('tk_now')), ' ', h('small.muted', t('tk_now_count', { n: on, of: list.length }))),
+          h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('shop')), h('th', t('tk_cashier')), h('th', t('tk_since')))),
+            h('tbody', ...(list.length ? list.map((s) => h('tr', h('td.wrap', h('bdi', s.shop_name)),
+              h('td.wrap', s.cashier ? h('span.pill.in', h('bdi', s.cashier)) : h('span.pill.out', t('tk_no_shift'))),
+              h('td.num', s.opened_at ? String(s.opened_at).replace('T', ' ').slice(0, 16) : ''))) : [h('tr', h('td.empty', { colspan: 3 }, t('no_rows')))]))))));
+      } catch (e) { nowBox.replaceChildren(h('p.empty', errText(e))); }
+    }
+    loadNow();
     const waitBox = h('div.req-list');
     const out = h('div');
     const name = (id) => (Data.parties.get(id) || {}).name || id;
@@ -184,7 +198,7 @@ export async function render(root) {
         diffBox.replaceChildren(det);
       } catch (e) { diffBox.replaceChildren(h('p.empty', errText(e))); }
     }
-    body.replaceChildren(diffBox, h('h3', t('tk_waiting')), waitBox, h('h3', t('tk_period')), dates(loadPeriod), out);
+    body.replaceChildren(nowBox, diffBox, h('h3', t('tk_waiting')), waitBox, h('h3', t('tk_period')), dates(loadPeriod), out);
     loadDiffs(); loadWait(); loadPeriod();
   }
 

@@ -123,7 +123,7 @@ var CAPS = (function () {
     // the daily sales sheet of each shop: the accountant writes and sends it, the admin approves it
     'accounts.sales':    ['nav.accounts', 'sales.list', 'sales.day', 'sales.save', 'see_prices'],
     'accounts.salesApprove': ['nav.accounts', 'sales.list', 'sales.decide', 'see_prices'],
-    'accounts.takings':  ['nav.accounts', 'shifts.list', 'shifts.receive', 'see_prices'],
+    'accounts.takings':  ['nav.accounts', 'shifts.list', 'shifts.open', 'shifts.receive', 'see_prices'],
     'accounts.pay':      ['nav.accounts', 'accounts.pay', 'accounts.void', 'see_prices', 'accounts.parties', 'hr.advances', 'hr.advancePaid', 'pen.deductions'],
     'invoices.manage':   ['nav.invoices', 'invoices.list', 'invoices.get', 'invoices.create', 'orders.list'],
     'shop.hand':         ['nav.shoporders', 'shop.list', 'shop.hand', 'kind.ISSUE', 'trips.direct', 'trips.drivers'],
