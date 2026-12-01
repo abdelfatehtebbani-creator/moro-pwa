@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.333', date: '2026-12-01',
+    ar: { news: ['فحص السيارة: الخانات الإجبارية (العداد، الوقود، حرارة الصندوق) مميزة بعلامة خفيفة، والحفظ لا يغلق النافذة حتى تُملأ، مع سبب الرفض فوقها.', 'العداد لا يقل عن آخر قراءة سُجلت لنفس السيارة.', 'السائق: شريط خفيف «لم تفحص السيارة اليوم بعد» في كل الشاشات حتى يحفظ الفحص.'] },
+    en: { news: ['Vehicle check: the required fields (odometer, fuel, box temperature) are lightly marked, and saving keeps the window open until they are filled, with the reason shown.', 'The odometer may not be below the last reading of the same vehicle.', 'Driver: a thin “car not checked today” bar on every screen until the check is saved.'] } },
   { v: '0.9.332', date: '2026-12-01',
     ar: { news: ['شاشة «سيارتي» للسائق أبسط: سطر هادئ للدوام والسيارة، وثلاث بطاقات (الفحص يقول إن كان تم اليوم، الوقود، العطل)، وآخر ثلاثة سجلات فقط والباقي عند الطلب.'] },
     en: { news: ['The driver’s “My car” is simpler: one quiet line for the shift and the car, three tiles (the check says whether it was done today, fuel, a fault) and only the last three records, the rest on demand.'] } },

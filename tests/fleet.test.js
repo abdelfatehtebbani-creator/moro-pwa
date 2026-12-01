@@ -15,8 +15,12 @@ test('fleet: the driver records on a vehicle; the car park manager follows and c
   g.api('vehicles.save', { plate: 'Q100', model: 'HD65' }, admin);
   assert.equal(g.api('fleet.add', { kind: 'fuel', plate: 'Q100', odometer: 1000, data: { liters: 40, amount: 80 } }, mgr).error.code, 'forbidden', 'the manager follows, the driver records');
   assert.equal(g.api('fleet.add', { kind: 'check', plate: 'NOPE', odometer: 1000 }, drv).error.code, 'vehicle_required');
-  g.api('fleet.add', { client_id: 'a', kind: 'check', plate: 'Q100', odometer: 1000, data: { tyres: 'ok', oil: 'ok', cooling: 'ok', clean: 'ok', fuel: 3 } }, drv);
-  assert.equal(g.api('fleet.add', { client_id: 'a', kind: 'check', plate: 'Q100', odometer: 1000 }, drv).data.duplicate, true);
+  // the fuel level and the box temperature are required at a check
+  assert.equal(g.api('fleet.add', { kind: 'check', plate: 'Q100', odometer: 1000, data: { cold: 4 } }, drv).error.code, 'fleet_fuel');
+  assert.equal(g.api('fleet.add', { kind: 'check', plate: 'Q100', odometer: 1000, data: { fuel: 3 } }, drv).error.code, 'fleet_cold');
+  const chk = { tyres: 'ok', oil: 'ok', cooling: 'ok', clean: 'ok', fuel: 3, cold: 4 };
+  g.api('fleet.add', { client_id: 'a', kind: 'check', plate: 'Q100', odometer: 1000, data: chk }, drv);
+  assert.equal(g.api('fleet.add', { client_id: 'a', kind: 'check', plate: 'Q100', odometer: 1000, data: chk }, drv).data.duplicate, true);
   assert.equal(g.api('fleet.add', { kind: 'fuel', plate: 'Q100', odometer: 900, data: { liters: 40, amount: 80 } }, drv).error.code, 'fleet_odometer_back');
   g.api('fleet.add', { kind: 'fuel', plate: 'Q100', odometer: 1000, data: { liters: 50, amount: 100 } }, drv);
   g.api('fleet.add', { kind: 'fuel', plate: 'Q100', odometer: 1500, data: { liters: 60, amount: 120 } }, drv);

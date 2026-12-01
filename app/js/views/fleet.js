@@ -6,7 +6,7 @@
 import { call } from '../api.js';
 import { Data } from '../data.js';
 import { t, errText } from '../i18n.js';
-import { h, toast, dialog, fmtNum, fmtDate } from '../ui.js';
+import { h, toast, dialog, fmtNum, fmtDate, flash } from '../ui.js';
 import { field, newId } from '../components.js';
 import { shrink, photoButton } from '../photos.js';
 import { driverMap } from '../drivermap.js';
@@ -97,7 +97,7 @@ function myCar(box) {
     mineCache = m;
     const sel = h('select.input', h('option', { value: '' }, t('fl_pick_car')), m.vehicles.map((v) => h('option', { value: v.plate }, v.plate + (v.model ? ' – ' + v.model : ''))));
     sel.value = m.plate || '';
-    const go = (kind) => () => { if (!sel.value) { toast(t('fl_pick_car'), 'err'); return; } form(kind, sel.value, m.plate === sel.value ? m.last_odo : 0, reload); };
+    const go = (kind) => () => { if (!sel.value) { toast(t('fl_pick_car'), 'err'); return; } form(kind, sel.value, (m.odos || {})[sel.value] || (m.plate === sel.value ? m.last_odo : 0), reload); };
     // the shift: from its start the phone shares its position (the car park manager sees the car), until its end
     const here = () => new Promise((res) => {
       if (!navigator.geolocation) return res({});
@@ -144,6 +144,9 @@ function myCar(box) {
 }
 
 /** The record's form (a dialog): sent in one call, with its photos made small on the phone. */
+/** A required field: a light mark so it is seen. */
+const req = (f) => { f.classList.add('req'); return f; };
+
 async function form(kind, plate, lastOdo, done) {
   const odo = h('input.input', { type: 'number', inputmode: 'numeric', min: lastOdo || 0, placeholder: lastOdo ? t('fl_odo_last', { n: fmtNum(lastOdo) }) : '' });
   const parts = [];
@@ -156,19 +159,23 @@ async function form(kind, plate, lastOdo, done) {
       ok.addEventListener('click', () => set('ok')); bad.addEventListener('click', () => set('bad'));
       parts.push(h('div.fl-check', h('span', t('fl_c_' + k)), h('span.fl-pair', ok, bad)));
     });
-    const fuel = h('select.input', [0, 1, 2, 3, 4].map((n) => h('option', { value: n }, t('fl_fuel_' + n))));
-    fuel.value = 4;
+    // empty at first: the driver chooses the level
+    const fuel = h('select.input', h('option', { value: '' }, '—'), [0, 1, 2, 3, 4].map((n) => h('option', { value: n }, t('fl_fuel_' + n))));
+    fuel.value = '';
     const cold = h('input.input', { type: 'number', inputmode: 'decimal', step: 'any', placeholder: '°C' });
-    parts.push(field(t('fl_fuel_level'), fuel), field(t('fl_cold'), cold));
+    parts.push(req(field(t('fl_fuel_level'), fuel)), req(field(t('fl_cold'), cold)));
+    data._check = () => (fuel.value === '' ? [fuel, t('err.fleet_fuel')] : cold.value === '' || !isFinite(Number(cold.value)) ? [cold, t('err.fleet_cold')] : null);
     data._read = () => { data.fuel = Number(fuel.value); data.cold = cold.value; };
   } else if (kind === 'fuel') {
     const liters = h('input.input', { type: 'number', inputmode: 'decimal', step: 'any' }), amount = h('input.input', { type: 'number', inputmode: 'decimal', step: 'any' });
-    parts.push(field(t('fl_liters'), liters), field(t('fl_amount'), amount));
+    parts.push(req(field(t('fl_liters'), liters)), req(field(t('fl_amount'), amount)));
+    data._check = () => (!(Number(liters.value) > 0) ? [liters, t('err.fleet_liters')] : amount.value === '' || Number(amount.value) < 0 ? [amount, t('err.amount_invalid')] : null);
     data._read = () => { data.liters = liters.value; data.amount = amount.value; };
   } else {
     const text = h('textarea.input', { rows: 3, placeholder: t('fl_issue_ph') });
     const urgent = h('input', { type: 'checkbox' });
-    parts.push(field(t('fl_issue_what'), text), h('label.fl-urgent', urgent, ' 🚨 ' + t('fl_urgent')));
+    parts.push(req(field(t('fl_issue_what'), text)), h('label.fl-urgent', urgent, ' 🚨 ' + t('fl_urgent')));
+    data._check = () => (!text.value.trim() ? [text, t('err.fleet_text')] : null);
     data._read = () => { data.text = text.value; data.urgent = urgent.checked; };
   }
   const photos = [];
@@ -180,17 +187,34 @@ async function form(kind, plate, lastOdo, done) {
     file.value = '';
   });
   const note = h('input.input', { placeholder: t('note') });
-  const ok = await dialog((close) => [h('h3', t('fl_k_' + kind) + ' · ' + plate),
-    kind !== 'issue' ? field(t('fl_odometer'), odo) : field(t('fl_odometer_opt'), odo), ...parts,
+  // the dialog stays open until the required fields are right: the field is marked, the reason written under the title
+  const msg = h('p.err-text.fl-msg', '');
+  const needOdo = kind !== 'issue';
+  const valid = () => {
+    msg.textContent = '';
+    const o = odo.value === '' ? null : Number(odo.value);
+    if (needOdo && !(o > 0)) return [odo, t('err.fleet_odometer')];
+    if (o !== null && lastOdo && o < lastOdo) return [odo, t('err.fleet_odometer_back', { d: fmtNum(lastOdo) })];
+    return data._check ? data._check() : null;
+  };
+  const ok = await dialog((close) => [h('h3', t('fl_k_' + kind) + ' · ' + plate), msg,
+    needOdo ? req(field(t('fl_odometer'), odo)) : field(t('fl_odometer_opt'), odo),
+    ...parts,
     h('div.fl-photo', h('button.btn.secondary', { type: 'button', onclick: () => { if (photos.length < 3) file.click(); } }, '📷 ' + t(kind === 'fuel' ? 'fl_photo_receipt' : 'fl_photo')), phCount, file),
     field(t('note'), note),
-    h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')), h('button.btn', { type: 'button', onclick: () => close(true) }, t('save')))]);
+    h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')), h('button.btn', { type: 'button', onclick: () => {
+      const bad = valid();
+      if (!bad) { close(true); return; }
+      msg.textContent = bad[1];
+      flash(bad[0]); bad[0].focus();
+    } }, t('save')))]);
   if (!ok) return;
   data._read();
-  delete data._read;
+  delete data._read; delete data._check;
   try {
     await call('fleet.add', { client_id: newId(), kind, plate, odometer: odo.value, data, photos, note: note.value });
     toast(t('saved'), 'ok');
+    if (kind === 'check' && Data.boot) { Data.boot.check_due = false; window.dispatchEvent(new Event('moro-shift')); }
     done();
   } catch (e) { toast(errText(e), 'err'); }
 }

@@ -45,10 +45,13 @@ var Fleet = {
     var odo = Util.num(p.odometer);
     if (kind === 'check') {
       FLEET_CHECKS.forEach(function (k) { data[k] = src[k] === 'bad' ? 'bad' : 'ok'; if (data[k] === 'bad') open = true; });
-      var fuel = Util.num(src.fuel);
-      data.fuel = fuel === null ? '' : Math.max(0, Math.min(4, Math.round(fuel)));
-      var cold = Util.num(src.cold);
-      data.cold = cold === null ? '' : Util.round(cold);
+      // the fuel level and the box temperature are written at every check
+      var fuel = src.fuel === '' || src.fuel === undefined ? null : Util.num(src.fuel);
+      Util.require(fuel !== null, 'fleet_fuel');
+      data.fuel = Math.max(0, Math.min(4, Math.round(fuel)));
+      var cold = src.cold === '' || src.cold === undefined ? null : Util.num(src.cold);
+      Util.require(cold !== null && cold > -40 && cold < 60, 'fleet_cold');
+      data.cold = Util.round(cold);
     } else if (kind === 'fuel') {
       var liters = Util.num(src.liters), amount = Util.num(src.amount);
       Util.require(liters !== null && liters > 0 && liters < 1000, 'fleet_liters');
@@ -115,6 +118,16 @@ var Fleet = {
     Repo.update('Vehicles', 'plate', plate, { last_lat: lat, last_lng: lng, last_at: Util.nowIso(), last_by: userId });
   },
 
+  /** Whether the driver's car (the shift's, else the last one used) was checked today. */
+  checkedToday: function (userId, logs) {
+    logs = logs || Repo.all('VehicleLogs');
+    var shift = Fleet.onShift(userId, logs);
+    var me = Repo.find('Users', 'user_id', userId) || {};
+    var plate = String(shift ? shift.plate : (me.vehicle || ''));
+    var today = Util.today();
+    return !plate || logs.some(function (l) { return l.kind === 'check' && String(l.plate) === plate && String(l.at).slice(0, 10) === today; });
+  },
+
   /** The driver's screen: the vehicles, theirs first, whether it was checked today, their last records. */
   mine: function (session) {
     var me = Repo.find('Users', 'user_id', session.user_id) || {};
@@ -125,6 +138,8 @@ var Fleet = {
     return { vehicles: Fleet.vehicles(), plate: plate, shift: shift ? { at: shift.at, plate: String(shift.plate) } : null,
       checked_today: logs.some(function (l) { return l.kind === 'check' && String(l.plate) === plate && String(l.at).slice(0, 10) === today; }),
       last_odo: plate ? Fleet.lastOdo(plate, logs) : 0,
+      // each vehicle's last odometer reading: a new one may not be below it
+      odos: Fleet.vehicles().reduce(function (o, v) { o[v.plate] = Fleet.lastOdo(String(v.plate), logs); return o; }, {}),
       logs: logs.filter(function (l) { return l.by === session.user_id; }).slice(-20).reverse().map(Fleet.view) };
   },
 
