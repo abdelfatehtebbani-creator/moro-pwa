@@ -26,7 +26,8 @@ export function render(root) {
     bar.replaceChildren(...keys.map((k) => h('button', { type: 'button', class: tab === k ? 'on' : '', onclick: () => { tab = k; draw(); } }, t('fl_tab_' + k))));
     ({ mycar: myCar, cars, problems, log, map: (b) => driverMap(b) })[tab](box);
   };
-  root.replaceChildren(h('div.card', h('div.card-head', h('h2', t('fleet')), keys.length > 1 ? bar : ''), box));
+  // one tab (the driver): the screen's title in the top bar is enough
+  root.replaceChildren(h('div.card', keys.length > 1 ? h('div.card-head', h('h2', t('fleet')), bar) : null, box));
   draw();
 }
 
@@ -96,7 +97,6 @@ function myCar(box) {
     mineCache = m;
     const sel = h('select.input', h('option', { value: '' }, t('fl_pick_car')), m.vehicles.map((v) => h('option', { value: v.plate }, v.plate + (v.model ? ' – ' + v.model : ''))));
     sel.value = m.plate || '';
-    const status = h('div.fl-status', { class: m.checked_today ? 'ok' : 'todo' }, m.checked_today ? '✅ ' + t('fl_checked_today') : '⏳ ' + t('fl_check_todo'));
     const go = (kind) => () => { if (!sel.value) { toast(t('fl_pick_car'), 'err'); return; } form(kind, sel.value, m.plate === sel.value ? m.last_odo : 0, reload); };
     // the shift: from its start the phone shares its position (the car park manager sees the car), until its end
     const here = () => new Promise((res) => {
@@ -116,15 +116,27 @@ function myCar(box) {
         reload();
       } catch (e) { toast(errText(e), 'err'); shiftBtn.disabled = false; }
     } }, m.shift ? '⏹ ' + t('fl_shift_end') : '▶️ ' + t('fl_shift_start'));
-    const shiftBox = h('div.fl-shift', { class: m.shift ? 'on' : '' },
-      h('div', h('b', m.shift ? t('fl_on_shift', { t: String(m.shift.at).slice(11, 16), p: m.shift.plate }) : t('fl_off_shift')),
-        h('small.muted', m.shift ? (Gps.on ? '📡 ' + t('fl_gps_on') : '⚠️ ' + t('fl_gps_ask')) : t('fl_shift_help'))), shiftBtn);
     if (m.shift) Gps.start();
-    body.replaceChildren(shiftBox, field(t('fl_car'), sel), sel.value === m.plate ? status : '',
-      h('div.fl-big', h('button.btn', { type: 'button', onclick: go('check') }, '🔍 ' + t('fl_k_check')),
-        h('button.btn', { type: 'button', onclick: go('fuel') }, '⛽ ' + t('fl_k_fuel')),
-        h('button.btn.danger', { type: 'button', onclick: go('issue') }, '🔧 ' + t('fl_k_issue'))),
-      h('h3', t('fl_my_last')), ...(m.logs.length ? m.logs.map((l) => logRow(l)) : [h('p.empty', t('fl_none'))]));
+    // on shift: one quiet line (the car is the shift's; ending is in the top bar);
+    // off shift: the car to take and "start", the one thing to do
+    const car = (p) => { const v = m.vehicles.find((x) => String(x.plate) === String(p)); return p + (v && v.model ? ' · ' + v.model : ''); };
+    if (m.shift) sel.value = m.shift.plate;
+    const shiftBox = m.shift
+      ? h('div.fl-on', h('span.fl-dot'), h('div', h('b', '🚚 ' + car(m.shift.plate)), h('small.muted', t('fl_since', { t: String(m.shift.at).slice(11, 16) }) + ' · ' + (Gps.on ? '📡 ' + t('fl_gps_short') : '⚠️ ' + t('fl_gps_ask')))))
+      : h('div.fl-off', h('small.muted', t('fl_shift_help')), field(t('fl_car'), sel), shiftBtn);
+    // the day's check: the first button says whether it is done
+    const checked = m.checked_today && sel.value === m.plate;
+    const tile = (cls, ico, label, kind, sub) => h('button.fl-tile' + cls, { type: 'button', onclick: go(kind) }, h('span.fl-ico', ico), h('span', label), sub ? h('small', sub) : null);
+    const tiles = h('div.fl-tiles',
+      tile(checked ? '.done' : '.todo', checked ? '✅' : '🔍', t('fl_k_check'), 'check', checked ? t('fl_done_today') : t('fl_todo_today')),
+      tile('', '⛽', t('fl_k_fuel'), 'fuel'),
+      tile('.bad', '🔧', t('fl_k_issue'), 'issue'));
+    // the last records: the three newest, the rest on demand
+    const logs = m.logs.map((l) => logRow(l));
+    const more = logs.length > 3 ? h('button.link', { type: 'button', onclick: (e) => { logs.slice(3).forEach((x) => { x.hidden = false; }); e.currentTarget.remove(); } }, t('fl_more', { n: logs.length - 3 })) : null;
+    logs.slice(3).forEach((x) => { x.hidden = true; });
+    body.replaceChildren(shiftBox, tiles,
+      h('div.fl-last', h('h3', t('fl_my_last')), ...(logs.length ? logs : [h('p.empty', t('fl_none'))]), more));
   };
   const reload = () => call('fleet.mine').then((m) => { if (box.isConnected) draw(m); }).catch((e) => { if (!mineCache) body.replaceChildren(h('p.empty', errText(e))); });
   if (mineCache) draw(mineCache); else body.replaceChildren(h('p.empty', t('refreshing')));
