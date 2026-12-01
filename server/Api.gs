@@ -113,6 +113,7 @@ var ROUTES = {
   'accounts.setOpening': function (s, p) { return Accounts.setOpening(s, p); },
   'accounts.setStart': function (s, p) { return Accounts.setStart(s, p); },
   'shifts.list':      function (s, p) { return Takings.list(s, p); },
+  'shifts.open':      function (s, p) { return Takings.open(s, p); },
   'shifts.receive':   function (s, p) { return Takings.receive(s, p); },
   'report.takings':   function (s, p) { return Takings.list(s, p); },
   'sales.list':       function (s, p) { return Sales.list(s, p); },
