@@ -191,6 +191,17 @@ export const Data = {
     const f = item && unit ? this.factorOf(item, unit) : null;
     return f && f !== 1 ? [Math.round((qty / f) * 1e6) / 1e6, String(unit).toUpperCase()] : [qty, item ? item.unit : ''];
   },
+  /** The item's store unit and how many base units it holds: {f, u} (the base unit, f 1, when none is set). */
+  storeUnit(itOrId) {
+    const it = typeof itOrId === 'string' ? this.items.get(itOrId) : itOrId;
+    const f = it && it.store_unit ? this.factorOf(it, it.store_unit) : null;
+    return f && f !== 1 ? { f, u: String(it.store_unit).toUpperCase() } : { f: 1, u: (it && it.unit) || '' };
+  },
+  /** A quantity typed in the item's store unit, in the base unit (ref: the base quantity it stands for when unchanged). */
+  fromStoreUnit(itOrId, v, ref) {
+    const b = Math.round((Number(v) || 0) * this.storeUnit(itOrId).f * 1e6) / 1e6;
+    return ref !== undefined && Math.abs(b - ref) < 1e-3 ? ref : b;
+  },
   /** The storekeeper's display unit (issues and the dashboard). */
   inStoreUnit(item, qty) { return this.inUnit(item, qty, item && item.store_unit); },
   fmtStore(item, qty, fmt) { const [q, u] = this.inStoreUnit(item, qty); return fmt(q) + ' ' + u; },

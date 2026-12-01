@@ -60,6 +60,16 @@ export async function render(root) {
 
   const shopName = (id) => (Data.parties.get(id) || {}).name || id;
   const itemOf = (id) => Data.items.get(id) || { name: id, unit: '' };
+  // the quantities in the unit the storekeeper set for the item (its store unit: BOX = 12 PC); the server keeps the base unit
+  const r6 = (n) => Math.round(n * 1e6) / 1e6;
+  const suOf = (l) => {
+    const it = !l.special && l.item_id ? Data.items.get(l.item_id) : null;
+    const f = it && it.store_unit ? Data.factorOf(it, it.store_unit) : null;
+    return f && f !== 1 ? { f, u: String(it.store_unit).toUpperCase() } : { f: 1, u: l.unit || '' };
+  };
+  const sq = (l, q) => fmtNum(r6((Number(q) || 0) / suOf(l).f));
+  // typed in the store unit, back in the base unit (ref: the base quantity it should match when unchanged)
+  const toBase = (l, v, ref) => { const b = r6((Number(v) || 0) * suOf(l).f); return ref !== undefined && Math.abs(b - ref) < 1e-3 ? ref : b; };
 
   function drawLines(lines) {
     if (!lines.length) { body.replaceChildren(h('p.empty', t('no_rows'))); return; }
@@ -68,7 +78,7 @@ export async function render(root) {
         h('th', t('order_no')), h('th', t('missing')), h('th', t('balance')))),
         h('tbody', lines.map((l) => h('tr', h('td.wrap', h('bdi', Data.nameOf(itemOf(l.item_id)))), h('td', storePill(l.store)),
           h('td.wrap', h('bdi', shopName(l.shop_party_id))), h('td.num', l.order_no || l.order_id),
-          h('td.num.qty-neg', fmtNum(l.shortage) + ' ' + l.unit), h('td.num', fmtNum(Data.qty(l.item_id)))))))));
+          h('td.num.qty-neg', sq(l, l.shortage) + ' ' + suOf(l).u), h('td.num', sq(l, Data.qty(l.item_id)) + ' ' + suOf(l).u)))))));
       return;
     }
     // a tab per department (final products) and per store, when the lines belong to more than one
@@ -97,28 +107,30 @@ export async function render(root) {
       const open = (tab === 'open' || tab === 'special') && left > 0 && l.approved !== false && l.can && !sending;
       // a department's product made for this order: the whole quantity is offered; what the stock lacks is recorded as made
       const makes = !l.special && l.store === 'FINAL' && !!l.dept && Data.can('production.post');
-      const inp = open ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, 'data-key': l.line_id, value: (l.special || makes ? left : Math.min(left, l.reserved_qty)) || '' })) : null;
+      const start = l.special || makes ? left : Math.min(left, l.reserved_qty);   // base unit
+      const inp = open ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, 'data-key': l.line_id, value: start ? r6(start / suOf(l).f) : '' })) : null;
       const makeHint = inp && makes ? h('small.make-hint') : null;
       if (makeHint) {
-        const upd = () => { const n = Math.round(Math.max(0, (Number(inp.value) || 0) - (Number(l.reserved_qty) || 0)) * 1000) / 1000; makeHint.textContent = n > 0 ? t('auto_made', { n: fmtNum(n) + ' ' + l.unit }) : ''; };
+        const upd = () => { const n = Math.round(Math.max(0, toBase(l, inp.value, start) - (Number(l.reserved_qty) || 0)) * 1000) / 1000; makeHint.textContent = n > 0 ? t('auto_made', { n: sq(l, n) + ' ' + suOf(l).u }) : ''; };
         inp.addEventListener('input', upd); upd();
       }
       // bought by purchasing: to distribution, or straight to the shop
       const dest = inp && l.special && l.dept === 'PURCHASE' ? h('select.input.small', h('option', { value: '' }, '—'), h('option', { value: 'dist' }, t('hand_to_dist_short')), h('option', { value: 'shop' }, t('hand_to_shop'))) : null;
-      if (inp) inputs.push({ line: l, inp, left, dest });
+      // the quantity typed, in the base unit
+      if (inp) inputs.push({ line: l, inp, left, dest, base: () => (inp.value === '' ? 0 : toBase(l, inp.value, start)) });
       // "not sent" only while the goods are still with distribution (not loaded, not a branch's order)
       const canBack = !l.special && !l.made_at && (!l.order_status || ['approved', 'in_trip'].includes(l.order_status)) && l.handed_qty - (l.returned_qty || 0) > 0;
       const no = h('span', open ? h('button.link', { type: 'button', onclick: () => cannot(l) }, t('cannot_supply')) : '',
         canBack && l.can ? h('button.link', { type: 'button', onclick: () => notSent(l) }, ' ' + t('not_sent')) : '');
       const state = tab === 'done' ? h('span', { class: 'pill ' + ({ handed: 'in', unavailable: 'low', cancelled: 'out' }[l.status] || 'soon') },
         t('line_' + l.status)) : l.approved === false ? h('span.pill.soon', t('awaiting_approval'))
-        : (l.shortage > 0 ? h('span.pill.low', t('missing') + ' ' + fmtNum(l.shortage)) : '');
+        : (l.shortage > 0 ? h('span.pill.low', t('missing') + ' ' + sq(l, l.shortage)) : '');
       const where = l.special ? h('span.pill.st-final', h('bdi', l.dept === 'PURCHASE' ? t('route_purchase') : (Data.parties.get(l.dept) || {}).name || l.dept))
         : l.store === 'FINAL' && l.dept ? h('span.pill.st-final', h('bdi', (Data.parties.get(l.dept) || {}).name || l.dept)) : storePill(l.store);
       const label = l.special ? h('span', h('span.pill.soon', t('special')), ' ', h('bdi', l.description), ' ', h('small.err-text', '⏰ ' + l.deadline), ' ', photoButton(l.photos) || '')
         : h('bdi', Data.nameOf(it));
-      return h('tr', h('td.wrap', label), h('td', where), h('td.num', fmtNum(l.qty) + ' ' + l.unit),
-        h('td.num', fmtNum(l.handed_qty), l.returned_qty ? h('small.qty-neg', ' −' + fmtNum(l.returned_qty)) : ''), h('td.num', fmtNum(l.reserved_qty)), h('td', state, l.reason ? h('small.muted', ' ' + l.reason) : ''),
+      return h('tr', h('td.wrap', label), h('td', where), h('td.num', sq(l, l.qty) + ' ' + suOf(l).u),
+        h('td.num', sq(l, l.handed_qty), l.returned_qty ? h('small.qty-neg', ' −' + sq(l, l.returned_qty)) : ''), h('td.num', sq(l, l.reserved_qty)), h('td', state, l.reason ? h('small.muted', ' ' + l.reason) : ''),
         h('td', inp || '', ' ', dest || '', ' ', no || '', makeHint ? h('div', makeHint) : ''));
     });
     const actions = h('div.form-actions');
@@ -132,14 +144,14 @@ export async function render(root) {
     if (mayDirect) {
       actions.append(h('button.btn.save-btn', { type: 'button', onclick: async (e) => {
         const btn = e.currentTarget;
-        const bad = inputs.filter((x) => Number(x.inp.value) > x.left);
+        const bad = inputs.filter((x) => x.base() > x.left);
         if (bad.length) { bad.forEach((x) => flash(x.inp)); return; }
-        const give = inputs.map((x) => ({ line_id: x.line.line_id, qty: Number(x.inp.value) || 0 })).filter((x) => x.qty > 0);
+        const give = inputs.map((x) => ({ line_id: x.line.line_id, qty: x.base() })).filter((x) => x.qty > 0);
         if (!give.length && !ls.some((l) => l.handed_qty > 0)) { inputs.forEach((x) => flash(x.inp)); return; }
         let drivers = [];
         try { drivers = await call('trips.drivers', {}); } catch (ex) { toast(errText(ex), 'err'); return; }
         const sel = h('select.input', h('option', { value: '' }, '—'), drivers.map((d) => h('option', { value: d.user_id }, d.name)));
-        const left = inputs.some((x) => (Number(x.inp.value) || 0) < x.left);
+        const left = inputs.some((x) => x.base() < x.left);
         const driver = await dialog((close) => [h('h3', t('direct_title'), ': ', first.order_no), h('p.muted', t('direct_help')),
           left ? h('p.err-text', t('direct_short')) : null, field(t('driver'), sel),
           h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
@@ -155,9 +167,9 @@ export async function render(root) {
     } else if (inputs.length) {
       actions.append(h('button.btn.save-btn', { type: 'button', onclick: async (e) => {
         const btn = e.currentTarget;
-        const bad = inputs.filter((x) => Number(x.inp.value) > x.left || (x.dest && Number(x.inp.value) > 0 && !x.dest.value));
-        if (bad.length) { bad.forEach((x) => flash(x.dest && !x.dest.value && Number(x.inp.value) <= x.left ? x.dest : x.inp)); return; }
-        const give = inputs.map((x) => Object.assign({ line_id: x.line.line_id, qty: Number(x.inp.value) }, x.dest && x.dest.value === 'shop' ? { direct: true } : {})).filter((x) => x.qty > 0);
+        const bad = inputs.filter((x) => x.base() > x.left || (x.dest && x.base() > 0 && !x.dest.value));
+        if (bad.length) { bad.forEach((x) => flash(x.dest && !x.dest.value && x.base() <= x.left ? x.dest : x.inp)); return; }
+        const give = inputs.map((x) => Object.assign({ line_id: x.line.line_id, qty: x.base() }, x.dest && x.dest.value === 'shop' ? { direct: true } : {})).filter((x) => x.qty > 0);
         if (!give.length) { inputs.forEach((x) => flash(x.inp)); return; }
         btn.disabled = true; btn.textContent = t('sending');
         inputs.forEach((x) => { x.inp.disabled = true; });
@@ -191,12 +203,14 @@ export async function render(root) {
   async function notSent(l) {
     const can = Math.round((l.handed_qty - (l.returned_qty || 0)) * 1e6) / 1e6;
     const res = await dialog((close) => {
-      const q = trackFilled(h('input.input.num#sl-back', { type: 'number', step: 'any', min: 0, value: can }));
+      const canSu = r6(can / suOf(l).f);   // in the store unit
+      const q = trackFilled(h('input.input.num#sl-back', { type: 'number', step: 'any', min: 0, value: canSu }));
       const r = trackFilled(h('input.input#sl-back-why', { placeholder: t('reason') }));
       const ok = () => {
-        if (!(Number(q.value) > 0) || Number(q.value) > can) return flash(q);
+        const b = toBase(l, q.value, can);
+        if (!(b > 0) || b > can) return flash(q);
         if (!r.value.trim()) return flash(r);
-        close({ qty: Number(q.value), reason: r.value.trim() });
+        close({ qty: b, reason: r.value.trim() });
       };
       return [h('h3', t('not_sent'), ': ', h('bdi', Data.nameOf(itemOf(l.item_id)))), h('small.muted', t('not_sent_help')),
         field(t('qty'), q), field(t('reason'), r),
