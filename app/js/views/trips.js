@@ -27,7 +27,9 @@ export function printDistInvoice(trip, driverName, shopName) {
   const pages = stops.map((s, si) => {
     const lines = s.load.map((l) => {
       const it = l.item_id ? Data.items.get(l.item_id) || {} : {};
-      return { code: l.item_id || '', en: it.name || l.name, ar: it.name_ar || l.name_ar || '', unit: l.unit || it.unit || '', qty: l.qty, group: invGroup(l) };
+      // in the unit the storekeeper set for the item (BOX = 12 PC)
+      const [q, u] = l.item_id && it.item_id ? Data.inStoreUnit(it, l.qty) : [l.qty, l.unit || it.unit || ''];
+      return { code: l.item_id || '', en: it.name || l.name, ar: it.name_ar || l.name_ar || '', unit: u, qty: q, group: invGroup(l) };
     }).sort((a, b) => a.group.k.localeCompare(b.group.k) || a.en.localeCompare(b.en));
     const rows = [];
     let last = null;
@@ -160,7 +162,7 @@ export async function render(root) {
   // the load: what was handed for these orders, item by item, for the driver to check against the car
   const itemName = (x) => Data.nameOf(Data.items.get(x.item_id) || { name: x.name, name_ar: x.name_ar });
   const oneTable = (rows) => h('table.table.trip-load', h('thead', h('tr', h('th', t('item')), h('th.num', t('qty')))),
-    h('tbody', rows.length ? rows.map((x) => h('tr', h('td.wrap', h('bdi', itemName(x))), h('td.num', fmtNum(x.qty) + ' ' + (x.unit || ''))))
+    h('tbody', rows.length ? rows.map((x) => h('tr', h('td.wrap', h('bdi', itemName(x))), h('td.num', (() => { const it = x.item_id ? Data.items.get(x.item_id) : null; const [q, u] = it ? Data.inStoreUnit(it, x.qty) : [x.qty, x.unit || '']; return fmtNum(q) + ' ' + u; })())))
       : [h('tr', h('td', { colspan: 2 }, h('p.empty', t('load_empty'))))]));
   // what is picked up in a shop (a department working there) is listed apart, under the shop's name
   const loadTable = (rows) => {

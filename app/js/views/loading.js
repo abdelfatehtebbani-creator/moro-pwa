@@ -36,6 +36,8 @@ export async function render(root) {
   let res;
   try { res = await call('loading.list', { day }); } catch (e) { root.replaceChildren(h('div.card', h('p.empty', errText(e)))); return; }
   day = res.day;
+  // the quantities in the unit the storekeeper set for each item (BOX = 12 PC); the server sends the base unit
+  res.shops.forEach((s) => s.lines.forEach((l) => { if (l.item_id) { const it = Data.items.get(l.item_id); if (it) [l.qty, l.unit] = Data.inStoreUnit(it, l.qty); } }));
   const can = res.can || {};
   const itemName = (l) => (l.item_id ? Data.nameOf(Data.items.get(l.item_id) || { name: l.item_id }) : l.description);
   const key = (l) => l.item_id || 'D:' + l.description + '|' + l.unit;
