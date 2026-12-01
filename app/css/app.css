@@ -1,18 +1,18 @@
 /* MORO PWA – one stylesheet. Logical properties (inline-start/end) so RTL and LTR share every rule. */
 :root {
-  --navy: #12304A;
-  --navy-2: #1d4466;
-  --teal: #168A87;
-  --teal-soft: #e0f1f0;
+  --navy: #16263f;
+  --navy-2: #22385a;
+  --teal: #00807f;
+  --teal-soft: #dff1f0;
   --brand: #ee7326;
-  --bg: #F1F4F6;
+  --bg: #f0f2f5;
   --surface: #ffffff;
   --ink: #1c2633;
   --muted: #65717f;
   --line: #dde2e8;
-  --filled: #ffffff;
+  --filled: #e1f2fe;
   --food: #2e7d32;
-  --food-soft: #d2ecd4;
+  --food-soft: #eef8ef;
   --pack: #e65100;
   --pack-soft: #ffe2be;
   --chilled: #1f5fa8;
@@ -28,7 +28,7 @@
   --warn: #b35c00;
   --warn-soft: #fff1df;
   --ok: #1e8449;
-  --ok-soft: #DFF3E6;
+  --ok-soft: #dcf3e4;
   --radius: 8px;
   --font: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   color-scheme: light;
@@ -273,7 +273,7 @@ tr.req-none .pill.low { margin-inline-start: 6px; background: var(--danger); col
 /* ---------- work screens ---------- */
 .work { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .form-card { transition: background .2s; }
-body[data-zone="dry"] .form-card { background: var(--food-soft); border-color: #b9dcbc; }
+body[data-zone="dry"] .form-card { background: var(--food-soft); border-color: #d6ebd8; }
 body[data-zone="pack"] .form-card { background: var(--pack-soft); border-color: #f4c99a; }
 body[data-zone="chilled"] .form-card { background: var(--chilled-soft); border-color: #a9c9ee; }
 body[data-zone="final"] .form-card { background: var(--final-soft); border-color: #cfb6ec; }
@@ -1273,21 +1273,3 @@ html, body { max-width: 100%; overflow-x: clip; }
 .item-pic-side { display: grid; gap: 6px; justify-items: start; }
 .pic-mark { font-size: 11px; vertical-align: middle; }
 .pic-mark.has { font-size: 13px; }
-
-/* the palette (2026-11-30): navy #12304A, dark turquoise #168A87 for buttons and headings, white fields on a
-   light grey #F1F4F6, pale blue #EAF2F8 only for fields that are read only or secondary information, green
-   #DFF3E6 only for successful states */
-:root { --field-ro: #EAF2F8; }
-.input[readonly], .input[disabled], .input.locked { background: var(--field-ro); color: var(--ink); }
-.topbar h1, .card h2, .card-head h2, .dialog h3, .form-card h3 { color: var(--teal); }
-/* the palette: the entry card stays white on every store (its store shown only by a thin line on top), its
-   heading and the chosen store's button in turquoise; green is kept for successful states */
-body[data-zone] .form-card { background: var(--surface); border-color: var(--line); }
-body[data-zone] .form-card h2 { color: var(--teal); }
-body[data-zone="dry"] .form-card { border-top: 4px solid var(--food); }
-body[data-zone="pack"] .form-card { border-top: 4px solid var(--pack); }
-body[data-zone="chilled"] .form-card { border-top: 4px solid var(--chilled); }
-body[data-zone="final"] .form-card { border-top: 4px solid var(--final); }
-body[data-zone="clean"] .form-card { border-top: 4px solid var(--clean); }
-body[data-zone="equip"] .form-card { border-top: 4px solid var(--equip); }
-.zone-btn.on[data-store] { background: var(--teal); border-color: var(--teal); color: #fff; }
