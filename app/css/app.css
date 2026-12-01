@@ -12,7 +12,7 @@
   --line: #dde2e8;
   --filled: #e1f2fe;
   --food: #2e7d32;
-  --food-soft: #d2ecd4;
+  --food-soft: #eef8ef;
   --pack: #e65100;
   --pack-soft: #ffe2be;
   --chilled: #1f5fa8;
@@ -273,7 +273,7 @@ tr.req-none .pill.low { margin-inline-start: 6px; background: var(--danger); col
 /* ---------- work screens ---------- */
 .work { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .form-card { transition: background .2s; }
-body[data-zone="dry"] .form-card { background: var(--food-soft); border-color: #b9dcbc; }
+body[data-zone="dry"] .form-card { background: var(--food-soft); border-color: #d6ebd8; }
 body[data-zone="pack"] .form-card { background: var(--pack-soft); border-color: #f4c99a; }
 body[data-zone="chilled"] .form-card { background: var(--chilled-soft); border-color: #a9c9ee; }
 body[data-zone="final"] .form-card { background: var(--final-soft); border-color: #cfb6ec; }
