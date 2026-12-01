@@ -40,6 +40,7 @@ import * as fleet from './views/fleet.js';
 import * as hrView from './views/hr.js';
 import * as maint from './views/maint.js';
 import * as loadlist from './views/loading.js';
+import * as itemguide from './views/itemguide.js';
 
 const ROUTES = {
   home:      { view: home, perm: 'data.bootstrap', group: 'nav_main' },
@@ -75,6 +76,8 @@ const ROUTES = {
   hr:        { view: hrView, perm: 'nav.hr', group: 'nav_hr' },
   // the user guide: everyone
   guide:     { view: guide, perm: 'data.bootstrap', group: 'nav_admin' },
+  // the item guide (pictures, English and Arabic names): everyone
+  itemguide: { view: itemguide, perm: 'data.bootstrap', group: 'nav_tools' },
 };
 
 const root = document.getElementById('app');

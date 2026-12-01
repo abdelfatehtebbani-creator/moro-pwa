@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.324', date: '2026-12-01',
+    ar: { news: ['دليل الأصناف: شاشة جديدة لكل المستخدمين، فيها كل صنف بصورته واسميه الإنجليزي والعربي ووحدته، مع بحث بأي من الاسمين وتصفية حسب المخزن أو القسم.', '«طلبيتي»: ضغطة مطوّلة على بطاقة صنف تُظهر اسمه باللغة الأخرى.'] },
+    en: { news: ['Item guide: a new screen for everyone, with each item’s picture, English and Arabic names and unit, a search by either name and a filter by store or department.', '“My order”: a long press on an item card shows its name in the other language.'] } },
   { v: '0.9.323', date: '2026-12-01', ar: { news: [
     'نافذة المادة: «الوحدة الكبرى» تقبل الآن واحدًا أو جزءًا من الواحد، مثل 1 كيس = 0.5 كغ.',
   ] }, en: { news: [
