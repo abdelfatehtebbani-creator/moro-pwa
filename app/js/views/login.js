@@ -38,7 +38,39 @@ export function showAuth(root, setupNeeded, noPin) {
       // the development copy signs in with the username only (the server decides: Auth.noPin)
       // a worker on the list who has no account yet opens one with their ID card number
       const newAcc = h('button.link.block', { type: 'button', onclick: () => { root.replaceChildren(registerForm()); const f = root.querySelector('input'); if (f) f.focus(); } }, t('reg_open'));
-      const form = shell(t('login_title'), noPin ? t('login_no_pin') : null, [field(t('username'), user), noPin ? null : field(t('pin'), pin), err, btn, newAcc], toggleLang);
+      // the development copy: every user in a list, filtered by role; a press signs in as that user
+      const pickBox = noPin ? h('div.dev-users', h('p.muted', t('refreshing'))) : null;
+      const form = shell(t('login_title'), noPin ? t('login_no_pin') : null, [pickBox, field(t('username'), user), noPin ? null : field(t('pin'), pin), err, btn, newAcc], toggleLang);
+      const signIn = async (name) => {
+        btn.disabled = true; err.textContent = '';
+        try {
+          const r = await call('auth.login', { username: name, pin: '' });
+          session.token = r.token;
+          try { localStorage.setItem('moro.lastUser', name.trim().toLowerCase()); } catch { /* ignore */ }
+          resolve(r.user);
+        } catch (ex) { err.textContent = errText(ex); btn.disabled = false; }
+      };
+      if (pickBox) {
+        call('auth.devUsers').then((users) => {
+          let role = '';
+          const q = trackFilled(h('input.input#dev-q', { type: 'search', placeholder: t('party_search_hint'), autocomplete: 'off' }));
+          const roles = [...new Set(users.map((u) => u.role))].sort((a, b) => t('role_' + a).localeCompare(t('role_' + b)));
+          const sel = h('select.input#dev-role', h('option', { value: '' }, t('all') + ' (' + users.length + ')'),
+            roles.map((r) => h('option', { value: r }, t('role_' + r) + ' (' + users.filter((u) => u.role === r).length + ')')));
+          const list = h('div.dev-list');
+          const draw = () => {
+            const s = q.value.trim().toLowerCase();
+            const shown = users.filter((u) => (!role || u.role === role) && (!s || (u.display_name + ' ' + u.username).toLowerCase().includes(s)))
+              .sort((a, b) => String(a.display_name).localeCompare(String(b.display_name)));
+            list.replaceChildren(...(shown.length ? shown.map((u) => h('button.dev-user', { type: 'button', onclick: () => signIn(u.username) },
+              h('bdi', u.display_name), h('small', u.username + ' · ' + t('role_' + u.role)))) : [h('p.muted', t('no_rows'))]));
+          };
+          sel.addEventListener('change', () => { role = sel.value; draw(); });
+          q.addEventListener('input', draw);
+          pickBox.replaceChildren(h('div.dev-tools', sel, q), list);
+          draw();
+        }).catch(() => pickBox.remove());
+      }
       form.querySelector('form').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!user.value.trim()) return flash(user);
