@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.319', date: '2026-12-01', ar: { news: [
+    'دور جديد «مساعد توزيع» وشاشة «قائمة التحميل»: الطلبيات المعتمدة ليوم التوزيع حسب الصنف (المجموع وتوزيعه على المحلات) وحسب المحل، مع ملاحظات على أي صنف أو محل يرد عليها مسؤول التوزيع، وعلامة «حُمّل» لكل محل، وطباعة القائمتين.',
+  ] }, en: { news: [
+    'A new role, Distribution helper, and the Loading list screen: the approved orders of the delivery day by item (the total and its share per shop) and by shop, with notes on any item or shop answered by the distribution manager, a Loaded mark per shop, and both lists printable.',
+  ] } },
   { v: '0.9.318', date: '2026-12-01', ar: { news: [
     'خُفّف الأخضر الذي يملأ بطاقة الإدخال في «مواد جافة»، وبقيت بقية الألوان كما كانت.',
     'الحسابات ← مقبوضات النوبات: في أعلاها «المحلات الآن»، وفيها كل محل والكاشير المناوب فيه ومنذ متى، أو «لا نوبة».',
