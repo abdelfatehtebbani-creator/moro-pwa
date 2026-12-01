@@ -2,6 +2,12 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.327', date: '2026-12-01',
+    ar: { news: ['التوزيع: اعتماد الطلبيات وقائمة التحميل وفاتورة التوزيع وحمولة الرحلة بوحدة المخزن التي حددها م. المخزن للصنف (مثل BOX).'] },
+    en: { news: ['Distribution: approving orders, the loading list, the distribution invoice and the trip load in the store unit the storekeeper set for the item (such as BOX).'] } },
+  { v: '0.9.326', date: '2026-12-01',
+    ar: { news: ['«طلبيتي»: الكمية تُكتب وتُقرأ بوحدة المخزن التي حددها م. المخزن للصنف (مثل BOX)، في البطاقات والطلبية والاستلام.'] },
+    en: { news: ['“My order”: quantities are typed and shown in the store unit the storekeeper set for the item (such as BOX), on the cards, the order and the receipt.'] } },
   { v: '0.9.325', date: '2026-12-01',
     ar: { news: ['دليل الأصناف: خانة البحث والتصفية تبقى ظاهرة في الأعلى عند التمرير.'] },
     en: { news: ['Item guide: the search and the filter stay at the top when scrolling.'] } },
