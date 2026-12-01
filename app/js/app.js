@@ -612,7 +612,8 @@ function updateShiftBtn() {
   // the driver's shift: "start" while off shift, "end" while on it
   if (driverBtn) {
     const on = !!(Data.boot || {}).on_shift;
-    driverBtn.hidden = !(Data.user && Data.user.role === 'driver' && Data.can('fleet.add'));
+    // off shift on "my car" itself, the screen has its own "start" (with the car): not twice
+    driverBtn.hidden = !(Data.user && Data.user.role === 'driver' && Data.can('fleet.add')) || (!on && location.hash.startsWith('#/fleet'));
     driverBtn.classList.toggle('danger', on);
     driverBtn.textContent = on ? '⏹ ' + t('fl_shift_end') : '▶️ ' + t('fl_shift_start');
   }

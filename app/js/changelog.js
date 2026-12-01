@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.332', date: '2026-12-01',
+    ar: { news: ['شاشة «سيارتي» للسائق أبسط: سطر هادئ للدوام والسيارة، وثلاث بطاقات (الفحص يقول إن كان تم اليوم، الوقود، العطل)، وآخر ثلاثة سجلات فقط والباقي عند الطلب.'] },
+    en: { news: ['The driver’s “My car” is simpler: one quiet line for the shift and the car, three tiles (the check says whether it was done today, fuel, a fault) and only the last three records, the rest on demand.'] } },
   { v: '0.9.331', date: '2026-12-01',
     ar: { news: ['نسخة التطوير: شاشة الدخول تعرض كل المستخدمين مع تصفية بالدور وبحث، والضغط على مستخدم يدخل به.'] },
     en: { news: ['Development copy: the sign-in screen lists every user with a role filter and a search; a press signs in as that user.'] } },

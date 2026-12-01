@@ -1367,3 +1367,20 @@ html[dir=ltr] .ig-names > * { text-align: left; }
 .dev-user { display: grid; gap: 1px; text-align: start; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; font: inherit; }
 .dev-user:hover { border-color: var(--teal); background: var(--teal-soft); }
 .dev-user small { color: var(--muted); font-size: 11px; }
+/* the driver's car: a quiet shift line, three tiles, the last records */
+.fl-on { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--teal-soft); }
+.fl-on > div { display: grid; gap: 2px; min-width: 0; }
+.fl-dot { width: 10px; height: 10px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 4px rgba(22,163,74,.18); flex: none; }
+.fl-off { display: grid; gap: 10px; }
+.fl-off > .btn { padding: 14px; font-size: 16px; }
+.fl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fl-tile { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 14px 6px; min-height: 96px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; text-align: center; }
+.fl-tile:active { transform: scale(.98); }
+.fl-tile .fl-ico { font-size: 26px; line-height: 1; }
+.fl-tile small { font-weight: 500; font-size: 11px; }
+.fl-tile.todo { border: 2px solid var(--warn); background: var(--warn-soft); }
+.fl-tile.todo small { color: var(--warn); }
+.fl-tile.done small { color: #3f8a3a; }
+.fl-tile.bad { color: #b91c1c; border-color: #fecaca; }
+.fl-last { display: grid; gap: 8px; margin-top: 6px; }
+.fl-last h3 { margin: 0; font-size: 14px; color: var(--muted); }
