@@ -143,6 +143,7 @@ export async function render(root, name) {
   let srcOpen = '';          // which list of the picker is open: 'store', 'dept' or none
   // the items' pictures (faint, behind the card's name): fetched once, kept on the device
   const pics = {};
+  let longT = null, longDone = false;   // the long press on a card
   async function paintPics(box) {
     const els = [...box.querySelectorAll('[data-pic]')].filter((e) => e.dataset.pic);
     const want = [];
@@ -196,9 +197,14 @@ export async function render(root, name) {
       const inOrder = new Set(lines.map((l) => l.item_id));
       const shown = list.slice(0, 120);
       // a press on a card chooses it: its quantity is typed in the card itself (－ / ＋ and ✓ adds it to the order)
+      const otherName = (i) => { const o = getLang() === 'ar' ? i.name : String(i.name_ar || '').trim(); toast(o && o !== Data.nameOf(i) ? o : t('ig_other_name') + ': —'); };
       const choose = (id) => { item.value = item.value === id ? '' : id; if (item.value) qty.value = ''; drawCards(); drawBar(); if (item.value) { qty.focus(); qty.select(); } };
       cards.replaceChildren(...(list.length ? shown.map((i) => h('div.pos-card' + (item.value === i.item_id ? '.on' : '') + (inOrder.has(i.item_id) ? '.in' : '') + (i.online_photo ? '.has-pic' : ''),
-        { role: 'button', tabindex: 0, 'data-pic': i.online_photo || '', onclick: () => choose(i.item_id),
+        { role: 'button', tabindex: 0, 'data-pic': i.online_photo || '', onclick: (e) => { if (longDone) { longDone = false; e.preventDefault(); return; } choose(i.item_id); },
+          // a long press shows the item's name in the other language for a moment (the card does not change)
+          onpointerdown: (e) => { if (e.target.closest('.pos-qty')) return; clearTimeout(longT); longDone = false; longT = setTimeout(() => { longDone = true; otherName(i); }, 550); },
+          onpointerup: () => clearTimeout(longT), onpointerleave: () => clearTimeout(longT), onpointercancel: () => clearTimeout(longT),
+          oncontextmenu: (e) => e.preventDefault(),
           onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); choose(i.item_id); } } },
         h('bdi.pos-name', Data.nameOf(i)), h('small.pos-unit', i.unit || ''),
         Data.qty(i.item_id) > 0 ? h('span.pos-av.in', t('ord_available')) : '',

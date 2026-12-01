@@ -9,7 +9,7 @@ export const GROUPS = [
   ['grp_finance', ['lpo', 'accounts']],
   ['grp_follow', ['exec', 'branches', 'dashboard', 'reports']],
   ['grp_hr', ['hr']],
-  ['grp_admin', ['masters', 'users', 'guide']],
+  ['grp_admin', ['masters', 'users', 'guide', 'itemguide']],
 ];
 
 export const Counts = { now: {} };
