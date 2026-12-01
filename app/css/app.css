@@ -1273,3 +1273,72 @@ html, body { max-width: 100%; overflow-x: clip; }
 .item-pic-side { display: grid; gap: 6px; justify-items: start; }
 .pic-mark { font-size: 11px; vertical-align: middle; }
 .pic-mark.has { font-size: 13px; }
+/* the loading list */
+.ld-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 10px; }
+.ld-head .ld-day { width: auto; flex: 1 1 140px; }
+.ld-head .muted { flex: 1 1 100%; font-size: 13px; order: 3; }
+.ld-items td.nowrap { white-space: nowrap; }
+.ld-nb { margin-inline-start: 6px; font-size: 11px; background: var(--warn-soft); color: var(--warn); }
+.ld-nbtn { font-size: 16px; padding: 2px 6px; }
+.ld-detail td { background: #f8fafb; }
+.ld-sub td { border: 0; padding: 2px 6px; }
+.ld-notes { display: grid; gap: 6px; margin-top: 6px; }
+.ld-note { padding: 6px 8px; border-radius: 8px; background: #f3f5f7; font-size: 13.5px; }
+.ld-note.open { background: var(--warn-soft); }
+.ld-reply { color: var(--muted); margin-top: 2px; }
+.ld-reply-box { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.ld-reply-box .input { flex: 1 1 140px; }
+.ld-shops { display: grid; gap: 10px; }
+.ld-shop .card-head { flex-wrap: wrap; }
+.ld-shop .spacer { flex: 1; }
+.ld-shop.done { border-color: #a7d7b8; background: #f6fbf8; }
+.ld-mark { font-weight: 600; }
+.ld-items { width: 100%; }
+.ld-items td, .ld-detail td, .ld-note { white-space: normal; }
+.card .table-wrap:has(> .ld-items), .ld-shop .table-wrap { max-height: none; }
+.ld-items td.wrap, .ld-shop td.wrap { min-width: 0; }
+.ld-shop td { padding: 6px 8px; }
+/* the cashier's "end the shift" in the top bar */
+.top-shift { white-space: nowrap; flex: none; }
+@media (max-width: 640px) { .top-shift { padding: 4px 8px; font-size: 12px; } }
+/* the cashier's order: an item with a picture shows the picture on top and its name under it, in fine type */
+.pos-card.has-pic { padding: 82px 8px 8px; gap: 2px; }
+.pos-card.has-pic::before { inset: 0 0 auto 0; height: 76px; opacity: 1; z-index: 0; border-radius: 11px 11px 0 0; }
+.pos-card.has-pic.on::before { opacity: 1; }
+.pos-card.has-pic .pos-name { background: none; padding: 0; font-size: 12px; line-height: 1.35; font-weight: 600; text-shadow: none; }
+.pos-card.has-pic .pos-unit { text-shadow: none; font-size: 11px; }
+.pos-card.has-pic .pos-hot { position: absolute; top: 4px; inset-inline-end: 6px; z-index: 1; text-shadow: 0 0 3px #fff; }
+.pos-card.has-pic .pos-av { position: absolute; top: 54px; inset-inline-start: 6px; z-index: 1; }
+/* the loading list: the store / department headings */
+.ld-group td { background: var(--teal-soft); color: var(--teal); font-weight: 700; font-size: 13px; padding: 5px 10px; }
+@media print { .ld-group td { background: #e6eef0 !important; font-weight: 700; } }
+/* the wide screen: "end the shift" is in the top bar, not repeated in the order's bar */
+@media (min-width: 861px) { .shift-bar > .btn { display: none; } }
+/* the quantity of the chosen item, in its card: － / ＋, the number and ✓ (adds it to the order) */
+.pos-card { cursor: pointer; }
+.pos-qty { display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px 34px; gap: 4px; margin-top: 6px; position: relative; z-index: 1; }
+.pos-qty .input { padding: 5px 4px; text-align: center; min-width: 0; font-size: 15px; }
+.pos-qty .pos-step, .pos-qty .pos-ok { padding: 0; height: 34px; font-size: 16px; line-height: 1; }
+.pos-card.on { grid-column: span 2; }
+/* the distribution invoice (printed): one page per shop of the trip */
+@media print {
+  #print-area.dist-inv { font: 9.5pt Calibri, Arial, sans-serif; color: #111; }
+  .dist-inv .di-page { break-after: page; }
+  .dist-inv .di-page:last-child { break-after: auto; }
+  .dist-inv .di-head { display: grid; grid-template-columns: 70pt 1fr 90pt; align-items: center; }
+  .dist-inv .di-logo { width: 54pt; height: 54pt; object-fit: contain; }
+  .dist-inv .di-title { text-align: center; font-size: 17pt; }
+  .dist-inv .di-shop { font-weight: 700; font-size: 18pt; }
+  .dist-inv .di-page-no { text-align: right; font-size: 8pt; color: #555; }
+  .dist-inv .di-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 2pt 20pt; margin: 8pt 0; font-size: 11pt; }
+  .dist-inv .di-table { width: 100%; border-collapse: collapse; }
+  .dist-inv .di-table th { border: 1px solid #333; padding: 4pt; background: #f0f0f0 !important; font-weight: 700; }
+  .dist-inv .di-table td { border: 1px solid #999; padding: 2pt 5pt; }
+  .dist-inv .di-table thead { display: table-header-group; }
+  .dist-inv .di-table tr { break-inside: avoid; }
+  .dist-inv .di-code { width: 52pt; }
+  .dist-inv .di-c { text-align: center; width: 52pt; }
+  .dist-inv .di-group td { background: #d9d9d9 !important; font-weight: 700; text-align: center; }
+  .dist-inv .di-signs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20pt; margin-top: 22pt; text-align: center; }
+  .dist-inv .di-signs > div { border-top: 1px solid #333; padding-top: 4pt; margin-top: 30pt; }
+}

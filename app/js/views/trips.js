@@ -11,6 +11,47 @@ import { Gps } from '../gps.js';
 import { driverMap } from '../drivermap.js';
 
 const PILL = { preparing: 'soon', loaded: 'soon', in_transit: 'soon', completed: 'in', cancelled: 'out' };
+
+// ---- the distribution invoice: one page per shop of the trip, printed by distribution for the driver
+// (the company's form: the store's items, then each department's, signed by distribution, the driver and the shop)
+const secParts = (n) => { const m = /^\s*section\s*\(([^)]+)\)\s*(.+)$/i.exec(String(n || '')); return m ? { en: m[2].trim(), ar: m[1].trim() } : { en: String(n || ''), ar: String(n || '') }; };
+function invGroup(l) {
+  if (!l.item_id) return { k: '9', en: 'SPECIAL', ar: 'طلبات خاصة' };
+  const it = Data.items.get(l.item_id) || {};
+  if (Data.storeOf(it) === 'FINAL' && it.dept) { const p = Data.parties.get(it.dept); const n = secParts(p ? p.name : it.dept); return { k: '1|' + n.en, en: n.en.toUpperCase(), ar: n.ar }; }
+  return { k: '0', en: 'STORE', ar: 'المستودع' };
+}
+export function printDistInvoice(trip, driverName, shopName) {
+  const stops = trip.stops.filter((s) => (s.load || []).length);
+  if (!stops.length) { toast(t('dinv_empty'), 'err'); return; }
+  const pages = stops.map((s, si) => {
+    const lines = s.load.map((l) => {
+      const it = l.item_id ? Data.items.get(l.item_id) || {} : {};
+      return { code: l.item_id || '', en: it.name || l.name, ar: it.name_ar || l.name_ar || '', unit: l.unit || it.unit || '', qty: l.qty, group: invGroup(l) };
+    }).sort((a, b) => a.group.k.localeCompare(b.group.k) || a.en.localeCompare(b.en));
+    const rows = [];
+    let last = null;
+    lines.forEach((l) => {
+      if (l.group.k !== last) { last = l.group.k; rows.push(h('tr.di-group', h('td', { colspan: 2 }, l.group.en), h('td', { colspan: 3, dir: 'rtl' }, l.group.ar))); }
+      rows.push(h('tr', h('td.di-code', l.code), h('td', l.en), h('td', { dir: 'rtl' }, l.ar), h('td.di-c', l.unit), h('td.di-c', fmtNum(l.qty))));
+    });
+    const date = s.delivery_date || String(trip.created_at || '').slice(0, 10);
+    return h('div.di-page',
+      h('div.di-head', h('img.di-logo', { src: 'icons/logo.png', alt: '' }),
+        h('div.di-title', h('div', 'Branches Orders'), h('div.di-shop', shopName(s.shop_party_id))),
+        h('div.di-page-no', 'Page ' + (si + 1) + ' of ' + stops.length, h('br'), new Date().toLocaleString('en-GB'))),
+      h('div.di-meta', h('div', h('b', 'Date : '), fmtDate(date)), h('div', h('b', 'No. : '), s.order_no),
+        h('div', h('b', 'Trip : '), trip.trip_id), h('div', h('b', 'Driver : '), driverName, trip.vehicle ? ' · ' + trip.vehicle : '')),
+      h('table.di-table', h('thead', h('tr', h('th', 'CODE'), h('th', 'ENGLISH'), h('th', { dir: 'rtl' }, 'العربية'), h('th', 'UNIT'), h('th', 'QTY'))), h('tbody', rows)),
+      h('div.di-signs', h('div', "Distribution Manager's Signature", h('br'), 'توقيع مسؤول التوزيع'), h('div', "Driver's sign", h('br'), 'توقيع السائق'),
+        h('div', "Receiver's sign", h('br'), 'توقيع المستلم')));
+  });
+  const area = h('div#print-area.dist-inv', { dir: 'ltr' }, ...pages);
+  document.body.append(area);
+  const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+}
 let tab = 'open';
 let cleanup = null;
 let lastNew = null;            // the ready orders and drivers seen last time (the new-trip form opens at once)
@@ -216,6 +257,10 @@ export async function render(root) {
     const actions = h('div.form-actions');
     const [allBtn, allBox] = toggle(t('load_all'), () => tripLoad(trip));
     if (trip.stops.length > 1) actions.append(allBtn);
+    // distribution prints the invoice of each shop of the trip for the driver
+    if (manage && trip.status !== 'cancelled' && trip.stops.some((s) => (s.load || []).length)) {
+      actions.append(h('button.btn.secondary', { type: 'button', onclick: () => printDistInvoice(trip, driverName, shopName) }, '🖨 ' + t('dinv_print')));
+    }
     if (manage && trip.status === 'preparing' && !trip.stops.some((s) => s.loaded_at)) {
       actions.append(h('button.btn.secondary', { type: 'button', onclick: async () => {
         try { await act('trips.cancel', { trip_id: trip.trip_id }); toast(t('trip_cancelled'), 'ok'); } catch (e) { toast(errText(e), 'err'); }

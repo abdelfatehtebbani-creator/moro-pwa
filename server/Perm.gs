@@ -8,7 +8,7 @@
  * Lists saved before the tree (receive, issue, masters…) are read through OLD_CAPS.
  * Every server action is checked once in the router; the finer rules (own records, stores…) in the services.
  */
-var ALL_ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'section_head', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
+var ALL_ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'dist_helper', 'section_head', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
 
 /** Actions every signed-in user may call. */
 var BASE_PERMS = ['push.flush', 'photos.get', 'items.photos', 'auth.me', 'report.build', 'auth.changePin', 'data.bootstrap', 'data.version', 'movements.query', 'requests.list', 'push.register', 'push.unregister',
@@ -35,6 +35,7 @@ var PERM_TREE = [
   { key: 'orders', children: [{ leaf: 'orders.create' }, { leaf: 'orders.receive' }] },
   { key: 'orderapprove', children: [{ leaf: 'orders.approve' }, { leaf: 'orders.route' }] },
   { key: 'trips', children: [{ leaf: 'trips.manage' }, { leaf: 'trips.drive' }] },
+  { key: 'loading', children: [{ leaf: 'loading.view' }, { leaf: 'loading.note' }, { leaf: 'loading.mark' }, { leaf: 'loading.reply' }] },
   { key: 'fleet', children: [{ leaf: 'fleet.manage' }, { leaf: 'fleet.log' }] },
   { key: 'invoices', children: [{ leaf: 'invoices.manage' }] },
   { key: 'online', children: [{ leaf: 'online.decide' }, { leaf: 'online.settings' }, { leaf: 'online.drive' }] },
@@ -100,10 +101,18 @@ var CAPS = (function () {
     // every department's lines (and the stores', to see): records for the departments (the production manager)
     'shop.depts':        ['nav.shoporders', 'shop.list', 'shop.depts', 'shop.hand', 'shop.unavailable', 'kind.ISSUE'],
     'orders.create':     ['nav.orders', 'orders.list', 'orders.save', 'orders.cancel', 'orders.shift', 'orders.shiftEnd'],
-    'orders.approve':    ['nav.orderapprove', 'orders.list', 'orders.follow', 'orders.approve', 'orders.reject', 'orders.closeShort', 'orders.acceptDiff'],
+    // the distribution manager also sees the loading list and answers the helpers' notes (users saved before it included)
+    'orders.approve':    ['nav.orderapprove', 'orders.list', 'orders.follow', 'orders.approve', 'orders.reject', 'orders.closeShort', 'orders.acceptDiff',
+                          'nav.loading', 'loading.list', 'loading.reply'],
     'orders.receive':    ['nav.orders', 'orders.list', 'orders.receive'],
     // special orders: the production manager reads them and sends each special line to a department (or purchasing)
     'orders.route':      ['nav.orderapprove', 'orders.list', 'orders.route', 'orders.reject'],
+    // the loading list of the distribution helpers: read the day's approved orders, note, mark a shop loaded;
+    // the distribution manager answers the notes
+    'loading.view':      ['nav.loading', 'loading.list'],
+    'loading.note':      ['nav.loading', 'loading.list', 'loading.note'],
+    'loading.mark':      ['nav.loading', 'loading.list', 'loading.mark'],
+    'loading.reply':     ['nav.loading', 'loading.list', 'loading.reply'],
     'trips.manage':      ['nav.trips', 'trips.list', 'trips.drivers', 'trips.save', 'trips.cancel', 'orders.list', 'trips.map'],
     // the vehicles: the car park manager follows them (map, list, records, problems); the driver records on theirs
     'fleet.manage':      ['nav.fleet', 'fleet.list', 'fleet.close', 'vehicles.save', 'trips.map'],
@@ -249,8 +258,10 @@ var ROLE_CAPS = {
   // the shop's cashier writes and sends its orders; distribution approves them; a department head prepares
   // the lines of their department (Users.depts) and records what they make
   cashier:     ['orders.create', 'orders.receive', 'returns.create', 'online.decide', 'maint.report'],
-  distribution: ['orders.approve', 'shop.view', 'trips.manage', 'invoices.manage', 'reports.view', 'report.orderTimes', 'report.receiptShort',
+  distribution: ['orders.approve', 'shop.view', 'loading.view', 'loading.reply', 'trips.manage', 'invoices.manage', 'reports.view', 'report.orderTimes', 'report.receiptShort',
                  'report.unavailable', 'report.shopSales', 'report.dispatch', 'prices.see'],
+  // the distribution manager's helpers: they load the shops' orders for the drivers
+  dist_helper: ['loading.view', 'loading.note', 'loading.mark'],
   driver:      ['trips.drive', 'online.drive', 'fleet.log'],
   // the car park manager: the company's vehicles
   fleet:       ['fleet.manage'],

@@ -2,6 +2,34 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.323', date: '2026-12-01', ar: { news: [
+    'نافذة المادة: «الوحدة الكبرى» تقبل الآن واحدًا أو جزءًا من الواحد، مثل 1 كيس = 0.5 كغ.',
+  ] }, en: { news: [
+    'The item window: the larger unit now accepts one or a part of one too (1 BAG = 0.5 KG).',
+  ] } },
+  { v: '0.9.322', date: '2026-12-01', ar: { news: [
+    'طلبيتي: الضغط على بطاقة صنف يُظهر فيها خانة الكمية مع － و＋ وزر ✓ للإضافة، وحُذف الشريط السفلي القديم.',
+    'الرحلات: زر «فاتورة التوزيع» يطبع لكل محل في الرحلة صفحة بنموذج الشركة: الرمز والاسم بالإنجليزية والعربية والوحدة والكمية، مقسمة إلى المستودع ثم كل قسم، مع توقيع مسؤول التوزيع والسائق والمستلم.',
+  ] }, en: { news: [
+    'My order: pressing an item’s card shows its quantity box in the card, with − and + and ✓ to add it; the old bottom bar is gone.',
+    'Trips: Distribution invoice prints a page per shop of the trip in the company’s form: code, English and Arabic names, unit and quantity, the store first then each department, signed by distribution, the driver and the receiver.',
+  ] } },
+  { v: '0.9.321', date: '2026-12-01', ar: { news: [
+    'زر «إنهاء النوبة» يظهر للكاشير في الشريط العلوي على كل الشاشات ما دامت نوبته مفتوحة.',
+    'طلبيتي: صورة الصنف في أعلى بطاقته واسمه تحتها بخط دقيق.',
+    'قائمة التحميل مقسمة حسب القسم أو المخزن في «حسب الصنف» و«حسب المحل» وفي الطباعة.',
+    'قائمة التحميل في القائمة الجانبية ضمن مجموعة الطلبيات، بجوار «الرحلات».',
+  ] }, en: { news: [
+    'End the shift shows in the top bar on every screen for a cashier whose shift is open.',
+    'My order: the item’s picture at the top of its card, its name under it in fine type.',
+    'The loading list is split by department or store in By item and By shop, and when printed.',
+    'The loading list is in the side menu in the orders group, next to Trips.',
+  ] } },
+  { v: '0.9.319', date: '2026-12-01', ar: { news: [
+    'دور جديد «مساعد توزيع» وشاشة «قائمة التحميل»: الطلبيات المعتمدة ليوم التوزيع حسب الصنف (المجموع وتوزيعه على المحلات) وحسب المحل، مع ملاحظات على أي صنف أو محل يرد عليها مسؤول التوزيع، وعلامة «حُمّل» لكل محل، وطباعة القائمتين.',
+  ] }, en: { news: [
+    'A new role, Distribution helper, and the Loading list screen: the approved orders of the delivery day by item (the total and its share per shop) and by shop, with notes on any item or shop answered by the distribution manager, a Loaded mark per shop, and both lists printable.',
+  ] } },
   { v: '0.9.318', date: '2026-12-01', ar: { news: [
     'خُفّف الأخضر الذي يملأ بطاقة الإدخال في «مواد جافة»، وبقيت بقية الألوان كما كانت.',
     'الحسابات ← مقبوضات النوبات: في أعلاها «المحلات الآن»، وفيها كل محل والكاشير المناوب فيه ومنذ متى، أو «لا نوبة».',
