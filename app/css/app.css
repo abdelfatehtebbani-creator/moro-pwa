@@ -1,16 +1,16 @@
 /* MORO PWA – one stylesheet. Logical properties (inline-start/end) so RTL and LTR share every rule. */
 :root {
-  --navy: #12304A;
-  --navy-2: #1d4466;
-  --teal: #168A87;
-  --teal-soft: #e0f1f0;
+  --navy: #16263f;
+  --navy-2: #22385a;
+  --teal: #00807f;
+  --teal-soft: #dff1f0;
   --brand: #ee7326;
-  --bg: #F1F4F6;
+  --bg: #f0f2f5;
   --surface: #ffffff;
   --ink: #1c2633;
   --muted: #65717f;
   --line: #dde2e8;
-  --filled: #ffffff;
+  --filled: #e1f2fe;
   --food: #2e7d32;
   --food-soft: #d2ecd4;
   --pack: #e65100;
@@ -28,7 +28,7 @@
   --warn: #b35c00;
   --warn-soft: #fff1df;
   --ok: #1e8449;
-  --ok-soft: #DFF3E6;
+  --ok-soft: #dcf3e4;
   --radius: 8px;
   --font: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   color-scheme: light;
@@ -1273,10 +1273,3 @@ html, body { max-width: 100%; overflow-x: clip; }
 .item-pic-side { display: grid; gap: 6px; justify-items: start; }
 .pic-mark { font-size: 11px; vertical-align: middle; }
 .pic-mark.has { font-size: 13px; }
-
-/* the palette (2026-11-30): navy #12304A, dark turquoise #168A87 for buttons and headings, white fields on a
-   light grey #F1F4F6, pale blue #EAF2F8 only for fields that are read only or secondary information, green
-   #DFF3E6 only for successful states */
-:root { --field-ro: #EAF2F8; }
-.input[readonly], .input[disabled], .input.locked { background: var(--field-ro); color: var(--ink); }
-.topbar h1, .card h2, .card-head h2, .dialog h3, .form-card h3 { color: var(--teal); }
