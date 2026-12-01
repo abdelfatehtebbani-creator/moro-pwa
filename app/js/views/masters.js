@@ -175,9 +175,10 @@ function items(body, isAdmin) {
     // the purchase unit (carton, box…) with how many stock units it holds; reports and the dashboard use it
     const allPacks = it ? Data.packsOf(it) : [];
     // the larger unit of the item (BOX = 12 PC); the base unit is always the smallest
-    const cur = allPacks.find((x) => x.factor > 1 && x.unit === String((it && it.report_unit) || '').toUpperCase())
-      || allPacks.find((x) => x.factor > 1 && x.unit === String((it && it.store_unit) || '').toUpperCase())
-      || allPacks.find((x) => x.factor > 1) || null;
+    // (it may hold one stock unit or less than one too: 1 PC = 0.5 KG)
+    const cur = allPacks.find((x) => x.unit === String((it && it.report_unit) || '').toUpperCase())
+      || allPacks.find((x) => x.unit === String((it && it.store_unit) || '').toUpperCase())
+      || allPacks.find((x) => x.factor > 1) || allPacks[0] || null;
     const r6 = (n) => Math.round(n * 1e6) / 1e6;
     const buyUnit = trackFilled(h('input.input#e-buyunit', { value: cur ? cur.unit : '', placeholder: 'BOX', dir: 'ltr', disabled: !canPack, autocomplete: 'off' }));
     const buyQty = trackFilled(h('input.input.num#e-buyqty', { type: 'number', min: 0, step: 'any', value: cur ? r6(cur.factor) : '', placeholder: '12', disabled: !canPack }));
@@ -276,8 +277,8 @@ function items(body, isAdmin) {
       if (!it || Data.can('rename.items')) p.name_ar = nameAr.value.trim();
       if (canPack) {
         const bu = buyUnit.value.trim().toUpperCase(), bq = Number(buyQty.value);
-        // the larger unit holds more than one base unit (the base is the smallest)
-        if (bu && !(bq > 1)) return flash(buyQty);
+        // the other unit holds any positive number of base units (more than one, one, or a part of one)
+        if (bu && !(bq > 0)) return flash(buyQty);
         if (bu && bu === unit.input.value.trim().toUpperCase()) return flash(buyUnit);
         if (!bu && buyQty.value !== '') return flash(buyUnit);
         // other units written in the sheet (TRAY…) are kept as they are

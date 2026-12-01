@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.323', date: '2026-12-01', ar: { news: [
+    'نافذة المادة: «الوحدة الكبرى» تقبل الآن واحدًا أو جزءًا من الواحد، مثل 1 كيس = 0.5 كغ.',
+  ] }, en: { news: [
+    'The item window: the larger unit now accepts one or a part of one too (1 BAG = 0.5 KG).',
+  ] } },
   { v: '0.9.322', date: '2026-12-01', ar: { news: [
     'طلبيتي: الضغط على بطاقة صنف يُظهر فيها خانة الكمية مع － و＋ وزر ✓ للإضافة، وحُذف الشريط السفلي القديم.',
     'الرحلات: زر «فاتورة التوزيع» يطبع لكل محل في الرحلة صفحة بنموذج الشركة: الرمز والاسم بالإنجليزية والعربية والوحدة والكمية، مقسمة إلى المستودع ثم كل قسم، مع توقيع مسؤول التوزيع والسائق والمستلم.',
