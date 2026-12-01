@@ -195,17 +195,26 @@ export async function render(root, name) {
         .sort((a, b) => (orderFreq[b.item_id] || 0) - (orderFreq[a.item_id] || 0) || Data.nameOf(a).localeCompare(Data.nameOf(b)));
       const inOrder = new Set(lines.map((l) => l.item_id));
       const shown = list.slice(0, 120);
-      cards.replaceChildren(...(list.length ? shown.map((i) => h('button.pos-card' + (item.value === i.item_id ? '.on' : '') + (inOrder.has(i.item_id) ? '.in' : '') + (i.online_photo ? '.has-pic' : ''), { type: 'button', 'data-pic': i.online_photo || '',
-        onclick: () => { item.value = item.value === i.item_id ? '' : i.item_id; drawCards(); drawBar(); if (item.value) { qty.focus(); qty.select(); } } },
+      // a press on a card chooses it: its quantity is typed in the card itself (－ / ＋ and ✓ adds it to the order)
+      const choose = (id) => { item.value = item.value === id ? '' : id; if (item.value) qty.value = ''; drawCards(); drawBar(); if (item.value) { qty.focus(); qty.select(); } };
+      cards.replaceChildren(...(list.length ? shown.map((i) => h('div.pos-card' + (item.value === i.item_id ? '.on' : '') + (inOrder.has(i.item_id) ? '.in' : '') + (i.online_photo ? '.has-pic' : ''),
+        { role: 'button', tabindex: 0, 'data-pic': i.online_photo || '', onclick: () => choose(i.item_id),
+          onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); choose(i.item_id); } } },
         h('bdi.pos-name', Data.nameOf(i)), h('small.pos-unit', i.unit || ''),
         Data.qty(i.item_id) > 0 ? h('span.pos-av.in', t('ord_available')) : '',
-        orderFreq[i.item_id] ? h('span.pos-hot', '★') : '')) : [h('p.empty', t('no_rows'))]));
+        orderFreq[i.item_id] ? h('span.pos-hot', '★') : '',
+        item.value === i.item_id ? qtyBox : '')) : [h('p.empty', t('no_rows'))]));
       paintPics(cards);
     };
     find.addEventListener('input', drawCards);
     redrawCatalog = () => { if (cards.isConnected) drawCards(); };
     const srcBar = h('div.pos-src', storeList, deptList, find);
-    const qty = trackFilled(h('input.input.num#o-qty', { type: 'number', step: 'any', min: 0 }));
+    const qty = trackFilled(h('input.input.num#o-qty', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', placeholder: t('qty') }));
+    const step = (d) => { const v = Math.max(0, Math.round(((Number(qty.value) || 0) + d) * 1e6) / 1e6); qty.value = v ? String(v) : ''; qty.dispatchEvent(new Event('input')); qty.focus(); };
+    // the quantity of the chosen card, in the card (a press inside it does not choose another card)
+    const qtyBox = h('div.pos-qty', { onclick: (e) => e.stopPropagation() },
+      h('button.btn.secondary.pos-step', { type: 'button', 'aria-label': '-', onclick: () => step(-1) }, '－'), qty,
+      h('button.btn.secondary.pos-step', { type: 'button', 'aria-label': '+', onclick: () => step(1) }, '＋'));
     const note = trackFilled(h('input.input#o-note', { value: editing ? editing.note || '' : '' }));
     const body = h('tbody');
     const draw = () => body.replaceChildren(...(lines.length ? lines.map((l, i) => {
@@ -259,7 +268,8 @@ export async function render(root, name) {
       } catch { toast(t('err.photo_invalid'), 'err'); }
       btn.disabled = false;
     };
-    const addBtn = h('button.btn', { type: 'button', onclick: () => { addBtn.classList.remove('attn'); add(); } }, t('add_line'));
+    const addBtn = h('button.btn.pos-ok', { type: 'button', title: t('add_line'), 'aria-label': t('add_line'), onclick: () => { addBtn.classList.remove('attn'); add(); } }, '✓');
+    qtyBox.append(addBtn);
     const addSpecialBtn = special ? h('button.btn', { type: 'button', onclick: (e) => { addSpecialBtn.classList.remove('attn'); addSpecial(e); } }, t('add_line')) : null;
     const specialBox = special ? h('div',
       h('div.form-grid', field(t('customer_name'), cName), field(t('customer_phone'), cPhone), field(t('delivery_date'), dDate), field(t('delivery_time'), dTime),
@@ -348,8 +358,7 @@ export async function render(root, name) {
         h('button.btn.save-btn', { type: 'button', onclick: (e) => save(true, e.currentTarget) }, t('order_send')),
         h('button.btn.secondary', { type: 'button', onclick: (e) => save(false, e.currentTarget) }, t('save_draft')),
         editing ? h('button.btn.secondary', { type: 'button', onclick: () => { editing = null; lines = []; sp = {}; kind = 'normal'; drawEditor(); } }, t('close')) : null),
-      // always at hand: the chosen item, its quantity, "add to the order" and "send the order"
-      h('div.pos-bar', barItem, h('div.pos-bar-row.one', qty, addBtn))));
+      null));
     drawSrc(); drawCards(); drawBar();
     draw();
   }

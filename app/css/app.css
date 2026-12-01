@@ -1314,3 +1314,9 @@ html, body { max-width: 100%; overflow-x: clip; }
 @media print { .ld-group td { background: #e6eef0 !important; font-weight: 700; } }
 /* the wide screen: "end the shift" is in the top bar, not repeated in the order's bar */
 @media (min-width: 861px) { .shift-bar > .btn { display: none; } }
+/* the quantity of the chosen item, in its card: － / ＋, the number and ✓ (adds it to the order) */
+.pos-card { cursor: pointer; }
+.pos-qty { display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px 34px; gap: 4px; margin-top: 6px; position: relative; z-index: 1; }
+.pos-qty .input { padding: 5px 4px; text-align: center; min-width: 0; font-size: 15px; }
+.pos-qty .pos-step, .pos-qty .pos-ok { padding: 0; height: 34px; font-size: 16px; line-height: 1; }
+.pos-card.on { grid-column: span 2; }
