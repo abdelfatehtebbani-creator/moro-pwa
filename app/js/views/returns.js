@@ -28,6 +28,10 @@ export async function render(root) {
   const shop = (Data.user || {}).shop;
   const shopName = (id) => (Data.parties.get(id) || {}).name || id;
   const itemName = (id) => Data.nameOf(Data.items.get(id) || { name: id });
+  // quantities in the unit the storekeeper set for the item (BOX = 12 PC); the server keeps the base unit
+  const r6 = (n) => Math.round(n * 1e6) / 1e6;
+  const sq = (id, q) => fmtNum(r6((Number(q) || 0) / Data.storeUnit(id).f));
+  const sqU = (id, q, unit) => (Data.items.get(id) ? sq(id, q) + ' ' + Data.storeUnit(id).u : fmtNum(q) + ' ' + (unit || ''));
   // a receipt difference keeps the cashier's reason of the short (short_damaged, short_loading_error…)
   const reasonText = (r) => (r.source === 'diff' ? t('return_from_diff') + ' · ' + t('short_' + r.reason) : t('return_r_' + r.reason)) + (r.note ? ': ' + r.note : '');
   const keys = [].concat(maker ? ['new'] : [], decider ? ['quarantine'] : [], receiver ? ['to_store'] : [], ['mine']);
@@ -40,13 +44,13 @@ export async function render(root) {
     t('rtab_' + (k === 'mine' && decider ? 'resolved' : k)))));
 
   function row(r, extra) {
-    return h('div.req-card', h('div.card-head', h('b', h('bdi', itemName(r.item_id))), h('span.num', fmtNum(r.qty) + ' ' + (r.unit || '')),
+    return h('div.req-card', h('div.card-head', h('b', h('bdi', itemName(r.item_id))), h('span.num', sqU(r.item_id, r.qty, r.unit)),
       h('span', { class: 'pill ' + (PILL[r.status === 'to_store' ? 'to_store' : r.decision || r.status] || '') },
         t(r.status === 'quarantine' ? 'return_st_quarantine' : r.status === 'to_store' ? 'return_st_to_store' : 'return_d_' + r.decision)),
       r.dest ? h('span.pill.st-final', '📍 ', h('bdi', shopName(r.dest))) : null),
       h('small.muted', h('bdi', shopName(r.shop_party_id)), ' · ', h('span.num', fmtDate(r.date)), r.order_no ? ' · ' + r.order_no : '', ' · ', r.return_id),
       h('small', reasonText(r)), r.decision_note ? h('small.muted', t('note') + ': ' + r.decision_note) : null,
-      r.received_at ? h('small.muted', t('return_received', { q: fmtNum(r.received_qty), n: fmtNum(r.qty) }) + (r.store_note ? ': ' + r.store_note : '')) : null,
+      r.received_at ? h('small.muted', t('return_received', { q: sq(r.item_id, r.received_qty), n: sq(r.item_id, r.qty) }) + (r.store_note ? ': ' + r.store_note : '')) : null,
       extra || null);
   }
 
@@ -56,7 +60,7 @@ export async function render(root) {
     const lines = [];
     const list = h('div.req-list');
     const item = combo({ id: 'rt-item', placeholder: t('lookup_hint'),
-      options: () => Data.activeItems().sort((a, b) => Data.nameOf(a).localeCompare(Data.nameOf(b))).map((i) => ({ value: i.item_id, label: Data.nameOf(i), alt: i.name, hint: i.unit })) });
+      options: () => Data.activeItems().sort((a, b) => Data.nameOf(a).localeCompare(Data.nameOf(b))).map((i) => ({ value: i.item_id, label: Data.nameOf(i), alt: i.name, hint: Data.storeUnit(i).u })) });
     const qty = h('input.input#rt-qty', { type: 'number', min: 0, step: 'any', inputmode: 'decimal' });
     const why = h('select.input#rt-why', h('option', { value: '' }, '—'), REASONS.map((r) => h('option', { value: r }, t('return_r_' + r))));
     const note = h('input.input#rt-note', { type: 'text', maxlength: 200 });
@@ -64,7 +68,7 @@ export async function render(root) {
     const dest = dests.length ? h('select.input#rt-dest', h('option', { value: '' }, '—'), h('option', { value: 'factory' }, t('return_to_factory')),
       dests.map((p) => h('option', { value: p.party_id }, t('return_to_shop', { p: p.name })))) : null;
     const draw = () => list.replaceChildren(...lines.map((l, i) => h('div.req-card', h('div.card-head', h('b', h('bdi', itemName(l.item_id))),
-      h('span.num', fmtNum(l.qty) + ' ' + ((Data.items.get(l.item_id) || {}).unit || '')),
+      h('span.num', sqU(l.item_id, l.qty)),
       h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); draw(); } }, t('return_remove'))),
       h('small', t('return_r_' + l.reason) + (l.note ? ': ' + l.note : '')))));
     const add = () => {
@@ -72,7 +76,7 @@ export async function render(root) {
       if (!(Number(qty.value) > 0)) return flash(qty);
       if (!why.value) return flash(why);
       if (why.value === 'other' && !note.value.trim()) return flash(note);
-      lines.push({ item_id: item.value, qty: Number(qty.value), reason: why.value, note: note.value.trim() });
+      lines.push({ item_id: item.value, qty: Data.fromStoreUnit(item.value, qty.value), reason: why.value, note: note.value.trim() });
       item.input.value = ''; qty.value = ''; note.value = ''; why.value = '';
       draw();
     };
@@ -111,10 +115,11 @@ export async function render(root) {
 
   // ---------- the store: what came back in
   function receiveCard(r) {
-    const q = h('input.input.num.small', { type: 'number', min: 0, max: r.qty, step: 'any', value: r.qty });
+    const top = r6(r.qty / Data.storeUnit(r.item_id).f);   // in the store unit
+    const q = h('input.input.num.small', { type: 'number', min: 0, max: top, step: 'any', value: top });
     const note = h('input.input.small', { type: 'text', maxlength: 200, placeholder: t('return_short_why') });
     const btn = h('button.btn.save-btn', { type: 'button', onclick: async () => {
-      const n = Number(q.value);
+      const n = Data.fromStoreUnit(r.item_id, q.value, r.qty);
       if (q.value === '' || !(n >= 0) || n > r.qty) return flash(q);
       if (n < r.qty && !note.value.trim()) return flash(note);
       btn.disabled = true;
