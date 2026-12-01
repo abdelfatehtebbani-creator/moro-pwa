@@ -39,6 +39,7 @@ import { Gps } from './gps.js';
 import * as fleet from './views/fleet.js';
 import * as hrView from './views/hr.js';
 import * as maint from './views/maint.js';
+import * as loadlist from './views/loading.js';
 
 const ROUTES = {
   home:      { view: home, perm: 'data.bootstrap', group: 'nav_main' },
@@ -50,6 +51,7 @@ const ROUTES = {
   custorders: { view: online, perm: 'nav.online', group: 'nav_ops' },
   orderapprove: { view: orders, perm: 'nav.orderapprove', group: 'nav_ops' },
   trips:     { view: trips, perm: 'nav.trips', group: 'nav_ops' },
+  loadlist:  { view: loadlist, perm: 'nav.loading', group: 'nav_ops' },
   // the vehicles: the car park manager, and the driver's records on their vehicle
   fleet:     { view: fleet, perm: 'nav.fleet', group: 'nav_ops' },
   // maintenance: a fault reported by a shop, a department or a store, fixed by the maintenance team

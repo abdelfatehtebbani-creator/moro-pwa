@@ -1273,3 +1273,28 @@ html, body { max-width: 100%; overflow-x: clip; }
 .item-pic-side { display: grid; gap: 6px; justify-items: start; }
 .pic-mark { font-size: 11px; vertical-align: middle; }
 .pic-mark.has { font-size: 13px; }
+/* the loading list */
+.ld-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 10px; }
+.ld-head .ld-day { width: auto; flex: 1 1 140px; }
+.ld-head .muted { flex: 1 1 100%; font-size: 13px; order: 3; }
+.ld-items td.nowrap { white-space: nowrap; }
+.ld-nb { margin-inline-start: 6px; font-size: 11px; background: var(--warn-soft); color: var(--warn); }
+.ld-nbtn { font-size: 16px; padding: 2px 6px; }
+.ld-detail td { background: #f8fafb; }
+.ld-sub td { border: 0; padding: 2px 6px; }
+.ld-notes { display: grid; gap: 6px; margin-top: 6px; }
+.ld-note { padding: 6px 8px; border-radius: 8px; background: #f3f5f7; font-size: 13.5px; }
+.ld-note.open { background: var(--warn-soft); }
+.ld-reply { color: var(--muted); margin-top: 2px; }
+.ld-reply-box { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.ld-reply-box .input { flex: 1 1 140px; }
+.ld-shops { display: grid; gap: 10px; }
+.ld-shop .card-head { flex-wrap: wrap; }
+.ld-shop .spacer { flex: 1; }
+.ld-shop.done { border-color: #a7d7b8; background: #f6fbf8; }
+.ld-mark { font-weight: 600; }
+.ld-items { width: 100%; }
+.ld-items td, .ld-detail td, .ld-note { white-space: normal; }
+.card .table-wrap:has(> .ld-items), .ld-shop .table-wrap { max-height: none; }
+.ld-items td.wrap, .ld-shop td.wrap { min-width: 0; }
+.ld-shop td { padding: 6px 8px; }
