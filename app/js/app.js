@@ -280,6 +280,8 @@ function buildShell() {
     h('div.top-user', { title: Data.user.display_name + ' · ' + t('role_' + Data.user.role) }, h('span.top-user-ico', '👤'), h('bdi', Data.user.display_name)),
     // a cashier on shift: ending the shift always at hand, on every screen
     shiftBtn = h('button.btn.secondary.small.top-shift', { type: 'button', hidden: true, onclick: async () => { if (await orders.endShift()) route(); } }, t('shift_end')),
+    // a driver: starting and ending the shift always at hand, on every screen
+    driverBtn = h('button.btn.small.top-shift', { type: 'button', hidden: true, onclick: async () => { if (await fleet.driverShift()) route(); } }),
     syncEl,
     // the admin (and the developer's account): the version, the language and sign out always at hand
     Data.user.role === 'admin' ? h('div.top-admin', h('span.top-ver', { title: t('whats_new'), onclick: () => whatsNew(true) }, 'v' + APP_VERSION),
@@ -602,10 +604,19 @@ async function refreshNow() {
   } finally { refreshing = false; syncEl.querySelector('.sync-btn').classList.remove('spin'); updateSync(); }
 }
 
-let shiftBtn = null;
+let shiftBtn = null, driverBtn = null;
 window.addEventListener('moro-shift', () => updateShiftBtn());
 /** The cashier's "end the shift" in the top bar: shown while their shift is open. */
-function updateShiftBtn() { if (shiftBtn) shiftBtn.hidden = !(Data.user && Data.user.shop && Data.can('orders.shiftEnd')); }
+function updateShiftBtn() {
+  if (shiftBtn) shiftBtn.hidden = !(Data.user && Data.user.shop && Data.can('orders.shiftEnd'));
+  // the driver's shift: "start" while off shift, "end" while on it
+  if (driverBtn) {
+    const on = !!(Data.boot || {}).on_shift;
+    driverBtn.hidden = !(Data.user && Data.user.role === 'driver' && Data.can('fleet.add'));
+    driverBtn.classList.toggle('danger', on);
+    driverBtn.textContent = on ? '⏹ ' + t('fl_shift_end') : '▶️ ' + t('fl_shift_start');
+  }
+}
 function updateSync() {
   updateShiftBtn();
   if (!syncEl || refreshing) return;

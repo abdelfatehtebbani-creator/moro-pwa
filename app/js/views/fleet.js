@@ -54,6 +54,41 @@ function logRow(l, extra) {
 
 // ---------- the driver
 let mineCache = null;
+
+/** The driver starts or ends the shift (also from the button in the top bar, on every screen): the start asks
+ *  for the car (the last one used chosen); from the start the phone shares its position until the end. True when done. */
+export async function driverShift() {
+  let m;
+  try { m = await call('fleet.mine'); } catch (e) { toast(errText(e), 'err'); return false; }
+  mineCache = m;
+  let plate = m.shift ? m.shift.plate : '';
+  if (m.shift) {
+    const ok = await dialog((close) => [h('h3', t('fl_shift_end')), h('p', t('fl_on_shift', { t: String(m.shift.at).slice(11, 16), p: m.shift.plate })),
+      h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')), h('button.btn.danger', { type: 'button', onclick: () => close(true) }, '⏹ ' + t('fl_shift_end')))]);
+    if (!ok) return false;
+  } else {
+    plate = await dialog((close) => {
+      const sel = h('select.input', h('option', { value: '' }, t('fl_pick_car')), m.vehicles.map((v) => h('option', { value: v.plate }, v.plate + (v.model ? ' – ' + v.model : ''))));
+      sel.value = m.plate || '';
+      return [h('h3', t('fl_shift_start')), h('small.muted', t('fl_shift_help')), field(t('fl_car'), sel),
+        h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close('') }, t('cancel')),
+          h('button.btn', { type: 'button', onclick: () => (sel.value ? close(sel.value) : toast(t('fl_pick_car'), 'err')) }, '▶️ ' + t('fl_shift_start')))];
+    });
+    if (!plate) return false;
+  }
+  const pos = await new Promise((res) => {
+    if (!navigator.geolocation) return res({});
+    navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res({}), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  });
+  try {
+    await call('fleet.add', { client_id: newId(), kind: m.shift ? 'end' : 'start', plate, data: pos });
+    if (m.shift) Gps.stop(); else Gps.start();
+    if (Data.boot) Data.boot.on_shift = !m.shift;
+    toast(t(m.shift ? 'fl_shift_ended' : 'fl_shift_started'), 'ok');
+    window.dispatchEvent(new Event('moro-shift'));
+    return true;
+  } catch (e) { toast(errText(e), 'err'); return false; }
+}
 function myCar(box) {
   const body = h('div.fl-mine');
   box.replaceChildren(body);
@@ -77,6 +112,7 @@ function myCar(box) {
         if (m.shift) Gps.stop(); else Gps.start();
         if (Data.boot) Data.boot.on_shift = !m.shift;
         toast(t(m.shift ? 'fl_shift_ended' : 'fl_shift_started'), 'ok');
+        window.dispatchEvent(new Event('moro-shift'));
         reload();
       } catch (e) { toast(errText(e), 'err'); shiftBtn.disabled = false; }
     } }, m.shift ? '⏹ ' + t('fl_shift_end') : '▶️ ' + t('fl_shift_start'));

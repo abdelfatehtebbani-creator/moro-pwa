@@ -7,7 +7,7 @@
  */
 var FLEET_KINDS = ['check', 'fuel', 'issue', 'start', 'end'];
 // a shift left open longer than this is taken as ended (a driver who forgot to end it)
-var FLEET_SHIFT_HOURS = 16;
+var FLEET_SHIFT_HOURS = 20;
 var FLEET_CHECKS = ['tyres', 'oil', 'cooling', 'clean'];
 
 var Fleet = {
