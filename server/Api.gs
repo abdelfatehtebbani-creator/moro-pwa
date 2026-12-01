@@ -244,6 +244,12 @@ var ROUTES = {
 var PUBLIC = {
   'ping':        function () { return { api: API_VERSION, setup_needed: Repo.all('Users').length === 0, today: Util.today(), no_pin: Auth.noPin() }; },
   'auth.login':  function (p) { return Auth.login(p); },
+  // the development copy only (signed in without a PIN): the active users, picked on the sign-in screen
+  'auth.devUsers': function () {
+    Util.require(Auth.noPin(), 'forbidden', 'dev_only');
+    return Repo.all('Users').filter(function (u) { return u.active === true; })
+      .map(function (u) { return { username: u.username, display_name: u.display_name || u.username, role: u.role }; });
+  },
   // opened from MyFiles with a one-time ticket: only the PostgreSQL server (moro-next) reads tickets
   'auth.sso':    function () { throw new AppError('sso_unavailable'); },
   'auth.setup':  function (p) { return withLock(function () { return Auth.setup(p); }); },
