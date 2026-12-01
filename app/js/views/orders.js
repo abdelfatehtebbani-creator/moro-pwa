@@ -48,11 +48,11 @@ export async function render(root, name) {
   const approveMode = name === 'orderapprove';
   const shop = (Data.user || {}).shop;
   const shopName = (id) => (Data.parties.get(id) || {}).name || id;
-  // the cashier ("My order") orders and reads quantities in the unit the storekeeper set for the item (its store
-  // unit: BOX = 12 PC); the server keeps the base unit. Approving (distribution) stays in the base unit.
+  // the cashier ("My order") and distribution (approving) read and type quantities in the unit the storekeeper set
+  // for the item (its store unit: BOX = 12 PC); the server keeps the base unit.
   const su = (itOrId) => {
     const it = typeof itOrId === 'string' ? Data.items.get(itOrId) : itOrId;
-    const f = !approveMode && it && it.store_unit ? Data.factorOf(it, it.store_unit) : null;
+    const f = it && it.store_unit ? Data.factorOf(it, it.store_unit) : null;
     return f && f !== 1 ? { f, u: String(it.store_unit).toUpperCase() } : { f: 1, u: (it && it.unit) || '' };
   };
   const r6 = (n) => Math.round(n * 1e6) / 1e6;
@@ -475,8 +475,8 @@ export async function render(root, name) {
           h('option', { value: PURCHASE }, t('route_purchase')));
         routes.push({ line_no: l.line_no, sel });
       }
-      const inp = approving ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, value: l.qty })) : null;
-      if (inp) inputs.push({ line_no: l.line_no, inp });
+      const inp = approving ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, value: r6(l.qty / su(l.item_id || it).f) })) : null;
+      if (inp) inputs.push({ line_no: l.line_no, inp, line: l });
       let recv = null;
       if (receiving && l.status !== 'removed' && l.handed_qty > 0) {
         const hq = r6(l.handed_qty / su(l.item_id || it).f);   // in the store unit
@@ -543,7 +543,7 @@ export async function render(root, name) {
       actions.append(
         h('button.btn.save-btn', { type: 'button', onclick: async (e) => {
           const btn = e.currentTarget;
-          const ls = inputs.map((x) => ({ line_no: x.line_no, qty: Number(x.inp.value) || 0 }));
+          const ls = inputs.map((x) => ({ line_no: x.line_no, qty: (Number(x.inp.value) || 0) > 0 ? toBase(x.line.item_id, x.inp.value, Number(x.line.qty)) : 0 }));
           if (!ls.some((x) => x.qty > 0)) { inputs.forEach((x) => flash(x.inp)); return; }
           btn.disabled = true;
           try { await act('orders.approve', { order_id: o.order_id, lines: ls }); toast(t('order_approved'), 'ok'); }
