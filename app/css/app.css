@@ -1358,3 +1358,5 @@ html, body { max-width: 100%; overflow-x: clip; }
 .pos-card input { user-select: text; }
 html[dir=rtl] .ig-names > * { text-align: right; }
 html[dir=ltr] .ig-names > * { text-align: left; }
+.ig-sticky { position: sticky; top: 0; z-index: 3; background: var(--surface); margin: 0 -16px; padding: 8px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.ig-sticky .ig-tools { margin-bottom: 0; }

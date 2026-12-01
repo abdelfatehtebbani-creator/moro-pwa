@@ -83,6 +83,9 @@ export function render(root) {
   pick.addEventListener('change', () => { source = pick.value; draw(); });
   root.replaceChildren(h('div.card.ig',
     h('p.muted', t('ig_intro')),
-    h('div.ig-tools', search, pick), count, list));
+    h('div.ig-sticky', h('div.ig-tools', search, pick), count), list));
+  // the search and the filter stay at hand when scrolling: just under the top bar
+  const bar = document.querySelector('.topbar');
+  root.querySelector('.ig-sticky').style.top = (bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0) + 'px';
   draw();
 }
