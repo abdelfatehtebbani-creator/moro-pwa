@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.343', date: '2026-12-02',
+    ar: { news: ['المواد والموردون: خيار «الأصناف بلا صورة فقط» يشمل كل الأصناف (المنتجات ومواد المخازن).'] },
+    en: { news: ['Items & suppliers: “Only items without a picture” covers every item (products and store materials).'] } },
   { v: '0.9.342', date: '2026-12-02',
     ar: { news: ['المواد والموردون: علامة 📷 تظهر بجانب كل صنف له صورة، ومنها مواد المخازن (كانت تظهر للمنتجات فقط).'] },
     en: { news: ['Items & suppliers: 📷 shows beside every item that has a picture, store materials included (it showed only on products).'] } },
