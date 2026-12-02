@@ -26,6 +26,16 @@ var Orders = {
   },
 
   /** Next day of a date (YYYY-MM-DD): a normal order is delivered the day after it is sent. */
+  /** The cashier's working day: the day their open shift in the shop began (a shop that closes after midnight
+   *  still orders for the day after its shift began), else today. A shift left open more than a day is not used. */
+  workDay: function (session, shop) {
+    var today = Util.today();
+    var open = Repo.all('Shifts').filter(function (s) { return s.user_id === session.user_id && s.shop_party_id === shop && !s.closed_at; }).pop();
+    var d = open ? String(open.opened_at || '').slice(0, 10) : '';
+    var yesterday = new Date(today + 'T00:00:00Z'); yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    return d && (d === today || d === yesterday.toISOString().slice(0, 10)) ? d : today;
+  },
+
   nextDay: function (iso) {
     var d = new Date(iso + 'T00:00:00Z');
     d.setUTCDate(d.getUTCDate() + 1);
@@ -108,7 +118,8 @@ var Orders = {
         // a sent order is no longer the cashier's to change
         if (cur.status !== 'draft') return { order: Orders.view(cur), duplicate: true, version: Version.get() };
       }
-      var now = Util.nowIso(), today = Util.today();
+      // a normal order is for the day after the cashier's shift began (not after the send: a shop may send after midnight)
+      var now = Util.nowIso(), today = special ? Util.today() : Orders.workDay(session, shop);
       var id = cur ? cur.order_id : 'O' + Util.pad(Settings.next('seq_order', 0), 5);
       // photos kept from the draft are this order's own; new ones are saved now
       var own = {};
