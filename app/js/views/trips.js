@@ -55,6 +55,9 @@ export function printDistInvoice(trip, driverName, shopName) {
   window.print();
 }
 let tab = 'open';
+// opened from another screen (not redrawn by a refresh): distribution lands on "new trip" when orders wait for one
+let away = true;
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/trips')) away = true; });
 let cleanup = null;
 let lastNew = null;            // the ready orders and drivers seen last time (the new-trip form opens at once)
 
@@ -138,6 +141,8 @@ export async function render(root) {
   const listBox = h('div.req-list');
   const tabs = h('div.tabs');
   const keys = (manage ? ['new'] : []).concat(['open', 'all'], manage && Data.can('trips.map') ? ['map'] : []);
+  if (away && manage && Number(((Data.boot || {}).order_todo || {}).trips) > 0) tab = 'new';
+  away = false;
   if (!keys.includes(tab)) tab = keys[0];
   keys.forEach((s) => tabs.append(h('button', { type: 'button', class: s === tab ? 'on' : '',
     onclick: (e) => { tab = s; [...tabs.children].forEach((b) => b.classList.remove('on')); e.currentTarget.classList.add('on'); show(); } }, t('trips_' + s))));
