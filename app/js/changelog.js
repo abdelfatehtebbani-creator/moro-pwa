@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.337', date: '2026-12-02',
+    ar: { news: ['«المواد والموردين»: نجمة ☆ بجانب اسم كل صنف، تُفعَّل لجعله من الأكثر طلبًا. الصنف المميَّز بالنجمة يظهر أولًا في «طلبيتي» بنجمة ذهبية.'] },
+    en: { news: ['“Items & suppliers”: a ☆ star beside each item’s name marks it as most ordered; a starred item shows first on “My order” with a gold star.'] } },
   { v: '0.9.336', date: '2026-12-02',
     ar: { news: ['الطلبية العادية للتسليم في اليوم التالي ليوم بدء نوبة الكاشير، لا ليوم الإرسال: محل يرسل بعد منتصف الليل تبقى طلبيته لنفس اليوم.'] },
     en: { news: ['A normal order is delivered the day after the cashier’s shift began, not the day after it was sent: a shop sending after midnight keeps the same day.'] } },

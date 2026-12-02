@@ -204,7 +204,8 @@ export async function render(root, name) {
       const q = find.value.trim().toLowerCase();
       const list = Data.activeItems().filter(inSource).filter((i) => !q || (Data.nameOf(i) + ' ' + i.name).toLowerCase().includes(q))
         // the most ordered first, then by name
-        .sort((a, b) => (orderFreq[b.item_id] || 0) - (orderFreq[a.item_id] || 0) || Data.nameOf(a).localeCompare(Data.nameOf(b)));
+        // the most-ordered items (starred in the items list) first, then this shop's usual ones
+        .sort((a, b) => (b.featured === true) - (a.featured === true) || (orderFreq[b.item_id] || 0) - (orderFreq[a.item_id] || 0) || Data.nameOf(a).localeCompare(Data.nameOf(b)));
       const inOrder = new Set(lines.map((l) => l.item_id));
       const shown = list.slice(0, 120);
       // a press on a card chooses it: its quantity is typed in the card itself (－ / ＋ and ✓ adds it to the order)
@@ -219,7 +220,7 @@ export async function render(root, name) {
           onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); choose(i.item_id); } } },
         h('bdi.pos-name', Data.nameOf(i)), h('small.pos-unit', su(i).u),
         Data.qty(i.item_id) > 0 ? h('span.pos-av.in', t('ord_available')) : '',
-        orderFreq[i.item_id] ? h('span.pos-hot', '★') : '',
+        i.featured === true ? h('span.pos-hot.featured', { title: t('item_featured') }, '★') : orderFreq[i.item_id] ? h('span.pos-hot', '★') : '',
         item.value === i.item_id ? qtyBox : '')) : [h('p.empty', t('no_rows'))]));
       paintPics(cards);
     };
