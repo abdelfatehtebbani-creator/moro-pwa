@@ -1392,3 +1392,13 @@ html[dir=ltr] .ig-names > * { text-align: left; }
 .field.req .input { background: #fffaf0; border-color: #f2d49b; }
 .fl-msg:empty { display: none; }
 .fl-last-odo { margin-top: -6px; }
+/* an order's lines: the empty columns hidden; on a phone the table fits the screen */
+.ord-lines.no-c3 tr > :nth-child(3), .ord-lines.no-c4 tr > :nth-child(4), .ord-lines.no-c5 tr > :nth-child(5), .ord-lines.no-c6 tr > :nth-child(6) { display: none; }
+@media (max-width: 640px) {
+  .ord-lines { font-size: 14px; }
+  .ord-lines th, .ord-lines td { padding: 7px 6px; }
+  .ord-lines td.wrap { min-width: 0; }
+  .ord-lines td.num { white-space: nowrap; }
+  .ord-lines .input.small { width: 64px; min-width: 0; }
+  .req-card { padding: 10px; }
+}
