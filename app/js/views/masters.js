@@ -67,7 +67,8 @@ function items(body, isAdmin) {
         catch (ex) { if (i.featured === on) show(!on); toast(errText(ex), 'err'); }
       } }, i.featured === true ? '★' : '☆');
   };
-  const picMark = (i) => (Data.storeOf(i) !== 'FINAL' ? null : i.online_photo ? h('span.pic-mark.has', { title: t('item_pic') }, '📷') : h('span.pill.low.pic-mark', t('no_pic')));
+  // 📷 on every item that has a picture (products and store materials); "no picture" is pointed out only on products
+  const picMark = (i) => (i.online_photo ? h('span.pic-mark.has', { title: t('item_pic') }, '📷') : Data.storeOf(i) === 'FINAL' ? h('span.pill.low.pic-mark', t('no_pic')) : null);
   // by department, or by store (the four material stores)
   const deptFilter = h('select.input#m-dept', h('option', { value: '' }, t('all_depts')),
     h('optgroup', { label: t('departments') }, Data.producingDepts().map((p) => h('option', { value: p.party_id }, p.name))),
