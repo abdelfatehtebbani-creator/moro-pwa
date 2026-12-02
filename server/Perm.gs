@@ -166,7 +166,7 @@ var CAPS = (function () {
     'counts.cancel':     ['counts.cancel'],
     'items.view':        ['nav.masters', 'tab.items'],
     'items.add':         ['items.save', 'add_items', 'items.importRaw'],
-    'items.rename':      ['items.save', 'rename.items', 'items.namesAr', 'items.setPhoto'],
+    'items.rename':      ['items.save', 'rename.items', 'items.namesAr', 'items.setPhoto', 'items.feature'],
     'items.min':         ['items.save', 'min_stock'],
     'items.packaging':   ['items.save', 'packaging'],
     'items.convert':     ['items.convertUnit'],

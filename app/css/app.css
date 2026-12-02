@@ -1402,3 +1402,11 @@ html[dir=ltr] .ig-names > * { text-align: left; }
   .ord-lines .input.small { width: 64px; min-width: 0; }
   .req-card { padding: 10px; }
 }
+/* the most-ordered item: the star in the items list, gold on the cashier's cards */
+.item-star { border: 0; background: none; font-size: 18px; line-height: 1; padding: 0 4px 0 0; cursor: pointer; color: #cbd5e1; vertical-align: -2px; }
+html[dir=rtl] .item-star { padding: 0 0 0 4px; }
+.item-star.on { color: #f59e0b; }
+.item-star:disabled { cursor: default; }
+.pos-hot.featured { color: #f59e0b; }
+.pos-hot:not(.featured) { color: #94a3b8; }
+.pos-hot.featured { font-size: 16px; }
