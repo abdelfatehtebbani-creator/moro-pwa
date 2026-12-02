@@ -833,3 +833,18 @@ test('company vehicles: changed in place, the plate too; a plate already there i
   assert.equal(v.model, 'HYUNDAI I-20');
   assert.ok(!g.rows('Vehicles').some((x) => String(x.plate) === '931287'));
 });
+
+test('a normal order is for the day after the cashier’s shift began, even when sent after midnight', () => {
+  const { g, tok } = env();
+  g.api('orders.shift', { shop: 'P002' }, tok.cashier);
+  const day = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const today = JSON.parse(g.run('JSON.stringify(Util.today())'));
+  // the shift began yesterday evening: the order sent now (after midnight) is for today
+  g.run("Repo.updateWhere('Shifts', function (s) { return !s.closed_at; }, { opened_at: '" + day(today, -1) + "T18:00:00' }); Repo.flush()");
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true, client_id: 'late' }, tok.cashier).data.order;
+  assert.equal(o.delivery_date, today);
+  // a shift left open for days is not used: the next day after today
+  g.run("Repo.updateWhere('Shifts', function (s) { return !s.closed_at; }, { opened_at: '" + day(today, -3) + "T18:00:00' }); Repo.flush()");
+  const o2 = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true, client_id: 'old' }, tok.cashier).data.order;
+  assert.equal(o2.delivery_date, day(today, 1));
+});
