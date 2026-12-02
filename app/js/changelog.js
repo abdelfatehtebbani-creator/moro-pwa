@@ -2,6 +2,12 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.335', date: '2026-12-02',
+    ar: { news: ['جدول الطلبية يناسب الهاتف: الأعمدة الفارغة لا تظهر، والجدول يتسع للشاشة دون تمرير جانبي.'] },
+    en: { news: ['An order’s table fits a phone: empty columns are not shown, and the table fits the screen without sideways scrolling.'] } },
+  { v: '0.9.334', date: '2026-12-02',
+    ar: { news: ['الطلبيات: اسم الكاشير الذي كتب الطلبية يظهر بجانب اسم المحل ورقمها.'] },
+    en: { news: ['Orders: the name of the cashier who wrote the order shows next to the shop and its number.'] } },
   { v: '0.9.333', date: '2026-12-01',
     ar: { news: ['فحص السيارة: الخانات الإجبارية (العداد، الوقود، حرارة الصندوق) مميزة بعلامة خفيفة، والحفظ لا يغلق النافذة حتى تُملأ، مع سبب الرفض فوقها.', 'العداد لا يقل عن آخر قراءة سُجلت لنفس السيارة.', 'السائق: شريط خفيف «لم تفحص السيارة اليوم بعد» في كل الشاشات حتى يحفظ الفحص.'] },
     en: { news: ['Vehicle check: the required fields (odometer, fuel, box temperature) are lightly marked, and saving keeps the window open until they are filled, with the reason shown.', 'The odometer may not be below the last reading of the same vehicle.', 'Driver: a thin “car not checked today” bar on every screen until the check is saved.'] } },

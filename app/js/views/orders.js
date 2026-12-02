@@ -607,6 +607,7 @@ export async function render(root, name) {
     }
     return h('div.req-card',
       h('div.card-head', h('b', o.order_no), h('span', h('bdi', shopName(o.shop_party_id))),
+        o.created_by_name ? h('span.muted', '👤 ', h('bdi', o.created_by_name)) : null,
         h('span.muted', t('order_for'), ' ', h('span.num', fmtDate(o.delivery_date) + (o.delivery_time ? ' ' + o.delivery_time : ''))),
         o.kind === 'special' ? h('span.pill.soon', t('order_kind_special')) : null,
         o.made_at ? h('span.pill.st-final', '📍 ', t('made_at', { p: shopName(o.made_at) })) : null,
@@ -618,7 +619,11 @@ export async function render(root, name) {
       o.note ? h('p.muted', o.note) : null,
       o.mgr_note ? h('p.mgr-note', '📝 ', t('mgr_note'), ': ', o.mgr_note) : null,
       o.status === 'rejected' && o.reason ? h('p.err-text', t('order_rejected_why', { why: o.reason })) : null,
-      h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('requested')), h('th', t('approved_qty')), h('th', t('issued')),
+      // only the columns that have something in this order (a phone has no room for empty ones)
+      h('div.table-wrap', h('table.ord-lines' + (o.lines.some((l) => l.approved_qty !== '') ? '' : '.no-c3') + (o.lines.some((l) => l.handed_qty > 0) ? '' : '.no-c4')
+        + (approving || ['approved', 'ready'].includes(o.status) || o.lines.some((l) => l.reason) ? '' : '.no-c5')
+        + (approving || receiving || routing || reviewing || o.lines.some((l) => l.received_qty !== '' && l.received_qty !== undefined) ? '' : '.no-c6'),
+        h('thead', h('tr', h('th', t('item')), h('th', t('requested')), h('th', t('approved_qty')), h('th', t('issued')),
         h('th', ''), h('th', approving ? t('approved_qty') : receiving || o.status === 'received' || o.status === 'invoiced' ? t('received') : ''))), h('tbody', rows))),
       actions);
   }
