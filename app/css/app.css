@@ -1410,3 +1410,6 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 .pos-hot.featured { color: #f59e0b; }
 .pos-hot:not(.featured) { color: #94a3b8; }
 .pos-hot.featured { font-size: 16px; }
+/* the cards' star: at the bottom, clear of the name */
+.pos-hot, .pos-card.has-pic .pos-hot { top: auto; bottom: 6px; inset-inline-end: 8px; }
+.pos-card.on .pos-hot { display: none; }

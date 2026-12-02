@@ -59,11 +59,12 @@ function items(body, isAdmin) {
     return h('button.item-star' + (i.featured === true ? '.on' : ''), { type: 'button', title: t('item_featured'), 'aria-pressed': String(i.featured === true), disabled: !can,
       onclick: async (e) => {
         e.stopPropagation();
+        // shown at once; saved in the background (put back if the server refuses)
         const btn = e.currentTarget, on = i.featured !== true;
-        btn.disabled = true;
-        try { await call('items.feature', { item_id: i.item_id, on }); i.featured = on; btn.classList.toggle('on', on); btn.textContent = on ? '★' : '☆'; btn.setAttribute('aria-pressed', String(on)); }
-        catch (ex) { toast(errText(ex), 'err'); }
-        btn.disabled = false;
+        const show = (v) => { i.featured = v; btn.classList.toggle('on', v); btn.textContent = v ? '★' : '☆'; btn.setAttribute('aria-pressed', String(v)); };
+        show(on);
+        try { await call('items.feature', { item_id: i.item_id, on }); }
+        catch (ex) { if (i.featured === on) show(!on); toast(errText(ex), 'err'); }
       } }, i.featured === true ? '★' : '☆');
   };
   const picMark = (i) => (Data.storeOf(i) !== 'FINAL' ? null : i.online_photo ? h('span.pic-mark.has', { title: t('item_pic') }, '📷') : h('span.pill.low.pic-mark', t('no_pic')));
