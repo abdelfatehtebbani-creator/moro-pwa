@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.342', date: '2026-12-02',
+    ar: { news: ['المواد والموردون: علامة 📷 تظهر بجانب كل صنف له صورة، ومنها مواد المخازن (كانت تظهر للمنتجات فقط).'] },
+    en: { news: ['Items & suppliers: 📷 shows beside every item that has a picture, store materials included (it showed only on products).'] } },
   { v: '0.9.341', date: '2026-12-02',
     ar: { news: ['التقارير على الهاتف: نوع التقرير وخياراته والمعاينة في عمود واحد بعرض الشاشة، والتقرير العريض يظهر بطاقةً لكل سطر (اسم الصنف عنوانها) فلا يحتاج سحبًا جانبيًا. أسماء التحليل البياني تظهر كاملة.'] },
     en: { news: ['Reports on a phone: the report type, its options and the preview in one full-width column; a wide report shows one card per row (the item as its title), with no sideways move. The analysis names show whole.'] } },
