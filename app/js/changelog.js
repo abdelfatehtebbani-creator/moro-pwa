@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.341', date: '2026-12-02',
+    ar: { news: ['التقارير على الهاتف: نوع التقرير وخياراته والمعاينة في عمود واحد بعرض الشاشة، والتقرير العريض يظهر بطاقةً لكل سطر (اسم الصنف عنوانها) فلا يحتاج سحبًا جانبيًا. أسماء التحليل البياني تظهر كاملة.'] },
+    en: { news: ['Reports on a phone: the report type, its options and the preview in one full-width column; a wide report shows one card per row (the item as its title), with no sideways move. The analysis names show whole.'] } },
   { v: '0.9.340', date: '2026-12-02',
     ar: { news: ['م. التوزيع يعدّل الطلبية المعتمدة قبل وضعها في رحلة (زر «تعديل»): يغيّر الكميات ويضيف أصنافًا (منتج أو مادة أولية) تذهب إلى مخزنها أو قسمها وعليها «أضافه التوزيع». الكمية لا تقل عمّا سُلّم، ويُبلَّغ الكاشير.'] },
     en: { news: ['Distribution changes an approved order before its trip (“Change”): quantities, and items added (a product or a material) that go to their store or department, marked “Added by distribution”. A quantity may not go below what was handed; the cashier is told.'] } },
