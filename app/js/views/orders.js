@@ -9,7 +9,7 @@ import { call } from '../api.js';
 import { Data, STORES } from '../data.js';
 import { t, errText, getLang } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog, icon } from '../ui.js';
-import { field, newId } from '../components.js';
+import { field, newId, combo } from '../components.js';
 import { kv } from '../db.js';
 import { shrink, photoButton } from '../photos.js';
 import { Outbox } from '../outbox.js';
@@ -456,6 +456,46 @@ export async function render(root, name) {
   const onOutbox = () => { if (!listBox.hidden) loadList(true); };
   window.addEventListener('moro:outbox', onOutbox);
 
+  /** The change of an approved order (distribution): each item line's quantity in its store unit, and items to add. */
+  async function amend(o) {
+    const rows = o.lines.filter((l) => l.item_id).map((l) => {
+      const it = Data.items.get(l.item_id) || { name: l.item_id, unit: l.unit };
+      const was = l.approved_qty === '' ? l.qty : l.approved_qty;
+      const inp = trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: r6(Number(was) / su(it).f) }));
+      return { l, it, was: Number(was), inp };
+    });
+    const added = [];
+    const addList = h('div.amend-added');
+    const drawAdded = () => addList.replaceChildren(...added.map((a, i) => h('div.amend-row', h('bdi', Data.nameOf(Data.items.get(a.item_id))),
+      h('span.num', fmtNum(a.qty) + ' ' + su(a.item_id).u), h('button.link', { type: 'button', onclick: () => { added.splice(i, 1); drawAdded(); } }, t('delete')))));
+    const pick = combo({ id: 'am-item', placeholder: t('lookup_hint'),
+      options: () => Data.activeItems().map((i) => ({ value: i.item_id, label: Data.nameOf(i), alt: i.name, hint: su(i).u })) });
+    const aq = trackFilled(h('input.input.num#am-qty', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', placeholder: t('qty') }));
+    const addBtn = h('button.btn.secondary', { type: 'button', onclick: () => {
+      if (!pick.value) return flash(pick.input);
+      if (!(Number(aq.value) > 0)) return flash(aq);
+      added.push({ item_id: pick.value, qty: Number(aq.value) });
+      pick.set(''); aq.value = ''; drawAdded();
+    } }, '+ ' + t('order_amend_add'));
+    const ok = await dialog((close) => [h('h3', t('order_amend'), ' · ', o.order_no, ' · ', h('bdi', shopName(o.shop_party_id))),
+      h('small.muted', t('order_amend_help')),
+      h('div.table-wrap', h('table', h('tbody', rows.map((r) => h('tr', h('td.wrap', h('bdi', Data.nameOf(r.it)), r.l.handed_qty > 0 ? h('small.muted', ' · ' + t('issued') + ' ' + inSu(r.it, r.l.handed_qty)) : ''),
+        h('td.nowrap', r.inp, ' ', h('small', su(r.it).u))))))),
+      h('h4', t('order_amend_add')), h('div.amend-add', pick.el, aq, addBtn), addList,
+      h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
+        h('button.btn', { type: 'button', onclick: () => {
+          const bad = rows.find((r) => r.inp.value === '' || Number(r.inp.value) < 0 || toBase(r.it, r.inp.value, r.was) < (Number(r.l.handed_qty) || 0));
+          if (bad) { flash(bad.inp); toast(t('err.qty_below_handed', { d: inSu(bad.it, bad.l.handed_qty) }), 'err'); return; }
+          close(true);
+        } }, t('save')))]);
+    if (!ok) return;
+    const lines = rows.map((r) => ({ line_no: r.l.line_no, qty: toBase(r.it, r.inp.value, r.was) })).filter((x, i) => x.qty !== rows[i].was);
+    const add = added.map((a) => ({ item_id: a.item_id, qty: toBase(a.item_id, a.qty) }));
+    if (!lines.length && !add.length) { toast(t('nothing_changed')); return; }
+    try { await call('orders.amend', { order_id: o.order_id, lines, add }); toast(t('saved'), 'ok'); loadList(true); }
+    catch (e) { toast(errText(e), 'err'); }
+  }
+
   function card(o) {
     const going = sending(o.order_id);
     const approving = !going && approveMode && Data.can('orders.approve') && o.status === 'sent' && o.kind !== 'special';
@@ -504,7 +544,7 @@ export async function render(root, name) {
         : approving ? (Data.qty(l.item_id) > 0 ? h('span.pill.in', t('ord_available')) : h('span.pill.low', t('ord_not_available'))) : '';
       const route = routes.find((x) => x.line_no === l.line_no);
       const atShop = l.item_id && it.dept ? (Data.parties.get(it.dept) || {}).at_shop : '';
-      const label = l.item_id ? h('span', h('bdi', Data.nameOf(it)), atShop ? h('small.pickup', ' · 📍 ' + t('pickup_at', { p: (Data.parties.get(atShop) || {}).name || atShop })) : '') : h('span', h('span.pill.soon', t('special')), ' ', h('bdi', l.description), ' ',
+      const label = l.item_id ? h('span', h('bdi', Data.nameOf(it)), l.added_by ? h('small.pill.soon', ' ' + t('added_by_dist')) : '', atShop ? h('small.pickup', ' · 📍 ' + t('pickup_at', { p: (Data.parties.get(atShop) || {}).name || atShop })) : '') : h('span', h('span.pill.soon', t('special')), ' ', h('bdi', l.description), ' ',
         h('small.muted', money(l.price) + ' QR' + (l.purchase === 'buy' ? ' (' + t('price_final') + ')' : l.dept === PURCHASE && !l.purchase ? ' (' + t('price_estimate') + ')' : '')), l.dept ? h('small.muted', ' · ' + (l.dept === PURCHASE ? t('route_purchase') : (Data.parties.get(l.dept) || {}).name || l.dept)) : '',
         ' ', photoButton(l.photos) || '', l.direct ? h('small.muted', ' · ' + t('direct_to_shop')) : '');
       return h('tr', h('td.wrap', label), h('td.num', sq(l.qty) + ' ' + (l.item_id ? su(it).u : it.unit || '')),
@@ -512,6 +552,10 @@ export async function render(root, name) {
         h('td', state, l.reason ? h('small.muted', ' ' + l.reason) : ''), h('td', inp || recv || (route && route.sel) || received));
     });
     const actions = h('div.form-actions');
+    // distribution changes an approved order before its trip: quantities, and items added
+    if (!going && approveMode && Data.can('orders.amend') && ['approved', 'ready'].includes(o.status) && o.kind !== 'special' && !o.made_at) {
+      actions.append(h('button.btn.secondary', { type: 'button', onclick: () => amend(o) }, '✏️ ' + t('order_amend')));
+    }
     if (reviewing) {
       actions.append(h('small.muted', t('diff_help')), h('button.btn.save-btn', { type: 'button', onclick: async (e) => {
         const btn = e.currentTarget;
