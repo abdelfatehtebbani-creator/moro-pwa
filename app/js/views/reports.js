@@ -283,12 +283,29 @@ function renderTables(root) {
     return String(v);
   }
 
+  // a phone: a wide report reads as one card per row (the first column as its title, the others as label and value),
+  // so nothing needs a sideways move
+  function rowCards(c) {
+    const kind = (i) => (['n', 'm', 'p'].includes(c.columns[i].type) ? 'num' : '');
+    // the card's title: the item (or name, shop) column when there is one, else the first
+    let ti = c.columns.findIndex((col) => /^(item|material|name|product|shop|المادة|الصنف|الاسم|المنتج|المحل)/i.test(String(col.label).trim()));
+    if (ti < 0) ti = 0;
+    return h('div.rep-cards-m', { dir: c.rtl ? 'rtl' : 'ltr' }, ...(c.rows.length ? c.rows.slice(0, 500).map((r) => h('div.rep-row',
+      h('div.rep-row-title', cellText(r[ti], c.columns[ti].type) || '—'),
+      h('dl.rep-row-kv', ...r.flatMap((v, j) => {
+        const s = j === ti ? '' : cellText(v, c.columns[j].type);
+        return s === '' ? [] : [h('dt', c.columns[j].label), h('dd', { class: kind(j) }, s)];
+      })))) : [h('p.empty', (c.labels || {}).none || 'No data')]),
+      c.rows.length > 500 ? h('p.muted', t('rep_more_rows', { n: c.rows.length - 500 })) : '');
+  }
+
   function drawPreview() {
     if (!current) { preview.replaceChildren(h('p.empty', t('preview_empty'))); return; }
     const c = current;
+    const phone = window.matchMedia('(max-width: 640px)').matches && c.columns.length > 3;
     preview.replaceChildren(
       h('div.rep-head', h('b', c.title), h('span.muted', c.subtitle)),
-      h('div.table-wrap.tall', h('table.rep-table', { dir: c.rtl ? 'rtl' : 'ltr' }, h('thead', h('tr', c.columns.map((col) => h('th', col.label)))),
+      phone ? rowCards(c) : h('div.table-wrap.tall', h('table.rep-table', { dir: c.rtl ? 'rtl' : 'ltr' }, h('thead', h('tr', c.columns.map((col) => h('th', col.label)))),
         h('tbody', c.rows.length ? c.rows.map((r) => h('tr', r.map((v, i) => h('td', { class: ['n', 'm', 'p'].includes(c.columns[i].type) ? 'num' : '' }, cellText(v, c.columns[i].type))))) :
           h('tr', h('td.empty', { colspan: c.columns.length }, (c.labels || {}).none || 'No data'))))),
       (c.foot || []).length ? h('div.rep-foot', c.foot.map((x) => h('p', x))) : '',
