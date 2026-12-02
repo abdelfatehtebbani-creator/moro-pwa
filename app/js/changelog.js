@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.339', date: '2026-12-02',
+    ar: { news: ['الرحلات: إذا كانت هناك طلبيات جاهزة تنتظر رحلة، تفتح الشاشة على «رحلة جديدة» مباشرة.'] },
+    en: { news: ['Trips: when ready orders wait for a trip, the screen opens on “New trip”.'] } },
   { v: '0.9.338', date: '2026-12-02',
     ar: { news: ['النجمة في «المواد والموردين» تتغير فور الضغط عليها، والنجمة في بطاقات «طلبيتي» صارت أسفل البطاقة فلا تغطي الاسم.'] },
     en: { news: ['The star in “Items & suppliers” changes at once when pressed, and the star on “My order” cards sits at the bottom so it no longer covers the name.'] } },
