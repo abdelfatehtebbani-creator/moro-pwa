@@ -103,7 +103,7 @@ var CAPS = (function () {
     'orders.create':     ['nav.orders', 'orders.list', 'orders.save', 'orders.cancel', 'orders.shift', 'orders.shiftEnd'],
     // the distribution manager also sees the loading list and answers the helpers' notes (users saved before it included)
     'orders.approve':    ['nav.orderapprove', 'orders.list', 'orders.follow', 'orders.approve', 'orders.reject', 'orders.closeShort', 'orders.acceptDiff',
-                          'nav.loading', 'loading.list', 'loading.reply'],
+                          'nav.loading', 'loading.list', 'loading.reply', 'orders.amend'],
     'orders.receive':    ['nav.orders', 'orders.list', 'orders.receive'],
     // special orders: the production manager reads them and sends each special line to a department (or purchasing)
     'orders.route':      ['nav.orderapprove', 'orders.list', 'orders.route', 'orders.reject'],
