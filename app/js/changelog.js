@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.335', date: '2026-12-02',
+    ar: { news: ['جدول الطلبية يناسب الهاتف: الأعمدة الفارغة لا تظهر، والجدول يتسع للشاشة دون تمرير جانبي.'] },
+    en: { news: ['An order’s table fits a phone: empty columns are not shown, and the table fits the screen without sideways scrolling.'] } },
   { v: '0.9.334', date: '2026-12-02',
     ar: { news: ['الطلبيات: اسم الكاشير الذي كتب الطلبية يظهر بجانب اسم المحل ورقمها.'] },
     en: { news: ['Orders: the name of the cashier who wrote the order shows next to the shop and its number.'] } },
