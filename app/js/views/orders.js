@@ -607,6 +607,7 @@ export async function render(root, name) {
     }
     return h('div.req-card',
       h('div.card-head', h('b', o.order_no), h('span', h('bdi', shopName(o.shop_party_id))),
+        o.created_by_name ? h('span.muted', '👤 ', h('bdi', o.created_by_name)) : null,
         h('span.muted', t('order_for'), ' ', h('span.num', fmtDate(o.delivery_date) + (o.delivery_time ? ' ' + o.delivery_time : ''))),
         o.kind === 'special' ? h('span.pill.soon', t('order_kind_special')) : null,
         o.made_at ? h('span.pill.st-final', '📍 ', t('made_at', { p: shopName(o.made_at) })) : null,

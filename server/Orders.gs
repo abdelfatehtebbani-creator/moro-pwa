@@ -48,6 +48,9 @@ var Orders = {
     });
     var out = {};
     Object.keys(o).forEach(function (k) { out[k] = o[k]; });
+    // who wrote the order (the cashier): shown with the shop and the order number
+    var by = o.created_by ? Repo.find('Users', 'user_id', o.created_by) : null;
+    out.created_by_name = by ? (by.display_name || by.username) : '';
     out.lines = lines;
     // approved and every line handed or not available: ready for distribution
     if (o.status === 'approved' && lines.length && lines.every(function (l) { return l.status !== 'open' && l.status !== 'partial'; })) out.status = 'ready';
