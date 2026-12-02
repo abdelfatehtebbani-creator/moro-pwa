@@ -6,7 +6,7 @@
 var SCHEMA = {
   Items:        ['item_id', 'name', 'category', 'unit', 'min_stock', 'image', 'active', 'aliases', 'created_at', 'store',
                  'sale_price', 'shop_orderable', 'pack_units', 'report_unit', 'final_price', 'store_unit', 'name_ar', 'dept', 'shelf_days', 'family_id', 'family_factor',
-                 'online', 'online_req', 'online_photo', 'online_out'],
+                 'online', 'online_req', 'online_photo', 'online_out', 'featured'],
   Parties:      ['party_id', 'name', 'kind', 'active', 'ext_id', 'tel', 'fax', 'email', 'contact', 'contact_phone', 'producing', 'at_shop'],
   Locations:    ['location_id', 'name', 'category', 'active', 'store'],
   Units:        ['unit', 'active'],

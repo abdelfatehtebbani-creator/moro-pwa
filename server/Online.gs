@@ -122,6 +122,18 @@ var Online = {
     });
   },
 
+  /** A most-ordered item (the star in the items list): shown first on the cashier's "My order". p: {item_id, on} */
+  feature: function (session, p) {
+    var it = Repo.find('Items', 'item_id', p.item_id);
+    Util.require(it, 'not_found');
+    return withLock(function () {
+      var on = p.on === true;
+      Repo.update('Items', 'item_id', it.item_id, { featured: on });
+      Audit.log(session.user_id, on ? 'item_feature' : 'item_unfeature', 'Items', it.item_id, null, { featured: on });
+      return { featured: on, version: Version.bump() };
+    });
+  },
+
   /** The shop: a product sold out for today (hidden from the page until tomorrow), or back. p: {item_id, out} */
   soldOut: function (session, p) {
     var it = Repo.find('Items', 'item_id', p.item_id);

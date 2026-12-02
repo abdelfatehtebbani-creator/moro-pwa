@@ -52,6 +52,21 @@ function items(body, isAdmin) {
   const showInactive = h('input#m-inactive', { type: 'checkbox' });
   // final products without a picture (the picture behind their card in the order)
   const noPicOnly = h('input#m-nopic', { type: 'checkbox' });
+  // the star: a most-ordered item, shown first on the cashier's "My order"
+  const star = (i) => {
+    const can = Data.can('items.feature');
+    if (!can && i.featured !== true) return null;
+    return h('button.item-star' + (i.featured === true ? '.on' : ''), { type: 'button', title: t('item_featured'), 'aria-pressed': String(i.featured === true), disabled: !can,
+      onclick: async (e) => {
+        e.stopPropagation();
+        // shown at once; saved in the background (put back if the server refuses)
+        const btn = e.currentTarget, on = i.featured !== true;
+        const show = (v) => { i.featured = v; btn.classList.toggle('on', v); btn.textContent = v ? '★' : '☆'; btn.setAttribute('aria-pressed', String(v)); };
+        show(on);
+        try { await call('items.feature', { item_id: i.item_id, on }); }
+        catch (ex) { if (i.featured === on) show(!on); toast(errText(ex), 'err'); }
+      } }, i.featured === true ? '★' : '☆');
+  };
   const picMark = (i) => (Data.storeOf(i) !== 'FINAL' ? null : i.online_photo ? h('span.pic-mark.has', { title: t('item_pic') }, '📷') : h('span.pill.low.pic-mark', t('no_pic')));
   // by department, or by store (the four material stores)
   const deptFilter = h('select.input#m-dept', h('option', { value: '' }, t('all_depts')),
@@ -108,7 +123,7 @@ function items(body, isAdmin) {
       && byFilter(i) && byFamily(i) && (!noPicOnly.checked || (Data.storeOf(i) === 'FINAL' && !i.online_photo)))
       .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 400);
     tb.replaceChildren(...rows.map((i) => h('tr.click', { onclick: () => edit(i) },
-      h('td.num', i.item_id), h('td.wrap', h('bdi', i.name), ' ', picMark(i), i.name_ar ? h('small.muted.name-ar', h('bdi', i.name_ar)) : null), h('td', storePill(Data.storeOf(i))),
+      h('td.num', i.item_id), h('td.wrap', star(i), h('bdi', i.name), ' ', picMark(i), i.name_ar ? h('small.muted.name-ar', h('bdi', i.name_ar)) : null), h('td', storePill(Data.storeOf(i))),
       h('td', i.unit), h('td.nowrap', (() => { const s = Data.storeUnit(i); return s.f === 1 ? h('span.muted', '—') : h('span', s.u, h('small.muted', ' = ' + fmtNum(Math.round(s.f * 1e6) / 1e6) + ' ' + i.unit)); })()), showPrice ? h('td.num', priceOf(i) === '' ? '' : fmtNum(priceOf(i))) : null, h('td.num', fmtNum(Data.qty(i.item_id))),
       h('td', i.active === true ? '' : h('span.pill.out', t('inactive'))))));
   };
