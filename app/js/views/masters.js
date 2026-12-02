@@ -68,7 +68,7 @@ function items(body, isAdmin) {
       } }, i.featured === true ? '★' : '☆');
   };
   // 📷 on every item that has a picture (products and store materials); "no picture" is pointed out only on products
-  const picMark = (i) => (i.online_photo ? h('span.pic-mark.has', { title: t('item_pic') }, '📷') : Data.storeOf(i) === 'FINAL' ? h('span.pill.low.pic-mark', t('no_pic')) : null);
+  const picMark = (i) => (i.online_photo ? h('span.pic-mark.has', { title: t('item_pic') }, '📷') : Data.storeOf(i) === 'FINAL' || noPicOnly.checked ? h('span.pill.low.pic-mark', t('no_pic')) : null);
   // by department, or by store (the four material stores)
   const deptFilter = h('select.input#m-dept', h('option', { value: '' }, t('all_depts')),
     h('optgroup', { label: t('departments') }, Data.producingDepts().map((p) => h('option', { value: p.party_id }, p.name))),
@@ -121,7 +121,7 @@ function items(body, isAdmin) {
   const fill = () => {
     const q = search.value.trim().toLowerCase();
     const rows = [...Data.items.values()].filter((i) => (showInactive.checked || i.active === true) && (!q || (i.name + ' ' + (i.name_ar || '')).toLowerCase().includes(q))
-      && byFilter(i) && byFamily(i) && (!noPicOnly.checked || (Data.storeOf(i) === 'FINAL' && !i.online_photo)))
+      && byFilter(i) && byFamily(i) && (!noPicOnly.checked || !i.online_photo))
       .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 400);
     tb.replaceChildren(...rows.map((i) => h('tr.click', { onclick: () => edit(i) },
       h('td.num', i.item_id), h('td.wrap', star(i), h('bdi', i.name), ' ', picMark(i), i.name_ar ? h('small.muted.name-ar', h('bdi', i.name_ar)) : null), h('td', storePill(Data.storeOf(i))),
