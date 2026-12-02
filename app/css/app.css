@@ -1413,3 +1413,8 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 /* the cards' star: at the bottom, clear of the name */
 .pos-hot, .pos-card.has-pic .pos-hot { top: auto; bottom: 6px; inset-inline-end: 8px; }
 .pos-card.on .pos-hot { display: none; }
+/* the change of an approved order (distribution) */
+.amend-add { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; gap: 6px; align-items: start; }
+@media (max-width: 640px) { .amend-add { grid-template-columns: 1fr 1fr; } .amend-add .combo { grid-column: 1 / -1; } }
+.amend-added { display: grid; gap: 4px; }
+.amend-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 4px 8px; background: var(--teal-soft); border-radius: 8px; }

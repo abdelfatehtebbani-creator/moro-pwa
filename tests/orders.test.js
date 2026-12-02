@@ -848,3 +848,31 @@ test('a normal order is for the day after the cashier’s shift began, even when
   const o2 = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true, client_id: 'old' }, tok.cashier).data.order;
   assert.equal(o2.delivery_date, day(today, 1));
 });
+
+test('distribution changes an approved order before the trip: a quantity, an added item; never below what was handed', () => {
+  const { g, tok } = env();
+  g.seed('Items', [{ item_id: 'I0003', name: 'SUGAR', category: 'Food', unit: 'BAG', min_stock: 0, active: true, store: 'DRY' }]);
+  const o = g.api('orders.save', { client_id: 'am1', lines: [{ item_id: 'I0001', qty: 4 }, { item_id: 'I0002', qty: 3 }], send: true }, tok.cashier).data.order;
+  g.api('orders.approve', { order_id: o.order_id }, tok.dist);
+  // the cashier may not change it
+  assert.equal(g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 6 }] }, tok.cashier).error.code, 'forbidden');
+  // two bags of flour handed: the line may not go below 2
+  const flour = g.api('shop.list', {}, tok.store).data.find((l) => l.item_id === 'I0001');
+  g.api('shop.hand', { date: '2026-11-01', client_id: 'amh', lines: [{ line_id: flour.line_id, qty: 2 }] }, tok.store);
+  const low = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 1 }] }, tok.dist);
+  assert.equal(low.error.code, 'qty_below_handed');
+  // flour up to 6, the baklava line removed, sugar added (to the dry store, marked as added by distribution)
+  const r = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 6 }, { line_no: 2, qty: 0 }], add: [{ item_id: 'I0003', qty: 5 }] }, tok.dist);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const ls = r.data.order.lines;
+  assert.deepEqual(ls.map((l) => [l.item_id, l.approved_qty]), [['I0001', 6], ['I0002', 0], ['I0003', 5]]);
+  assert.ok(ls[2].added_by);
+  const sl = g.rows('ShopOrderLines').filter((l) => l.order_id === o.order_id);
+  assert.equal(Number(sl.find((l) => l.item_id === 'I0001').qty), 6);
+  assert.equal(sl.find((l) => l.item_id === 'I0001').status, 'partial');
+  assert.equal(sl.find((l) => l.item_id === 'I0002').status, 'cancelled');
+  assert.equal(Number(sl.find((l) => l.item_id === 'I0003').qty), 5);
+  // an item already in the order adds to its line
+  const r2 = g.api('orders.amend', { order_id: o.order_id, add: [{ item_id: 'I0003', qty: 1 }] }, tok.dist);
+  assert.equal(r2.data.order.lines.find((l) => l.item_id === 'I0003').approved_qty, 6);
+});
