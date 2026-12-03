@@ -26,12 +26,29 @@ var Orders = {
   },
 
   /** Next day of a date (YYYY-MM-DD): a normal order is delivered the day after it is sent. */
-  /** The cashier's working day: the day their open shift in the shop began (a shop that closes after midnight
-   *  still orders for the day after its shift began), else today. A shift left open more than a day is not used. */
+  /** The hour the working day starts (Settings day_start_hour, 0-12; 5 when not set): before it, a time belongs
+   *  to the day before (a shift opened at 01:00 is the night of the day before). */
+  dayStartHour: function () {
+    var v = Settings.get('day_start_hour', '');
+    var n = v === '' || v === null || v === undefined ? 5 : Number(v);
+    return isNaN(n) ? 5 : Math.max(0, Math.min(12, Math.round(n)));
+  },
+
+  /** The working day of a local time (YYYY-MM-DDTHH:mm…): its date, or the day before when it is before the day starts. */
+  dayOfTime: function (iso) {
+    var d = String(iso || '').slice(0, 10), hr = Number(String(iso || '').slice(11, 13));
+    if (!d) return '';
+    if (!isNaN(hr) && hr < Orders.dayStartHour()) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); }
+    return d;
+  },
+
+  /** The cashier's working day: the working day their open shift in the shop began (a shop that closes after
+   *  midnight, or opens its shift after midnight, still orders for the next morning), else the working day of now.
+   *  A shift left open more than a day is not used. */
   workDay: function (session, shop) {
-    var today = Util.today();
+    var today = Orders.dayOfTime(Util.nowIso());
     var open = Repo.all('Shifts').filter(function (s) { return s.user_id === session.user_id && s.shop_party_id === shop && !s.closed_at; }).pop();
-    var d = open ? String(open.opened_at || '').slice(0, 10) : '';
+    var d = open ? Orders.dayOfTime(open.opened_at) : '';
     var yesterday = new Date(today + 'T00:00:00Z'); yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     return d && (d === today || d === yesterday.toISOString().slice(0, 10)) ? d : today;
   },

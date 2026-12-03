@@ -673,6 +673,18 @@ Masters.saveMyFilesUrl = function (session, p) {
   });
 };
 
+/** The hour the working day starts (0-12): a normal order made before it is for that same morning. p: {hour} */
+Masters.saveDayStart = function (session, p) {
+  var n = Util.num(p.hour);
+  Util.require(n !== null && n >= 0 && n <= 12 && Math.round(n) === n, 'day_start_invalid');
+  return withLock(function () {
+    var before = Settings.get('day_start_hour', '');
+    Settings.set('day_start_hour', String(n));
+    Audit.log(session.user_id, 'settings_day_start', 'Settings', 'day_start_hour', before, n);
+    return { hour: n, version: Version.bump() };
+  });
+};
+
 Masters.saveIdle = function (session, p) {
   var m = Util.num(p.minutes);
   Util.require(m !== null && m >= 0 && m <= 240 && Math.round(m) === m, 'idle_minutes_invalid');
