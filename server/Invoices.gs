@@ -118,7 +118,7 @@ var Invoices = {
         lines: (items[o.order_id] || []).map(function (x) {
           var s = sl.filter(function (l) { return l.order_item_id === o.order_id + '-' + x.line_no; })[0] || {};
           return { item_id: x.item_id, qty: Number(x.qty), approved_qty: x.approved_qty, received_qty: x.received_qty, short_reason: x.short_reason,
-            short_note: x.short_note, handed_qty: Number(s.handed_qty) || 0, line_status: s.status || x.status, reason: s.reason || '' };
+            short_note: x.short_note, handed_qty: Util.round((Number(s.handed_qty) || 0) - (Number(s.returned_qty) || 0)), line_status: s.status || x.status, reason: s.reason || '' };
         }) };
     });
     var prices = Perm.has(session, 'see_prices');

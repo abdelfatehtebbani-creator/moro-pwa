@@ -29,7 +29,7 @@ var Dispatch = {
       if (!t || !s.loaded_at || day(s.loaded_at) < from || day(s.loaded_at) > to) return;
       var o = Repo.find('Orders', 'order_id', s.order_id) || {};
       (lines[s.order_id] || []).forEach(function (l) {
-        var qty = Number(l.handed_qty) || 0;
+        var qty = Util.round((Number(l.handed_qty) || 0) - (Number(l.returned_qty) || 0));
         if (!(qty > 0) || l.direct === true) return;
         var on = day(l.handed_at) || day(s.loaded_at);
         // where the product came from: production batches (or a purchase), the oldest stock first
