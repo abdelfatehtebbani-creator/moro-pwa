@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.357', date: '2026-12-03',
+    ar: { news: ['الرحلات: تبويب جديد «رحلاتي (السائق)» يعرض رحلات أي سائق تختاره كما تظهر عنده، الجارية أو الكل، للمتابعة فقط.'],
+      admin: 'شجرة الصلاحيات صارت مجموعتين: «الرحلات (التوزيع)» و«رحلاتي (السائق)»، وفي الثانية صلاحية جديدة «معاينة رحلات أي سائق» أُعطيت للمدير.' },
+    en: { news: ['Trips: a new “My trips (driver)” tab shows any driver you choose, their trips as they see them, running or all, for following only.'],
+      admin: 'The permissions tree now has two groups: “Trips (distribution)” and “My trips (driver)”, the second with a new permission “See any driver’s trips”, given to the admin.' } },
   { v: '0.9.356', date: '2026-12-03',
     ar: { news: ['شجرة الصلاحيات: صلاحية السائق صار اسمها «رحلاتي (السائق): تأكيد التحميل والتسليم» تحت «الرحلات / رحلاتي».'] },
     en: { news: ['Permissions tree: the driver’s permission is now named “My trips (driver): confirm loading and delivery” under “Trips / My trips”.'] } },

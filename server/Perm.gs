@@ -34,7 +34,8 @@ var PERM_TREE = [
   { key: 'requests', children: [{ leaf: 'requests.view' }, { leaf: 'requests.create' }, { leaf: 'requests.fulfil' }] },
   { key: 'orders', children: [{ leaf: 'orders.create' }, { leaf: 'orders.receive' }] },
   { key: 'orderapprove', children: [{ leaf: 'orders.approve' }, { leaf: 'orders.route' }] },
-  { key: 'trips', children: [{ leaf: 'trips.manage' }, { leaf: 'trips.drive' }] },
+  { key: 'trips', children: [{ leaf: 'trips.manage' }] },
+  { key: 'mytrips', children: [{ leaf: 'trips.drive' }, { leaf: 'trips.watch' }] },
   { key: 'loading', children: [{ leaf: 'loading.view' }, { leaf: 'loading.note' }, { leaf: 'loading.mark' }, { leaf: 'loading.reply' }] },
   { key: 'fleet', children: [{ leaf: 'fleet.manage' }, { leaf: 'fleet.log' }] },
   { key: 'invoices', children: [{ leaf: 'invoices.manage' }] },
@@ -118,6 +119,8 @@ var CAPS = (function () {
     'fleet.manage':      ['nav.fleet', 'fleet.list', 'fleet.close', 'vehicles.save', 'trips.map'],
     'fleet.log':         ['nav.fleet', 'fleet.mine', 'fleet.add', 'online.where'],
     'trips.drive':       ['nav.trips', 'trips.list', 'trips.load', 'trips.depart', 'trips.deliver', 'online.where'],
+    // a driver's trips as the driver sees them, for following only (no step can be done from it)
+    'trips.watch':       ['nav.trips', 'trips.list', 'trips.drivers', 'trips.watch'],
     'returns.create':    ['nav.returns', 'returns.list', 'returns.create'],
     'returns.decide':    ['nav.returns', 'returns.list', 'returns.decide'],
     // the accounts of the suppliers and shops: money, so prices are seen
