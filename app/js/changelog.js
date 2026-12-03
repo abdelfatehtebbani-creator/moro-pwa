@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.346', date: '2026-12-03',
+    ar: { news: ['فروعي: أسماء المحلات في قائمة تُطوى. في «الطلبيات» اضغط اسم المحل لترى أصناف الطلبية: المطلوب والمرسَل والمستلَم، والنقص مميَّز بالأحمر، مع اسم الكاشير الذي طلب والسائق الذي سلّم ووقت التسليم والاستلام.'] },
+    en: { news: ['My branches: the shop names in a folding list. In “Orders” press the shop name to see the order’s items: ordered, sent and received, a shortage in red, with the cashier who ordered, the driver who delivered and the delivery and receipt times.'] } },
   { v: '0.9.344', date: '2026-12-03',
     ar: { news: ['الرحلات: حمولة السائق (لكل محل وللرحلة كلها) مصنّفة حسب الأقسام، ثم مواد المخازن، ثم الطلبات الخاصة، وعنوان لكل مجموعة.'] },
     en: { news: ['Trips: the driver’s load (per shop and for the whole trip) is grouped by department, then the material stores, then the special orders, with a heading for each.'] } },

@@ -842,6 +842,22 @@ tr.send-group th { text-align: start; background: var(--teal-soft, #e6f4f1); pad
 .ex-best i { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); display: inline-block; }
 
 /* ---------- the follow-up of the orders ---------- */
+.br-shops { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin-bottom: 8px; }
+.br-shops > summary { cursor: pointer; padding: 8px 12px; list-style: none; display: flex; gap: 6px; align-items: center; }
+.br-shops > summary::after { content: '▾'; margin-inline-start: auto; color: var(--muted); }
+.br-shops[open] > summary::after { content: '▴'; }
+.br-shop-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 10px; }
+.br-shop { font-weight: 600; color: var(--teal); text-decoration: none; padding: 0; }
+.br-detail { margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.br-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 12px; margin-bottom: 8px; }
+.br-who > div { display: flex; flex-direction: column; }
+.br-card { grid-template-columns: minmax(0, 1fr); }
+.br-detail { min-width: 0; }
+.br-lines { width: 100%; font-size: 13px; }
+.br-lines td, .br-lines th { padding: 4px 6px; }
+.br-lines td.wrap { min-width: 100px; word-break: break-word; }
+.br-lines tr.br-short td { background: #fdecea; color: var(--danger); font-weight: 600; }
+.br-short-mark { color: var(--danger); }
 .fu-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
 .fu-chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 .fu-chip b { color: var(--teal); }
