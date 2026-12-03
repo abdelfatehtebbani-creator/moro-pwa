@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.355', date: '2026-12-03',
+    ar: { news: ['الإعدادات العامة: «بداية يوم العمل» صار اسمه «نهاية يوم العمل» (الساعة التي ينتهي عندها يوم العمل بعد منتصف الليل). لا تغيير في العمل.'] },
+    en: { news: ['General settings: “Start of the working day” is now “End of the working day” (the hour the working day ends after midnight). Nothing else changes.'] } },
   { v: '0.9.354', date: '2026-12-03',
     ar: { news: ['تاريخ تسليم الطلبية العادية: النوبة التي تُفتح بعد منتصف الليل وقبل الساعة 05:00 تُحسب من اليوم السابق، فتكون الطلبية لصباح اليوم نفسه. ساعة بداية اليوم إعداد يغيّره المدير (المستخدمون – الإعدادات العامة).'] },
     en: { news: ['Normal order delivery date: a shift opened after midnight and before 05:00 belongs to the day before, so the order is for that same morning. The hour the day starts is an admin setting (Users – General settings).'] } },
