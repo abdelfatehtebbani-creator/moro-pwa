@@ -851,7 +851,11 @@ tr.send-group th { text-align: start; background: var(--teal-soft, #e6f4f1); pad
 .br-detail { margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .br-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 12px; margin-bottom: 8px; }
 .br-who > div { display: flex; flex-direction: column; }
-.br-lines td, .br-lines th { padding: 5px 8px; }
+.br-card { grid-template-columns: minmax(0, 1fr); }
+.br-detail { min-width: 0; }
+.br-lines { width: 100%; font-size: 13px; }
+.br-lines td, .br-lines th { padding: 4px 6px; }
+.br-lines td.wrap { min-width: 100px; word-break: break-word; }
 .br-lines tr.br-short td { background: #fdecea; color: var(--danger); font-weight: 600; }
 .br-short-mark { color: var(--danger); }
 .fu-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
