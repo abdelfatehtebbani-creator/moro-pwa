@@ -97,6 +97,31 @@ var Branches = {
   },
 
   /**
+   * One order of the manager's shops, line by line: what was ordered, sent and received, who ordered it (the cashier),
+   * the driver who brought it, when it was delivered and when the shop received it. p: {order_id}
+   */
+  order: function (session, p) {
+    var o = Repo.find('Orders', 'order_id', p && p.order_id);
+    Util.require(o, 'not_found');
+    Util.require(Branches.of(session).indexOf(o.shop_party_id) >= 0, 'forbidden');
+    var v = Orders.view(o);
+    var name = function (id) { var u = id ? Repo.find('Users', 'user_id', id) : null; return u ? (u.display_name || u.username) : ''; };
+    // the trip that carried it (the last one not cancelled)
+    var trip = null, stop = null;
+    (Repo.groupBy('TripStops', 'order_id')[o.order_id] || []).forEach(function (s) {
+      var t = Repo.find('Trips', 'trip_id', s.trip_id);
+      if (t && t.status !== 'cancelled') { trip = t; stop = s; }
+    });
+    return { order_id: o.order_id, order_no: o.order_no, cashier: v.created_by_name, driver: trip ? name(trip.driver_id) : '',
+      vehicle: trip ? String(trip.vehicle || '') : '', loaded_at: (stop && stop.loaded_at) || o.loaded_at || '',
+      delivered_at: (stop && stop.delivered_at) || o.delivered_at || '', received_at: o.received_at || '', received_by: name(o.received_by),
+      lines: v.lines.map(function (l) {
+        return { item_id: l.item_id, description: l.description, unit: l.unit, qty: l.qty, approved_qty: l.approved_qty, handed_qty: l.handed_qty,
+          received_qty: l.received_qty, status: l.status, short_reason: l.short_reason };
+      }) };
+  },
+
+  /**
    * A note of the branch manager. p: {kind: 'order' | 'sales', id, note} ('' removes it).
    * Order: shown to distribution and the shop's cashier; daily sales sheet: to the accountant and the admin.
    */
