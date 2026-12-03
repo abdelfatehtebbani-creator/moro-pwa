@@ -86,7 +86,7 @@ export async function render(root) {
       if (changed || (!cached && quiet !== true)) build(ready, drivers);
     } catch (e) { if (!lastNew) newBox.replaceChildren(h('div.card', h('p.empty', errText(e)))); }
   }
-  // an order seen before it goes in a trip: its lines by department, ordered / approved / handed;
+  // an order seen before it goes in a trip: its lines by department, ordered / approved / issued / loaded;
   // a quantity other than the one ordered is marked (less red ▼, more blue ▲)
   const orderView = (o) => {
     const su = (l, q) => { if (q === '' || q === null || q === undefined) return '—'; const it = l.item_id ? Data.items.get(l.item_id) : null; const [v, u] = it ? Data.inStoreUnit(it, q) : [q, l.unit || '']; return fmtNum(v) + ' ' + u; };
@@ -96,13 +96,13 @@ export async function render(root) {
     let last = null;
     o.lines.map((l) => ({ l, g: loadGroup(l), n: l.item_id ? itemName(l) : l.description || '' }))
       .sort((a, b) => a.g.k.localeCompare(b.g.k) || a.n.localeCompare(b.n)).forEach(({ l, g, n }) => {
-        if (g.k !== last) { last = g.k; body.push(h('tr.ld-group', h('td', { colspan: 4 }, g.label))); }
+        if (g.k !== last) { last = g.k; body.push(h('tr.ld-group', h('td', { colspan: 5 }, g.label))); }
         body.push(h('tr', { class: l.status === 'removed' ? 'muted' : '' }, h('td.wrap', h('bdi', n), l.added_by ? h('small.muted', ' · ' + t('added_by_dist')) : null),
-          h('td.num', su(l, l.qty)), cell(l, l.status === 'removed' ? 0 : l.approved_qty), cell(l, l.handed_qty)));
+          h('td.num', su(l, l.qty)), cell(l, l.approved_qty), cell(l, l.issued_qty), cell(l, l.handed_qty)));
       });
     dialog((close) => [h('h3', o.order_no, ' · ', h('bdi', shopName(o.shop_party_id))),
       o.created_by_name ? h('small.muted', t('br_ordered_by') + ': ', h('bdi', o.created_by_name)) : null,
-      h('div.table-wrap', h('table.table.br-lines', h('thead', h('tr', h('th', t('item')), h('th.num', t('br_ordered')), h('th.num', t('approved_qty')), h('th.num', t('br_sent_qty')))),
+      h('div.table-wrap', h('table.table.br-lines', h('thead', h('tr', h('th', t('item')), h('th.num', t('br_ordered')), h('th.num', t('approved_qty')), h('th.num', t('issued')), h('th.num', t('loaded_qty')))),
         h('tbody', body))),
       h('div.actions', h('button.btn', { type: 'button', onclick: () => close() }, t('close')))]);
   };
