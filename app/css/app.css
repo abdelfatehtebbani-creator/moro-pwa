@@ -1411,7 +1411,9 @@ html[dir=ltr] .ig-names > * { text-align: left; }
 .fl-msg:empty { display: none; }
 .fl-last-odo { margin-top: -6px; }
 /* an order's lines: the empty columns hidden; on a phone the table fits the screen */
-.ord-lines.no-c3 tr > :nth-child(3), .ord-lines.no-c4 tr > :nth-child(4), .ord-lines.no-c5 tr > :nth-child(5), .ord-lines.no-c6 tr > :nth-child(6) { display: none; }
+.ord-lines.no-c3 tr > :nth-child(3), .ord-lines.no-c4 tr > :nth-child(4), .ord-lines.no-c5 tr > :nth-child(5), .ord-lines.no-c6 tr > :nth-child(6), .ord-lines.no-c7 tr > :nth-child(7) { display: none; }
+.ord-lines td.q-lt { color: var(--danger); font-weight: 700; }
+.ord-lines td.q-gt { color: #1f5fa8; font-weight: 700; }
 @media (max-width: 640px) {
   .ord-lines { font-size: 14px; }
   .ord-lines th, .ord-lines td { padding: 7px 6px; }

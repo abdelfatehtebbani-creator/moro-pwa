@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.351', date: '2026-12-03',
+    ar: { news: ['جدول الطلبية: عمود «المحمَّل» (ما بقي بعد تعديل م. التوزيع على ما صرفته الأقسام). «المعتمد» يبقى ما اعتمده التوزيع قبل التجهيز. المعتمد والمصروف والمحمَّل: الأقل من المطلوب بالأحمر ▼ والأكبر بالأزرق ▲. والعمودان نفساهما في «عرض الطلبية» عند إنشاء رحلة.'] },
+    en: { news: ['Order lines: a “Loaded” column (what is left after distribution’s change to what the departments issued). “Approved” stays what distribution approved before the preparing. Approved, issued and loaded: below the ordered quantity red ▼, above it blue ▲. The same columns in “View order” when making a trip.'] } },
   { v: '0.9.350', date: '2026-12-03',
     ar: { news: ['الرحلات – رحلة جديدة: زر «عرض الطلبية» بجانب كل طلبية جاهزة، يعرض أصنافها مصنّفة حسب الأقسام: المطلوب والمعتمد والمسلَّم، وما يختلف عن المطلوب مميَّز (أقل بالأحمر ▼، أكثر بالأزرق ▲).'] },
     en: { news: ['Trips – New trip: “View order” beside each ready order shows its items by department: ordered, approved and handed, a quantity other than the ordered one marked (less red ▼, more blue ▲).'] } },

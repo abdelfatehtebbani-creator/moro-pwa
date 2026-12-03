@@ -31,6 +31,13 @@ let cleanup = null;
 
 /** The cashier ends the shift with the amount collected in it (before the shop is free for another cashier).
  *  Also from the button in the top bar, on every screen. True when the shift was ended. */
+// a quantity against what was ordered: less in red ▼, more in blue ▲ ('' shows nothing)
+const mk = (l, q, sq) => {
+  if (q === '' || q === null || q === undefined) return h('td.num', '');
+  const c = Number(q) === Number(l.qty) ? '' : Number(q) < Number(l.qty) ? 'lt' : 'gt';
+  return h('td', { class: 'num' + (c ? ' q-' + c : '') }, sq(q), c ? h('span', c === 'lt' ? ' ▼' : ' ▲') : null);
+};
+
 export async function endShift() {
   const res = await dialog((close) => {
     const amount = trackFilled(h('input.input.num#sh-amount', { type: 'number', step: 'any', min: 0, inputmode: 'decimal' }));
@@ -460,7 +467,7 @@ export async function render(root, name) {
   async function amend(o) {
     const rows = o.lines.filter((l) => l.item_id).map((l) => {
       const it = Data.items.get(l.item_id) || { name: l.item_id, unit: l.unit };
-      const was = l.approved_qty === '' ? l.qty : l.approved_qty;
+      const was = l.target_qty !== '' && l.target_qty !== undefined ? l.target_qty : l.approved_qty === '' ? l.qty : l.approved_qty;
       const inp = trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: r6(Number(was) / su(it).f) }));
       return { l, it, was: Number(was), inp };
     });
@@ -479,7 +486,7 @@ export async function render(root, name) {
     } }, '+ ' + t('order_amend_add'));
     const ok = await dialog((close) => [h('h3', t('order_amend'), ' · ', o.order_no, ' · ', h('bdi', shopName(o.shop_party_id))),
       h('small.muted', t('order_amend_help')),
-      h('div.table-wrap', h('table', h('tbody', rows.map((r) => h('tr', h('td.wrap', h('bdi', Data.nameOf(r.it)), r.l.handed_qty > 0 ? h('small.muted', ' · ' + t('issued') + ' ' + inSu(r.it, r.l.handed_qty)) : ''),
+      h('div.table-wrap', h('table', h('tbody', rows.map((r) => h('tr', h('td.wrap', h('bdi', Data.nameOf(r.it)), r.l.issued_qty > 0 ? h('small.muted', ' · ' + t('issued') + ' ' + inSu(r.it, r.l.issued_qty)) : ''),
         h('td.nowrap', r.inp, ' ', h('small', su(r.it).u))))))),
       h('h4', t('order_amend_add')), h('div.amend-add', pick.el, aq, addBtn), addList,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
@@ -549,7 +556,10 @@ export async function render(root, name) {
         h('small.muted', money(l.price) + ' QR' + (l.purchase === 'buy' ? ' (' + t('price_final') + ')' : l.dept === PURCHASE && !l.purchase ? ' (' + t('price_estimate') + ')' : '')), l.dept ? h('small.muted', ' · ' + (l.dept === PURCHASE ? t('route_purchase') : (Data.parties.get(l.dept) || {}).name || l.dept)) : '',
         ' ', photoButton(l.photos) || '', l.direct ? h('small.muted', ' · ' + t('direct_to_shop')) : '');
       return h('tr', h('td.wrap', label), h('td.num', sq(l.qty) + ' ' + (l.item_id ? su(it).u : it.unit || '')),
-        h('td.num', l.approved_qty === '' ? '' : sq(l.approved_qty)), h('td.num', l.handed_qty ? sq(l.handed_qty) : ''),
+        // approved, issued (handed by the departments) and loaded (after distribution's change): against what was ordered,
+        // less in red ▼, more in blue ▲
+        mk(l, l.approved_qty, sq), mk(l, l.issued_qty || l.handed_qty ? (l.issued_qty || l.handed_qty) : '', sq),
+        mk(l, (l.issued_qty || 0) !== (l.handed_qty || 0) ? l.handed_qty : '', sq),
         h('td', state, l.reason ? h('small.muted', ' ' + l.reason) : ''), h('td', inp || recv || (route && route.sel) || received));
     });
     const actions = h('div.form-actions');
@@ -666,10 +676,11 @@ export async function render(root, name) {
       o.mgr_note ? h('p.mgr-note', '📝 ', t('mgr_note'), ': ', o.mgr_note) : null,
       o.status === 'rejected' && o.reason ? h('p.err-text', t('order_rejected_why', { why: o.reason })) : null,
       // only the columns that have something in this order (a phone has no room for empty ones)
-      h('div.table-wrap', h('table.ord-lines' + (o.lines.some((l) => l.approved_qty !== '') ? '' : '.no-c3') + (o.lines.some((l) => l.handed_qty > 0) ? '' : '.no-c4')
-        + (approving || ['approved', 'ready'].includes(o.status) || o.lines.some((l) => l.reason) ? '' : '.no-c5')
-        + (approving || receiving || routing || reviewing || o.lines.some((l) => l.received_qty !== '' && l.received_qty !== undefined) ? '' : '.no-c6'),
-        h('thead', h('tr', h('th', t('item')), h('th', t('requested')), h('th', t('approved_qty')), h('th', t('issued')),
+      h('div.table-wrap', h('table.ord-lines' + (o.lines.some((l) => l.approved_qty !== '') ? '' : '.no-c3') + (o.lines.some((l) => l.issued_qty > 0 || l.handed_qty > 0) ? '' : '.no-c4')
+        + (o.lines.some((l) => (l.issued_qty || 0) !== (l.handed_qty || 0)) ? '' : '.no-c5')
+        + (approving || ['approved', 'ready'].includes(o.status) || o.lines.some((l) => l.reason) ? '' : '.no-c6')
+        + (approving || receiving || routing || reviewing || o.lines.some((l) => l.received_qty !== '' && l.received_qty !== undefined) ? '' : '.no-c7'),
+        h('thead', h('tr', h('th', t('item')), h('th', t('requested')), h('th', t('approved_qty')), h('th', t('issued')), h('th', t('loaded_qty')),
         h('th', ''), h('th', approving ? t('approved_qty') : receiving || o.status === 'received' || o.status === 'invoiced' ? t('received') : ''))), h('tbody', rows))),
       actions);
   }

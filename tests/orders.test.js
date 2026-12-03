@@ -887,7 +887,10 @@ test('distribution changes an approved order before the trip: a quantity, an add
   const r = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 6 }, { line_no: 2, qty: 0 }], add: [{ item_id: 'I0003', qty: 5 }] }, tok.dist);
   assert.equal(r.ok, true, JSON.stringify(r));
   const ls = r.data.order.lines;
-  assert.deepEqual(ls.map((l) => [l.item_id, l.approved_qty]), [['I0001', 6], ['I0002', 0], ['I0003', 5]]);
+  // flour was already handed: "approved" stays as distribution approved it (4), the new quantity is the line's target
+  assert.deepEqual(ls.map((l) => [l.item_id, l.approved_qty]), [['I0001', 4], ['I0002', 0], ['I0003', 5]]);
+  assert.equal(ls[0].target_qty, 6);
+  assert.equal(ls[0].issued_qty, 2);
   assert.ok(ls[2].added_by);
   const sl = g.rows('ShopOrderLines').filter((l) => l.order_id === o.order_id);
   assert.equal(Number(sl.find((l) => l.item_id === 'I0001').qty), 6);
