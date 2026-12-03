@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.356', date: '2026-12-03',
+    ar: { news: ['شجرة الصلاحيات: صلاحية السائق صار اسمها «رحلاتي (السائق): تأكيد التحميل والتسليم» تحت «الرحلات / رحلاتي».'] },
+    en: { news: ['Permissions tree: the driver’s permission is now named “My trips (driver): confirm loading and delivery” under “Trips / My trips”.'] } },
   { v: '0.9.355', date: '2026-12-03',
     ar: { news: ['الإعدادات العامة: «بداية يوم العمل» صار اسمه «نهاية يوم العمل» (الساعة التي ينتهي عندها يوم العمل بعد منتصف الليل). لا تغيير في العمل.'] },
     en: { news: ['General settings: “Start of the working day” is now “End of the working day” (the hour the working day ends after midnight). Nothing else changes.'] } },
