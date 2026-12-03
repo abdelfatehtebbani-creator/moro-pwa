@@ -42,7 +42,7 @@ var Finance = {
       var o = orders[x.order_id];
       if (x.short_decision !== 'lost' || !o || !inP(o.received_at)) return;
       var s = Repo.all('ShopOrderLines').filter(function (l) { return l.order_item_id === x.order_id + '-' + x.line_no; })[0] || {};
-      var q = Util.round((Number(s.handed_qty) || 0) - (Number(x.received_qty) || 0));
+      var q = Util.round(Util.round((Number(s.handed_qty) || 0) - (Number(s.returned_qty) || 0)) - (Number(x.received_qty) || 0));
       if (q > 0) lost.push({ date: String(o.received_at).slice(0, 10), shop_party_id: o.shop_party_id, item_id: x.item_id, description: x.description || '',
         qty: -q, unit: x.unit, reason: x.short_reason, note: x.short_note || '', ref: o.order_no });
     });

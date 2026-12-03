@@ -20,12 +20,12 @@ var Trips = {
         var o = Repo.find('Orders', 'order_id', s.order_id) || {};
         var n = (Repo.groupBy('OrderItems', 'order_id')[s.order_id] || []).filter(function (x) { return x.status !== 'removed'; }).length;
         // the load of this stop: what was handed to distribution for the order, for the driver to check
-        var load = (Repo.groupBy('ShopOrderLines', 'order_id')[s.order_id] || []).filter(function (l) { return Number(l.handed_qty) > 0 && l.direct !== true; })
+        var load = (Repo.groupBy('ShopOrderLines', 'order_id')[s.order_id] || []).filter(function (l) { return Util.round((Number(l.handed_qty) || 0) - (Number(l.returned_qty) || 0)) > 0 && l.direct !== true; })
           .map(function (l) {
             var it = Repo.find('Items', 'item_id', l.item_id) || {};
             // a department that works in a shop: picked up there
             var dept = Repo.find('Parties', 'party_id', it.dept || l.dept || '') || {};
-            return { item_id: l.item_id, name: l.description || it.name || l.item_id, name_ar: l.description ? '' : it.name_ar || '', qty: Number(l.handed_qty), unit: l.unit,
+            return { item_id: l.item_id, name: l.description || it.name || l.item_id, name_ar: l.description ? '' : it.name_ar || '', qty: Util.round((Number(l.handed_qty) || 0) - (Number(l.returned_qty) || 0)), unit: l.unit,
                      pickup: dept.at_shop || '' };
           });
         return { order_id: s.order_id, order_no: o.order_no, shop_party_id: o.shop_party_id, seq: Number(s.seq), lines: n, load: load,

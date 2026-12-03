@@ -2,6 +2,15 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.351', date: '2026-12-03',
+    ar: { news: ['جدول الطلبية: عمود «المحمَّل» (ما بقي بعد تعديل م. التوزيع على ما صرفته الأقسام). «المعتمد» يبقى ما اعتمده التوزيع قبل التجهيز. المعتمد والمصروف والمحمَّل: الأقل من المطلوب بالأحمر ▼ والأكبر بالأزرق ▲. والعمودان نفساهما في «عرض الطلبية» عند إنشاء رحلة.'] },
+    en: { news: ['Order lines: a “Loaded” column (what is left after distribution’s change to what the departments issued). “Approved” stays what distribution approved before the preparing. Approved, issued and loaded: below the ordered quantity red ▼, above it blue ▲. The same columns in “View order” when making a trip.'] } },
+  { v: '0.9.350', date: '2026-12-03',
+    ar: { news: ['الرحلات – رحلة جديدة: زر «عرض الطلبية» بجانب كل طلبية جاهزة، يعرض أصنافها مصنّفة حسب الأقسام: المطلوب والمعتمد والمسلَّم، وما يختلف عن المطلوب مميَّز (أقل بالأحمر ▼، أكثر بالأزرق ▲).'] },
+    en: { news: ['Trips – New trip: “View order” beside each ready order shows its items by department: ordered, approved and handed, a quantity other than the ordered one marked (less red ▼, more blue ▲).'] } },
+  { v: '0.9.349', date: '2026-12-03',
+    ar: { news: ['تعديل الطلبية (م. التوزيع): يمكن تخفيض الكمية تحت ما سُلّم. صنف المخازن (ومنها مخزن المنتجات النهائية) يعود زائده إلى مخزنه تلقائيًا كـ«لم تُرسل»، ومنتج القسم تُخفَّض كميته فقط. الكمية المخفّضة تُطرح من الحمولة والاستلام.'] },
+    en: { news: ['Changing an order (distribution): a quantity may go below what was handed. A store item (the final products store too) sends the extra back to its store as “not sent”; a department’s product is just lowered. What was lowered is taken off the load and the receipt.'] } },
   { v: '0.9.347', date: '2026-12-03',
     ar: { news: ['فروعي – الطلبيات: في تفاصيل الطلبية، كمية المرسَل والمستلَم الأقل من المطلوب بالأحمر ▼، والأكبر منه بالأزرق ▲.'] },
     en: { news: ['My branches – Orders: in an order’s lines, a sent or received quantity below the ordered one is red ▼, above it blue ▲.'] } },

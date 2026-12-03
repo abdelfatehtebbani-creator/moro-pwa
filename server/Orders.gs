@@ -51,7 +51,8 @@ var Orders = {
       var s = shop[o.order_id + '-' + x.line_no];
       var direct = !!(s && s.direct === true);
       return { line_no: Number(x.line_no), item_id: x.item_id, qty: Number(x.qty), unit: x.unit, approved_qty: x.approved_qty === '' ? '' : Number(x.approved_qty),
-        status: s ? s.status : x.status, handed_qty: s ? Number(s.handed_qty) || 0 : 0, reason: s ? s.reason : '',
+        status: s ? s.status : x.status, handed_qty: s ? Util.round((Number(s.handed_qty) || 0) - (Number(s.returned_qty) || 0)) : 0,
+        issued_qty: s ? Number(s.handed_qty) || 0 : 0, target_qty: s ? Number(s.qty) : '', reason: s ? s.reason : '',
         received_qty: x.received_qty === '' || x.received_qty === undefined ? '' : Number(x.received_qty), short_reason: x.short_reason || '', short_note: x.short_note || '',
         short_decision: x.short_decision || '', description: x.description || '', price: x.price === '' || x.price === undefined ? '' : Number(x.price),
         dept: x.dept || '', photos: String(x.photos || '').split(' ').filter(String), purchase: x.purchase || '', direct: direct, added_by: x.added_by || '' };
@@ -296,7 +297,11 @@ var Orders = {
         var q = Util.num(a.qty);
         Util.require(q !== null && q > 0, 'qty_invalid', a.item_id);
         var same = items.filter(function (x) { return x.item_id === a.item_id; })[0];
-        if (same) { var base = Number(same.line_no) in want ? want[Number(same.line_no)] : Number(same.approved_qty === '' ? same.qty : same.approved_qty); want[Number(same.line_no)] = Util.round(base + q); }
+        if (same) {
+          var ssl = Repo.find('ShopOrderLines', 'order_item_id', o.order_id + '-' + same.line_no);
+          var base = Number(same.line_no) in want ? want[Number(same.line_no)] : ssl ? Number(ssl.qty) : Number(same.approved_qty === '' ? same.qty : same.approved_qty);
+          want[Number(same.line_no)] = Util.round(base + q);
+        }
         else added.push({ item_id: String(a.item_id), qty: Util.round(q) });
       });
       items.forEach(function (x) {
@@ -306,12 +311,33 @@ var Orders = {
         q = Util.round(q);
         var oid = o.order_id + '-' + x.line_no;
         var sl = Repo.find('ShopOrderLines', 'order_item_id', oid);
-        var was = Number(x.approved_qty === '' ? x.qty : x.approved_qty);
+        var was = sl ? Number(sl.qty) : Number(x.approved_qty === '' ? x.qty : x.approved_qty);
         if (q === was) return;
+        var issued = sl ? Number(sl.handed_qty) || 0 : 0;
         var handed = sl ? Util.round((Number(sl.handed_qty) || 0) - (Number(sl.returned_qty) || 0)) : 0;
-        Util.require(q >= handed, 'qty_below_handed', String(handed));
+        if (q < handed) {
+          // a store's item (the final products store too): the extra goes back to it as "not sent";
+          // a department's product: lowered, nothing goes back to a stock (the user's decision, 2026-12-03)
+          var it = Repo.find('Items', 'item_id', x.item_id);
+          var back = Util.round(handed - q);
+          if (it && Stores.of(it) === 'FINAL' && it.dept) {
+            Repo.update('ShopOrderLines', 'line_id', sl.line_id, { returned_qty: Util.round((Number(sl.returned_qty) || 0) + back), reason: 'خفّضه التوزيع', updated_at: now });
+            Audit.log(session.user_id, 'shop_line_lowered', 'ShopOrderLines', sl.line_id, null, { qty: back, order: o.order_id });
+          } else {
+          var sv = Movements.save(session, { movements: [{ client_id: (p.client_id || o.order_id + '-' + now) + '-' + sl.line_id + '-amend', kind: 'DEPT_RETURN',
+            date: Util.today(), party_id: sl.shop_party_id, item_id: sl.item_id, qty: back, unit: sl.unit,
+            purpose: 'Not sent: changed by distribution (' + (o.order_no || o.order_id) + ')' }] }, null, '_checked');
+          if (!sv.saved[0].duplicate) {
+            Repo.update('ShopOrderLines', 'line_id', sl.line_id, { returned_qty: Util.round((Number(sl.returned_qty) || 0) + back),
+              reason: 'خفّضه التوزيع', movement_ids: String(sl.movement_ids || '').split(' ').filter(String).concat([sv.saved[0].movement_id]).join(' '), updated_at: now });
+            Audit.log(session.user_id, 'shop_line_return', 'ShopOrderLines', sl.line_id, null, { qty: back, reason: 'changed_by_distribution', order: o.order_id });
+          }
+          }
+          sl = Repo.find('ShopOrderLines', 'line_id', sl.line_id);
+          handed = Util.round((Number(sl.handed_qty) || 0) - (Number(sl.returned_qty) || 0));
+        }
         Repo.updateWhere('OrderItems', function (r) { return r.order_id === o.order_id && Number(r.line_no) === Number(x.line_no); },
-          { approved_qty: q, status: q > 0 ? 'open' : 'removed' });
+          issued > 0 ? { status: q > 0 ? 'open' : 'removed' } : { approved_qty: q, status: q > 0 ? 'open' : 'removed' });
         if (sl) {
           var left = Util.round(q - (Number(sl.handed_qty) || 0) + (Number(sl.returned_qty) || 0));
           var st = left > 0 ? ((Number(sl.handed_qty) || 0) > 0 ? 'partial' : 'open') : (handed > 0 ? 'handed' : 'cancelled');
