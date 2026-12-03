@@ -1356,6 +1356,9 @@ html, body { max-width: 100%; overflow-x: clip; }
   .dist-inv .di-table tr { break-inside: avoid; }
   .dist-inv .di-code { width: 52pt; }
   .dist-inv .di-c { text-align: center; width: 52pt; }
+  .dist-inv .di-total { margin: 8pt 0 0 auto; border-collapse: collapse; min-width: 180pt; }
+  .dist-inv .di-total th, .dist-inv .di-total td { border: 2px solid #333; padding: 4pt 10pt; font-size: 12pt; }
+  .dist-inv .di-total td { text-align: right; font-weight: 700; }
   .dist-inv .di-group td { background: #d9d9d9 !important; font-weight: 700; text-align: center; }
   .dist-inv .di-signs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20pt; margin-top: 22pt; text-align: center; }
   .dist-inv .di-signs > div { border-top: 1px solid #333; padding-top: 4pt; margin-top: 30pt; }

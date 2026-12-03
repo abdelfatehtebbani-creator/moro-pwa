@@ -21,21 +21,33 @@ function invGroup(l) {
   if (Data.storeOf(it) === 'FINAL' && it.dept) { const p = Data.parties.get(it.dept); const n = secParts(p ? p.name : it.dept); return { k: '1|' + n.en, en: n.en.toUpperCase(), ar: n.ar }; }
   return { k: '0', en: 'STORE', ar: 'المستودع' };
 }
-export function printDistInvoice(trip, driverName, shopName) {
+export async function printDistInvoice(trip, driverName, shopName) {
   const stops = trip.stops.filter((s) => (s.load || []).length);
   if (!stops.length) { toast(t('dinv_empty'), 'err'); return; }
+  // the unit price and the amount, only on the invoices of the shops set to show them (Parties)
+  let prices = {};
+  try { prices = await call('trips.prices', { trip_id: trip.trip_id }) || {}; } catch { prices = {}; }
+  const r2 = (n) => Math.round(n * 100) / 100;
   const pages = stops.map((s, si) => {
+    const priced = !!prices[s.order_id];
+    let total = 0;
     const lines = s.load.map((l) => {
       const it = l.item_id ? Data.items.get(l.item_id) || {} : {};
       // in the unit the storekeeper set for the item (BOX = 12 PC)
       const [q, u] = l.item_id && it.item_id ? Data.inStoreUnit(it, l.qty) : [l.qty, l.unit || it.unit || ''];
-      return { code: l.item_id || '', en: it.name || l.name, ar: it.name_ar || l.name_ar || '', unit: u, qty: q, group: invGroup(l) };
+      const p = priced && l.item_id ? prices[s.order_id][l.item_id] : undefined;
+      const f = l.item_id && it.item_id ? Data.storeUnit(it).f : 1;
+      const amount = p === undefined ? '' : r2(p * l.qty);
+      if (amount !== '') total = r2(total + amount);
+      return { code: l.item_id || '', en: it.name || l.name, ar: it.name_ar || l.name_ar || '', unit: u, qty: q, group: invGroup(l),
+        price: p === undefined ? '' : r2(p * f), amount };
     }).sort((a, b) => a.group.k.localeCompare(b.group.k) || a.en.localeCompare(b.en));
     const rows = [];
     let last = null;
     lines.forEach((l) => {
-      if (l.group.k !== last) { last = l.group.k; rows.push(h('tr.di-group', h('td', { colspan: 2 }, l.group.en), h('td', { colspan: 3, dir: 'rtl' }, l.group.ar))); }
-      rows.push(h('tr', h('td.di-code', l.code), h('td', l.en), h('td', { dir: 'rtl' }, l.ar), h('td.di-c', l.unit), h('td.di-c', fmtNum(l.qty))));
+      if (l.group.k !== last) { last = l.group.k; rows.push(h('tr.di-group', h('td', { colspan: 2 }, l.group.en), h('td', { colspan: priced ? 5 : 3, dir: 'rtl' }, l.group.ar))); }
+      rows.push(h('tr', h('td.di-code', l.code), h('td', l.en), h('td', { dir: 'rtl' }, l.ar), h('td.di-c', l.unit), h('td.di-c', fmtNum(l.qty)),
+        priced ? h('td.di-c', l.price === '' ? '' : fmtNum(l.price)) : null, priced ? h('td.di-c', l.amount === '' ? '' : fmtNum(l.amount)) : null));
     });
     const date = s.delivery_date || String(trip.created_at || '').slice(0, 10);
     return h('div.di-page',
@@ -44,7 +56,9 @@ export function printDistInvoice(trip, driverName, shopName) {
         h('div.di-page-no', 'Page ' + (si + 1) + ' of ' + stops.length, h('br'), new Date().toLocaleString('en-GB'))),
       h('div.di-meta', h('div', h('b', 'Date : '), fmtDate(date)), h('div', h('b', 'No. : '), s.order_no),
         h('div', h('b', 'Trip : '), trip.trip_id), h('div', h('b', 'Driver : '), driverName, trip.vehicle ? ' · ' + trip.vehicle : '')),
-      h('table.di-table', h('thead', h('tr', h('th', 'CODE'), h('th', 'ENGLISH'), h('th', { dir: 'rtl' }, 'العربية'), h('th', 'UNIT'), h('th', 'QTY'))), h('tbody', rows)),
+      h('table.di-table', h('thead', h('tr', h('th', 'CODE'), h('th', 'ENGLISH'), h('th', { dir: 'rtl' }, 'العربية'), h('th', 'UNIT'), h('th', 'QTY'),
+        priced ? h('th', 'UNIT PRICE') : null, priced ? h('th', 'TOTAL AMOUNT') : null)), h('tbody', rows)),
+      priced ? h('table.di-total', h('tr', h('th', 'TOTAL'), h('td', fmtNum(total)))) : null,
       h('div.di-signs', h('div', "Distribution Manager's Signature", h('br'), 'توقيع مسؤول التوزيع'), h('div', "Driver's sign", h('br'), 'توقيع السائق'),
         h('div', "Receiver's sign", h('br'), 'توقيع المستلم')));
   });

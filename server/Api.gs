@@ -192,6 +192,7 @@ var ROUTES = {
   'trips.list':       function (s, p) { return Trips.list(s, p); },
   'trips.drivers':    function () { return Trips.drivers(); },
   'trips.save':       function (s, p) { return Trips.save(s, p); },
+  'trips.prices':     function (s, p) { return Trips.invoicePrices(s, p); },
   'trips.direct':     function (s, p) { return Trips.direct(s, p); },
   'trips.cancel':     function (s, p) { return Trips.cancel(s, p); },
   'trips.load':       function (s, p) { return Trips.confirm(s, p, 'load'); },

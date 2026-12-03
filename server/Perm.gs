@@ -113,7 +113,7 @@ var CAPS = (function () {
     'loading.note':      ['nav.loading', 'loading.list', 'loading.note'],
     'loading.mark':      ['nav.loading', 'loading.list', 'loading.mark'],
     'loading.reply':     ['nav.loading', 'loading.list', 'loading.reply'],
-    'trips.manage':      ['nav.trips', 'trips.list', 'trips.drivers', 'trips.save', 'trips.cancel', 'orders.list', 'trips.map'],
+    'trips.manage':      ['nav.trips', 'trips.list', 'trips.drivers', 'trips.save', 'trips.prices', 'trips.cancel', 'orders.list', 'trips.map'],
     // the vehicles: the car park manager follows them (map, list, records, problems); the driver records on theirs
     'fleet.manage':      ['nav.fleet', 'fleet.list', 'fleet.close', 'vehicles.save', 'trips.map'],
     'fleet.log':         ['nav.fleet', 'fleet.mine', 'fleet.add', 'online.where'],

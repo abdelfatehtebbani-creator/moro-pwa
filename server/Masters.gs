@@ -213,7 +213,7 @@ var Masters = {
         var n = 0;
         Repo.column('Parties', 'party_id').forEach(function (id) { n = Math.max(n, Number(String(id).slice(1)) || 0); });
         var party = { party_id: 'P' + Util.pad(n + 1, 3), name: name, kind: p.kind, active: true, producing: p.kind === 'section' && p.producing === true,
-                      at_shop: p.kind === 'section' ? Masters.atShop(p.at_shop) : '' };
+                      at_shop: p.kind === 'section' ? Masters.atShop(p.at_shop) : '', inv_prices: p.kind === 'shop' && p.inv_prices === true };
         PARTY_CONTACT.forEach(function (c) { if (p[c] !== undefined) party[c] = Util.clean(p[c]); });
         Repo.append('Parties', [party]);
         Audit.log(session.user_id, 'party_create', 'Parties', party.party_id, null, party);
@@ -243,6 +243,11 @@ var Masters = {
       if (p.at_shop !== undefined && cur.kind === 'section' && String(p.at_shop || '') !== String(cur.at_shop || '')) {
         Perm.require(session, 'rename.parties');
         ch.at_shop = Masters.atShop(p.at_shop);
+      }
+      // a shop whose loading invoice (given to the driver) shows the unit price and the amount
+      if (p.inv_prices !== undefined && (p.kind || cur.kind) === 'shop' && (p.inv_prices === true) !== (cur.inv_prices === true)) {
+        Perm.require(session, 'rename.parties');
+        ch.inv_prices = p.inv_prices === true;
       }
       // a supplier's contact details (printed on the LPO): whoever may add suppliers keeps them up to date
       PARTY_CONTACT.forEach(function (c) { if (p[c] !== undefined && Util.clean(p[c]) !== String(cur[c] || '')) ch[c] = Util.clean(p[c]); });

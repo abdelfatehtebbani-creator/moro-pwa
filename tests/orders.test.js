@@ -901,3 +901,18 @@ test('distribution changes an approved order before the trip: a quantity, an add
   const r2 = g.api('orders.amend', { order_id: o.order_id, add: [{ item_id: 'I0003', qty: 1 }] }, tok.dist);
   assert.equal(r2.data.order.lines.find((l) => l.item_id === 'I0003').approved_qty, 6);
 });
+
+test('loading invoice prices: only for the shops set to show them; the admin sets it on the shop', () => {
+  const { g, tok } = env();
+  g.run("Repo.updateWhere('Items', function (i) { return i.item_id === 'I0002'; }, { final_price: 25 }); Repo.flush()");
+  assert.equal(g.api('parties.save', { party_id: 'P002', name: 'Shop A', kind: 'shop', inv_prices: true }, tok.admin).ok, true);
+  assert.equal(g.rows('Parties').find((p) => p.party_id === 'P002').inv_prices, true);
+  g.seed('Orders', [{ order_id: 'OA', order_no: 'O1', shop_party_id: 'P002', status: 'in_trip' }, { order_id: 'OB', order_no: 'O2', shop_party_id: 'P003', status: 'in_trip' }]);
+  g.seed('ShopOrderLines', [{ line_id: 'SL1', order_id: 'OA', item_id: 'I0002', qty: 2, handed_qty: 2 }, { line_id: 'SL2', order_id: 'OB', item_id: 'I0002', qty: 1, handed_qty: 1 }]);
+  g.seed('Trips', [{ trip_id: 'T1', driver_id: 'x', status: 'open' }]);
+  g.seed('TripStops', [{ trip_id: 'T1', order_id: 'OA', seq: 1 }, { trip_id: 'T1', order_id: 'OB', seq: 2 }]);
+  const r = g.api('trips.prices', { trip_id: 'T1' }, tok.dist);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.data, { OA: { I0002: 25 } });
+  assert.equal(g.api('trips.prices', { trip_id: 'T1' }, tok.cashier).error.code, 'forbidden');
+});

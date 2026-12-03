@@ -470,7 +470,10 @@ function parties(body, isAdmin) {
       [...Data.parties.values()].filter((x) => x.kind === 'shop' && x.active === true).sort((a, b) => a.name.localeCompare(b.name)).map((x) => h('option', { value: x.party_id }, x.name)));
     atShop.value = p ? p.at_shop || '' : '';
     const producingBox = h('div', h('label.check', producing, ' ', t('dept_producing')), field(t('dept_at'), atShop), h('small.muted', t('dept_at_help')));
-    const showContact = () => { contactBox.hidden = kind.value !== 'supplier'; producingBox.hidden = kind.value !== 'section'; };
+    // a shop: its loading invoice (printed by distribution for the driver) shows the unit price and the amount
+    const invPrices = h('input#e-pinvprices', { type: 'checkbox', checked: !!(p && p.inv_prices === true), disabled: p && !isAdmin });
+    const shopBox = h('div', h('label.check', invPrices, ' ', t('shop_inv_prices')), h('small.muted', t('shop_inv_prices_help')));
+    const showContact = () => { contactBox.hidden = kind.value !== 'supplier'; producingBox.hidden = kind.value !== 'section'; shopBox.hidden = kind.value !== 'shop'; };
     kind.addEventListener('change', showContact);
     showContact();
     const err = h('p.err-text', '');
@@ -480,10 +483,11 @@ function parties(body, isAdmin) {
       if (p) { pl.party_id = p.party_id; pl.active = active.checked; }
       if (kind.value === 'supplier') Object.entries(contact).forEach(([c, el]) => { pl[c] = el.value; });
       if (kind.value === 'section') { pl.producing = producing.checked; pl.at_shop = atShop.value; }
+      if (kind.value === 'shop') pl.inv_prices = invPrices.checked;
       save('parties.save', pl, close, err);
     };
     return [h('h3', p ? t('edit_party') : t('new_party')), field(t('name'), name), field(t('kind'), kind),
-      h('label.check', active, ' ', t('active')), producingBox, contactBox, err,
+      h('label.check', active, ' ', t('active')), producingBox, shopBox, contactBox, err,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('save')))];
   }).then((r) => { if (r) fill(); });
   search.addEventListener('input', fill);
