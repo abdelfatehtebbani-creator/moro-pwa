@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.350', date: '2026-12-03',
+    ar: { news: ['الرحلات – رحلة جديدة: زر «عرض الطلبية» بجانب كل طلبية جاهزة، يعرض أصنافها مصنّفة حسب الأقسام: المطلوب والمعتمد والمسلَّم، وما يختلف عن المطلوب مميَّز (أقل بالأحمر ▼، أكثر بالأزرق ▲).'] },
+    en: { news: ['Trips – New trip: “View order” beside each ready order shows its items by department: ordered, approved and handed, a quantity other than the ordered one marked (less red ▼, more blue ▲).'] } },
   { v: '0.9.349', date: '2026-12-03',
     ar: { news: ['تعديل الطلبية (م. التوزيع): يمكن تخفيض الكمية تحت ما سُلّم. صنف المخازن (ومنها مخزن المنتجات النهائية) يعود زائده إلى مخزنه تلقائيًا كـ«لم تُرسل»، ومنتج القسم تُخفَّض كميته فقط. الكمية المخفّضة تُطرح من الحمولة والاستلام.'] },
     en: { news: ['Changing an order (distribution): a quantity may go below what was handed. A store item (the final products store too) sends the extra back to its store as “not sent”; a department’s product is just lowered. What was lowered is taken off the load and the receipt.'] } },
