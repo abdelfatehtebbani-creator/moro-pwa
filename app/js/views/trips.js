@@ -86,6 +86,26 @@ export async function render(root) {
       if (changed || (!cached && quiet !== true)) build(ready, drivers);
     } catch (e) { if (!lastNew) newBox.replaceChildren(h('div.card', h('p.empty', errText(e)))); }
   }
+  // an order seen before it goes in a trip: its lines by department, ordered / approved / handed;
+  // a quantity other than the one ordered is marked (less red ▼, more blue ▲)
+  const orderView = (o) => {
+    const su = (l, q) => { if (q === '' || q === null || q === undefined) return '—'; const it = l.item_id ? Data.items.get(l.item_id) : null; const [v, u] = it ? Data.inStoreUnit(it, q) : [q, l.unit || '']; return fmtNum(v) + ' ' + u; };
+    const cell = (l, q) => { const c = q === '' || q === null || q === undefined || Number(q) === Number(l.qty) ? '' : Number(q) < Number(l.qty) ? 'lt' : 'gt';
+      return h('td', { class: 'num' + (c ? ' br-' + c : '') }, su(l, q), c ? h('span', c === 'lt' ? ' ▼' : ' ▲') : null); };
+    const body = [];
+    let last = null;
+    o.lines.map((l) => ({ l, g: loadGroup(l), n: l.item_id ? itemName(l) : l.description || '' }))
+      .sort((a, b) => a.g.k.localeCompare(b.g.k) || a.n.localeCompare(b.n)).forEach(({ l, g, n }) => {
+        if (g.k !== last) { last = g.k; body.push(h('tr.ld-group', h('td', { colspan: 4 }, g.label))); }
+        body.push(h('tr', { class: l.status === 'removed' ? 'muted' : '' }, h('td.wrap', h('bdi', n), l.added_by ? h('small.muted', ' · ' + t('added_by_dist')) : null),
+          h('td.num', su(l, l.qty)), cell(l, l.status === 'removed' ? 0 : l.approved_qty), cell(l, l.handed_qty)));
+      });
+    dialog((close) => [h('h3', o.order_no, ' · ', h('bdi', shopName(o.shop_party_id))),
+      o.created_by_name ? h('small.muted', t('br_ordered_by') + ': ', h('bdi', o.created_by_name)) : null,
+      h('div.table-wrap', h('table.table.br-lines', h('thead', h('tr', h('th', t('item')), h('th.num', t('br_ordered')), h('th.num', t('approved_qty')), h('th.num', t('br_sent_qty')))),
+        h('tbody', body))),
+      h('div.actions', h('button.btn', { type: 'button', onclick: () => close() }, t('close')))]);
+  };
   function build(readyAll, drivers) {
     const going = inTrip();
     // a branch's order (made in Salwa) is sent by the branch itself
@@ -100,7 +120,8 @@ export async function render(root) {
       return h('label.check.trip-row', { class: o.kind === 'special' ? 'trip-special' : '' }, cb, h('b.num', i >= 0 ? String(i + 1) : ''),
         h('div.trip-row-main',
           h('div', o.kind === 'special' ? h('span.pill.low', t(atCustomer ? 'special_at_customer' : 'special_at_shop')) : null, ' ', h('bdi', shopName(o.shop_party_id)),
-            h('small.muted', ' ' + o.order_no + ' · ' + t('lines_n', { n: o.lines.filter((l) => l.status !== 'removed').length }))),
+            h('small.muted', ' ' + o.order_no + ' · ' + t('lines_n', { n: o.lines.filter((l) => l.status !== 'removed').length })),
+            ' ', h('button.btn.secondary.small.trip-view', { type: 'button', onclick: (e) => { e.preventDefault(); e.stopPropagation(); orderView(o); } }, t('order_show'))),
           o.kind === 'special'
             ? h('small', '⏰ ', h('b.num', fmtDate(o.delivery_date) + ' ' + (o.delivery_time || '')),
               atCustomer ? h('span', ' · 👤 ', h('bdi', o.customer_name), ' · 📍 ', h('bdi', String(o.address || '').replace(/https?:\/\/\S+/, '').trim() || t('map_open'))) : '')
