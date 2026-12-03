@@ -856,8 +856,9 @@ tr.send-group th { text-align: start; background: var(--teal-soft, #e6f4f1); pad
 .br-lines { width: 100%; font-size: 13px; }
 .br-lines td, .br-lines th { padding: 4px 6px; }
 .br-lines td.wrap { min-width: 100px; word-break: break-word; }
-.br-lines tr.br-short td { background: #fdecea; color: var(--danger); font-weight: 600; }
-.br-short-mark { color: var(--danger); }
+.br-lines tr.br-short td:first-child { color: var(--danger); font-weight: 600; }
+.br-lines td.br-lt { background: #fdecea; color: var(--danger); font-weight: 700; }
+.br-lines td.br-gt { background: #e3effd; color: #1f5fa8; font-weight: 700; }
 .fu-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
 .fu-chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 .fu-chip b { color: var(--teal); }
