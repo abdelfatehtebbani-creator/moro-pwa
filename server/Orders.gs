@@ -311,10 +311,13 @@ var Orders = {
         var handed = sl ? Util.round((Number(sl.handed_qty) || 0) - (Number(sl.returned_qty) || 0)) : 0;
         if (q < handed) {
           // a store's item (the final products store too): the extra goes back to it as "not sent";
-          // a department's product: not below what it handed
+          // a department's product: lowered, nothing goes back to a stock (the user's decision, 2026-12-03)
           var it = Repo.find('Items', 'item_id', x.item_id);
-          Util.require(it && !(Stores.of(it) === 'FINAL' && it.dept), 'qty_below_handed', String(handed));
           var back = Util.round(handed - q);
+          if (it && Stores.of(it) === 'FINAL' && it.dept) {
+            Repo.update('ShopOrderLines', 'line_id', sl.line_id, { returned_qty: Util.round((Number(sl.returned_qty) || 0) + back), reason: 'خفّضه التوزيع', updated_at: now });
+            Audit.log(session.user_id, 'shop_line_lowered', 'ShopOrderLines', sl.line_id, null, { qty: back, order: o.order_id });
+          } else {
           var sv = Movements.save(session, { movements: [{ client_id: (p.client_id || o.order_id + '-' + now) + '-' + sl.line_id + '-amend', kind: 'DEPT_RETURN',
             date: Util.today(), party_id: sl.shop_party_id, item_id: sl.item_id, qty: back, unit: sl.unit,
             purpose: 'Not sent: changed by distribution (' + (o.order_no || o.order_id) + ')' }] }, null, '_checked');
@@ -322,6 +325,7 @@ var Orders = {
             Repo.update('ShopOrderLines', 'line_id', sl.line_id, { returned_qty: Util.round((Number(sl.returned_qty) || 0) + back),
               reason: 'خفّضه التوزيع', movement_ids: String(sl.movement_ids || '').split(' ').filter(String).concat([sv.saved[0].movement_id]).join(' '), updated_at: now });
             Audit.log(session.user_id, 'shop_line_return', 'ShopOrderLines', sl.line_id, null, { qty: back, reason: 'changed_by_distribution', order: o.order_id });
+          }
           }
           sl = Repo.find('ShopOrderLines', 'line_id', sl.line_id);
           handed = Util.round((Number(sl.handed_qty) || 0) - (Number(sl.returned_qty) || 0));
