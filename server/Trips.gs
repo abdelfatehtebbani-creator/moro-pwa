@@ -46,6 +46,38 @@ var Trips = {
     return out;
   },
 
+  /**
+   * Distribution: the prices for the loading invoices of a trip, only for the shops set to show them
+   * (the price of the shop invoice: final price for products, last purchase for store items; per stock unit).
+   * p: {trip_id} -> {order_id: {item_id: price}}, with missing: {order_id: [item names]} (items without a price)
+   */
+  invoicePrices: function (session, p) {
+    var t = Repo.find('Trips', 'trip_id', p && p.trip_id);
+    Util.require(t, 'not_found');
+    var out = {}, want = [];
+    Repo.all('TripStops').forEach(function (s) {
+      if (s.trip_id !== t.trip_id) return;
+      var o = Repo.find('Orders', 'order_id', s.order_id) || {};
+      var shop = Repo.find('Parties', 'party_id', o.shop_party_id) || {};
+      if (shop.inv_prices !== true) return;
+      out[s.order_id] = {};
+      (Repo.groupBy('ShopOrderLines', 'order_id')[s.order_id] || []).forEach(function (l) { if (l.item_id) want.push(l.item_id); });
+    });
+    if (!want.length) return { prices: out, missing: {} };
+    var costs = Invoices.lastCosts(want), missing = {};
+    Object.keys(out).forEach(function (oid) {
+      (Repo.groupBy('ShopOrderLines', 'order_id')[oid] || []).forEach(function (l) {
+        // only what goes on the invoice: what is loaded for the shop
+        if (!l.item_id || !(Util.round((Number(l.handed_qty) || 0) - (Number(l.returned_qty) || 0)) > 0) || l.direct === true) return;
+        var item = Repo.find('Items', 'item_id', l.item_id) || { item_id: l.item_id };
+        var pr = Invoices.priceOf(item, costs);
+        if (pr !== null) out[oid][l.item_id] = pr;
+        else (missing[oid] = missing[oid] || []).push(item.name || l.item_id);
+      });
+    });
+    return { prices: out, missing: missing };
+  },
+
   /** Distribution: every trip (p.open: not completed); the driver: theirs. */
   list: function (session, p) {
     p = p || {};

@@ -113,7 +113,7 @@ var CAPS = (function () {
     'loading.note':      ['nav.loading', 'loading.list', 'loading.note'],
     'loading.mark':      ['nav.loading', 'loading.list', 'loading.mark'],
     'loading.reply':     ['nav.loading', 'loading.list', 'loading.reply'],
-    'trips.manage':      ['nav.trips', 'trips.list', 'trips.drivers', 'trips.save', 'trips.cancel', 'orders.list', 'trips.map'],
+    'trips.manage':      ['nav.trips', 'trips.list', 'trips.drivers', 'trips.save', 'trips.prices', 'trips.cancel', 'orders.list', 'trips.map'],
     // the vehicles: the car park manager follows them (map, list, records, problems); the driver records on theirs
     'fleet.manage':      ['nav.fleet', 'fleet.list', 'fleet.close', 'vehicles.save', 'trips.map'],
     'fleet.log':         ['nav.fleet', 'fleet.mine', 'fleet.add', 'online.where'],
@@ -202,7 +202,7 @@ var CAPS = (function () {
     'maint.manage':      ['nav.maint', 'maint.places', 'maint.create', 'maint.list', 'maint.confirm', 'maint.act', 'maint.askMoney', 'maint.expense', 'maint.saveAsset', 'maint.setFaults', 'maint.manage'],
     'maint.money':       ['nav.maint', 'maint.list', 'maint.money', 'maint.places'],
     'maint.view':        ['nav.maint', 'maint.list', 'maint.places', 'maint.view'],
-    'users.manage':      ['nav.users', 'users.list', 'users.save', 'audit.list', 'kiosk.enable', 'kiosk.reset', 'kiosk.off', 'vehicles.save', 'workers.import', 'workers.summary', 'workers.save', 'workers.remove', 'settings.idle', 'settings.recipeStock', 'settings.issueDirect', 'settings.hrLive', 'settings.myfilesUrl', 'admin.export', 'admin.exportTables', 'admin.fixDiv', 'settings.close', 'sales.setChannels', 'orders.setFollowHours'],
+    'users.manage':      ['nav.users', 'users.list', 'users.save', 'audit.list', 'kiosk.enable', 'kiosk.reset', 'kiosk.off', 'vehicles.save', 'workers.import', 'workers.summary', 'workers.save', 'workers.remove', 'settings.idle', 'settings.dayStart', 'settings.recipeStock', 'settings.issueDirect', 'settings.hrLive', 'settings.myfilesUrl', 'admin.export', 'admin.exportTables', 'admin.fixDiv', 'settings.close', 'sales.setChannels', 'orders.setFollowHours'],
     'prices.see':        ['see_prices']
   };
   // the fast-moving and sensitive reports each keep a personal list of items: their tick opens editing it

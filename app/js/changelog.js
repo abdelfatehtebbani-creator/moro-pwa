@@ -2,6 +2,15 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.354', date: '2026-12-03',
+    ar: { news: ['تاريخ تسليم الطلبية العادية: النوبة التي تُفتح بعد منتصف الليل وقبل الساعة 05:00 تُحسب من اليوم السابق، فتكون الطلبية لصباح اليوم نفسه. ساعة بداية اليوم إعداد يغيّره المدير (المستخدمون – الإعدادات العامة).'] },
+    en: { news: ['Normal order delivery date: a shift opened after midnight and before 05:00 belongs to the day before, so the order is for that same morning. The hour the day starts is an admin setting (Users – General settings).'] } },
+  { v: '0.9.353', date: '2026-12-03',
+    ar: { news: ['فاتورة التحميل بالأسعار: إن كان فيها صنف بلا سعر لا تُطبع، وتظهر قائمة هذه الأصناف ليُضاف سعرها من «المواد والموردون – المواد». صنف المخزن صار له «سعر البيع للمحلات» يُستعمل إن لم يكن له شراء بعد.'] },
+    en: { news: ['Loading invoice with prices: with an item without a price it is not printed; those items are listed so their price is set in Items & suppliers – Items. A store item has a “Sale price for shops”, used when it has no purchase yet.'] } },
+  { v: '0.9.352', date: '2026-12-03',
+    ar: { news: ['فاتورة التحميل (يطبعها م. التوزيع للسائق): عمودا UNIT PRICE وTOTAL AMOUNT والمجموع، لكن فقط للمحلات المفعّل فيها «فاتورة التحميل بالأسعار» (المواد والموردون – الجهات، المحل). السعر سعر فاتورة المحل: السعر النهائي للمنتجات، وآخر شراء لأصناف المخازن.'] },
+    en: { news: ['Loading invoice (printed by distribution for the driver): UNIT PRICE, TOTAL AMOUNT and the total, only for the shops with “Loading invoice with prices” ticked (Items & suppliers – Parties, the shop). The price is the shop invoice’s: final price for products, last purchase for store items.'] } },
   { v: '0.9.351', date: '2026-12-03',
     ar: { news: ['جدول الطلبية: عمود «المحمَّل» (ما بقي بعد تعديل م. التوزيع على ما صرفته الأقسام). «المعتمد» يبقى ما اعتمده التوزيع قبل التجهيز. المعتمد والمصروف والمحمَّل: الأقل من المطلوب بالأحمر ▼ والأكبر بالأزرق ▲. والعمودان نفساهما في «عرض الطلبية» عند إنشاء رحلة.'] },
     en: { news: ['Order lines: a “Loaded” column (what is left after distribution’s change to what the departments issued). “Approved” stays what distribution approved before the preparing. Approved, issued and loaded: below the ordered quantity red ▼, above it blue ▲. The same columns in “View order” when making a trip.'] } },
