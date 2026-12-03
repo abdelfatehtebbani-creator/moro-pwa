@@ -868,8 +868,18 @@ test('distribution changes an approved order before the trip: a quantity, an add
   // two bags of flour handed: the line may not go below 2
   const flour = g.api('shop.list', {}, tok.store).data.find((l) => l.item_id === 'I0001');
   g.api('shop.hand', { date: '2026-11-01', client_id: 'amh', lines: [{ line_id: flour.line_id, qty: 2 }] }, tok.store);
+  // a department's product may not go below what the department handed
+  g.run("Repo.updateWhere('ShopOrderLines', function (l) { return l.item_id === 'I0002'; }, { handed_qty: 2, status: 'partial' }); Repo.flush()");
+  assert.equal(g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 2, qty: 1 }] }, tok.dist).error.code, 'qty_below_handed');
+  g.run("Repo.updateWhere('ShopOrderLines', function (l) { return l.item_id === 'I0002'; }, { handed_qty: 0, status: 'open' }); Repo.flush()");
+  // a store's item lowered below what was handed: the extra (1 bag) goes back to the store as "not sent"
   const low = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 1 }] }, tok.dist);
-  assert.equal(low.error.code, 'qty_below_handed');
+  assert.equal(low.ok, true, JSON.stringify(low));
+  const fl = g.rows('ShopOrderLines').find((l) => l.item_id === 'I0001' && l.order_id === o.order_id);
+  assert.equal(Number(fl.returned_qty), 1);
+  assert.equal(fl.status, 'handed');
+  assert.equal(low.data.order.lines[0].handed_qty, 1);
+  assert.equal(g.rows('Movements').filter((m) => m.kind === 'DEPT_RETURN' && m.item_id === 'I0001').length, 1);
   // flour up to 6, the baklava line removed, sugar added (to the dry store, marked as added by distribution)
   const r = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 6 }, { line_no: 2, qty: 0 }], add: [{ item_id: 'I0003', qty: 5 }] }, tok.dist);
   assert.equal(r.ok, true, JSON.stringify(r));

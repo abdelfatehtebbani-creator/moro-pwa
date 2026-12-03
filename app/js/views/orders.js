@@ -484,7 +484,9 @@ export async function render(root, name) {
       h('h4', t('order_amend_add')), h('div.amend-add', pick.el, aq, addBtn), addList,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
         h('button.btn', { type: 'button', onclick: () => {
-          const bad = rows.find((r) => r.inp.value === '' || Number(r.inp.value) < 0 || toBase(r.it, r.inp.value, r.was) < (Number(r.l.handed_qty) || 0));
+          // a department's product may not go below what it handed; a store's extra goes back to the store
+          const dept = (it) => Data.storeOf(it) === 'FINAL' && !!it.dept;
+          const bad = rows.find((r) => r.inp.value === '' || Number(r.inp.value) < 0 || (dept(r.it) && toBase(r.it, r.inp.value, r.was) < (Number(r.l.handed_qty) || 0)));
           if (bad) { flash(bad.inp); toast(t('err.qty_below_handed', { d: inSu(bad.it, bad.l.handed_qty) }), 'err'); return; }
           close(true);
         } }, t('save')))]);
