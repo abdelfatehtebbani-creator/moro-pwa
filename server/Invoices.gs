@@ -10,10 +10,11 @@
 var Invoices = {
   /**
    * Price of an item on a shop invoice, per stock unit: the final price for final products; for the rest
-   * the price of their last purchase (the net amount of the latest receipt ÷ its quantity).
+   * the price of their last purchase (the net amount of the latest receipt ÷ its quantity), else the price set on the item.
    */
   priceOf: function (item, lastCost) {
-    if (Stores.of(item) !== 'FINAL') return lastCost && item.item_id in lastCost ? lastCost[item.item_id] : null;
+    if (Stores.of(item) !== 'FINAL' && lastCost && item.item_id in lastCost) return lastCost[item.item_id];
+    // a final product's price; a store item with no purchase yet: the price set on it (Items)
     var v = item.final_price;
     return v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v);
   },

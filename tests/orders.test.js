@@ -913,6 +913,11 @@ test('loading invoice prices: only for the shops set to show them; the admin set
   g.seed('TripStops', [{ trip_id: 'T1', order_id: 'OA', seq: 1 }, { trip_id: 'T1', order_id: 'OB', seq: 2 }]);
   const r = g.api('trips.prices', { trip_id: 'T1' }, tok.dist);
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual(r.data, { OA: { I0002: 25 } });
+  assert.deepEqual(r.data, { prices: { OA: { I0002: 25 } }, missing: {} });
+  // a store item with no purchase and no price: named, so its price is set before the invoice
+  g.seed('ShopOrderLines', [{ line_id: 'SL3', order_id: 'OA', item_id: 'I0001', qty: 1, handed_qty: 1 }]);
+  assert.deepEqual(g.api('trips.prices', { trip_id: 'T1' }, tok.dist).data.missing, { OA: ['FLOUR'] });
+  g.run("Repo.updateWhere('Items', function (i) { return i.item_id === 'I0001'; }, { final_price: 4 }); Repo.flush()");
+  assert.deepEqual(g.api('trips.prices', { trip_id: 'T1' }, tok.dist).data, { prices: { OA: { I0002: 25, I0001: 4 } }, missing: {} });
   assert.equal(g.api('trips.prices', { trip_id: 'T1' }, tok.cashier).error.code, 'forbidden');
 });

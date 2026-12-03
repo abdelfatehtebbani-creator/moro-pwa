@@ -25,8 +25,15 @@ export async function printDistInvoice(trip, driverName, shopName) {
   const stops = trip.stops.filter((s) => (s.load || []).length);
   if (!stops.length) { toast(t('dinv_empty'), 'err'); return; }
   // the unit price and the amount, only on the invoices of the shops set to show them (Parties)
+  // an item without a price stops the invoice: its price is set first (Items & suppliers – Items)
   let prices = {};
-  try { prices = await call('trips.prices', { trip_id: trip.trip_id }) || {}; } catch { prices = {}; }
+  try {
+    const r = await call('trips.prices', { trip_id: trip.trip_id }) || {};
+    const missing = [...new Set(Object.values(r.missing || {}).flat())];
+    if (missing.length) { await dialog((close) => [h('h3', t('dinv_price_missing')), h('p', t('dinv_price_missing_help')), h('ul', missing.map((n) => h('li', h('bdi', n)))),
+      h('div.actions', Data.can('nav.masters') ? h('a.btn.secondary', { href: '#/masters', onclick: () => close() }, t('dinv_go_items')) : null, h('button.btn', { type: 'button', onclick: () => close() }, t('close')))]); return; }
+    prices = r.prices || {};
+  } catch (e) { toast(errText(e), 'err'); return; }
   const r2 = (n) => Math.round(n * 100) / 100;
   const pages = stops.map((s, si) => {
     const priced = !!prices[s.order_id];
