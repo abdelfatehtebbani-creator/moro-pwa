@@ -4,7 +4,7 @@
 import { call } from '../api.js';
 import { Outbox } from '../outbox.js';
 import { Data } from '../data.js';
-import { t, errText, fmtDateTime } from '../i18n.js';
+import { t, errText, fmtDateTime, getLang } from '../i18n.js';
 import { h, toast, flash, fmtDate, fmtNum, trackFilled, dialog } from '../ui.js';
 import { field, newId, combo, shiftBanner } from '../components.js';
 import { Gps } from '../gps.js';
@@ -166,9 +166,24 @@ export async function render(root) {
 
   // the load: what was handed for these orders, item by item, for the driver to check against the car
   const itemName = (x) => Data.nameOf(Data.items.get(x.item_id) || { name: x.name, name_ar: x.name_ar });
-  const oneTable = (rows) => h('table.table.trip-load', h('thead', h('tr', h('th', t('item')), h('th.num', t('qty')))),
-    h('tbody', rows.length ? rows.map((x) => h('tr', h('td.wrap', h('bdi', itemName(x))), h('td.num', (() => { const it = x.item_id ? Data.items.get(x.item_id) : null; const [q, u] = it ? Data.inStoreUnit(it, x.qty) : [x.qty, x.unit || '']; return fmtNum(q) + ' ' + u; })())))
-      : [h('tr', h('td', { colspan: 2 }, h('p.empty', t('load_empty'))))]));
+  // sorted by department (the products), then the material stores, then the special orders: a heading row for each
+  const loadGroup = (x) => {
+    const it = x.item_id ? Data.items.get(x.item_id) : null;
+    if (!it) return { k: '9', label: t('ld_special') };
+    const st = Data.storeOf(it);
+    if (st === 'FINAL') { const p = it.dept ? Data.parties.get(it.dept) : null; const n = secParts(p ? p.name : it.dept || ''); return { k: '1|' + n.en, label: (getLang() === 'ar' ? n.ar : n.en) || t('store_FINAL') }; }
+    return { k: '5|' + st, label: t('store_' + st) };
+  };
+  const oneTable = (rows) => {
+    const body = [];
+    let last = null;
+    rows.map((x) => ({ x, g: loadGroup(x) })).sort((a, b) => a.g.k.localeCompare(b.g.k) || itemName(a.x).localeCompare(itemName(b.x))).forEach(({ x, g }) => {
+      if (g.k !== last) { last = g.k; body.push(h('tr.ld-group', h('td', { colspan: 2 }, g.label))); }
+      body.push(h('tr', h('td.wrap', h('bdi', itemName(x))), h('td.num', (() => { const it = x.item_id ? Data.items.get(x.item_id) : null; const [q, u] = it ? Data.inStoreUnit(it, x.qty) : [x.qty, x.unit || '']; return fmtNum(q) + ' ' + u; })())));
+    });
+    return h('table.table.trip-load', h('thead', h('tr', h('th', t('item')), h('th.num', t('qty')))),
+      h('tbody', body.length ? body : [h('tr', h('td', { colspan: 2 }, h('p.empty', t('load_empty'))))]));
+  };
   // what is picked up in a shop (a department working there) is listed apart, under the shop's name
   const loadTable = (rows) => {
     const places = [...new Set(rows.map((x) => x.pickup || ''))];
