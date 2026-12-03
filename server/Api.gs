@@ -100,6 +100,7 @@ var ROUTES = {
   'batches.get':      function (s, p) { return BatchRec.get(s, p); },
   'batches.save':     function (s, p) { return BatchRec.save(s, p); },
   'branches.note':    function (s, p) { return Branches.note(s, p); },
+  'branches.order':   function (s, p) { return Branches.order(s, p); },
   'report.losses':    function (s, p) { return Finance.losses(s, p); },
   // the accountant's reports built on the server (MyFiles); each checks its own report tick
   'report.build':     function (s, p) { return SRep.build(s, p); },

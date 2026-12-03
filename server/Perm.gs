@@ -75,7 +75,7 @@ var CAPS = (function () {
     // the general manager's screen: the business at a glance, read only
     'exec.view':         ['nav.exec', 'exec.summary', 'see_prices'],
     // the branch manager: their shops' orders, shifts, sales, returns (read), and a note on an order or a sales sheet
-    'branches.view':     ['nav.branches', 'branches.summary', 'trips.map'],
+    'branches.view':     ['nav.branches', 'branches.summary', 'branches.order', 'trips.map'],
     'branches.note':     ['branches.note'],
     // the production batch records (traceability): read, and the food safety officer's part
     'batches.view':      ['nav.batches', 'batches.list', 'batches.get'],

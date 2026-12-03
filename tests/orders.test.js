@@ -736,6 +736,15 @@ test('a branch manager: sees only their shops, adds a note to an order (distribu
   assert.equal(g.api('orders.list', {}, tok.cashier).data.find((o) => o.order_id === a.order_id).mgr_note, 'Please send it early');
   assert.equal(g.api('orders.approve', { order_id: a.order_id }, tok.mgr).error.code, 'forbidden');
   assert.equal(g.api('branches.summary', {}, tok.cashier).error.code, 'forbidden');
+  // an order's lines: ordered, sent, received, and who ordered it; another shop's order is refused
+  const d = g.api('branches.order', { order_id: a.order_id }, tok.mgr);
+  assert.equal(d.ok, true, JSON.stringify(d));
+  assert.equal(d.data.lines.length, 1);
+  assert.equal(d.data.lines[0].qty, 1);
+  assert.ok(d.data.cashier);
+  assert.equal(d.data.received_at, '');
+  assert.equal(g.api('branches.order', { order_id: b.order_id }, tok.mgr).error.code, 'forbidden');
+  assert.equal(g.api('branches.order', { order_id: a.order_id }, tok.cashier).error.code, 'forbidden');
 });
 
 test('a department that works in a shop (Salwa): set by the admin; never a department, a supplier or a missing shop', () => {

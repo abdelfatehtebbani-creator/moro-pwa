@@ -54,6 +54,31 @@ function noteBox(kind, row, after) {
     can ? h('button.btn.secondary.small', { type: 'button', onclick: edit }, row.mgr_note ? t('br_note_edit') : '+ ' + t('br_note_add')) : null);
 }
 
+// an order's lines (asked when its shop name is pressed): ordered, sent and received, a short delivery marked
+const when = (s) => (s ? fmtDate(s) + ' ' + time(s) : '');
+function orderDetail(o) {
+  const box = h('div.br-detail', h('p.muted', '…'));
+  const inUnit = (l, q) => { if (q === '' || q === null || q === undefined) return '—'; const it = l.item_id ? Data.items.get(l.item_id) : null; const [v, u] = it ? Data.inStoreUnit(it, q) : [q, l.unit || '']; return fmtNum(v) + ' ' + u; };
+  call('branches.order', { order_id: o.order_id }).then((d) => {
+    const who = [[t('br_ordered_by'), d.cashier], [t('br_driver'), d.driver ? d.driver + (d.vehicle ? ' · ' + d.vehicle : '') : ''],
+      [t('br_loaded_at'), when(d.loaded_at)], [t('br_delivered_at'), when(d.delivered_at)],
+      [t('br_received_at'), d.received_at ? when(d.received_at) + (d.received_by ? ' · ' + d.received_by : '') : t('br_not_received')]];
+    const rows = d.lines.map((l) => {
+      const asked = l.qty, sent = l.status === 'open' && !l.handed_qty ? '' : l.handed_qty;
+      // short: received less than ordered; before it is received, sent less than ordered (once the store has handed it)
+      const short = l.received_qty !== '' ? l.received_qty < asked : sent !== '' && l.status !== 'open' && l.status !== 'partial' && sent < asked;
+      return h('tr', { class: short ? 'br-short' : '' },
+        h('td.wrap', h('bdi', l.item_id ? item(l.item_id) : l.description || '')), h('td.num', inUnit(l, asked)), h('td.num', inUnit(l, sent)),
+        h('td.num', inUnit(l, l.received_qty), short ? h('span.br-short-mark', ' ▼') : null));
+    });
+    box.replaceChildren(
+      h('div.br-who', who.filter(([, v]) => v).map(([k, v]) => h('div', h('small.muted', k), h('b', h('bdi', v))))),
+      h('div.table-wrap', h('table.table.br-lines', h('thead', h('tr', h('th', t('item')), h('th.num', t('br_ordered')), h('th.num', t('br_sent_qty')), h('th.num', t('received')))),
+        h('tbody', rows))));
+  }).catch((e) => box.replaceChildren(h('p.err-text', errText(e))));
+  return box;
+}
+
 const VIEWS = {
   overview(d) {
     const tot = d.per.reduce((a, x) => ({ sales: a.sales + x.sales, diff: a.diff + x.diff, late: a.late + x.late, ret: a.ret + x.returns, short: a.short + x.short,
@@ -75,7 +100,13 @@ const VIEWS = {
     const rank = { very: 0, late: 1, ok: 2 };
     return d.orders.slice().sort((a, b) => rank[a.level] - rank[b.level] || String(b.sent_at).localeCompare(String(a.sent_at))).map((o) =>
       h('div', { class: 'req-card br-card ' + (o.level !== 'ok' ? 'fu-row ' + o.level : '') },
-        h('div.card-head', h('b', o.order_no), h('bdi', party(o.shop_party_id)), h('span.pill', t('order_st_' + o.status)),
+        h('div.card-head', h('b', o.order_no), h('button.link.br-shop', { type: 'button', 'aria-expanded': 'false', onclick: (e) => {
+          // the shop name opens the order's lines (and closes them)
+          const card = e.currentTarget.closest('.br-card'), open = card.querySelector('.br-detail');
+          if (open) { open.remove(); e.currentTarget.setAttribute('aria-expanded', 'false'); return; }
+          e.currentTarget.setAttribute('aria-expanded', 'true');
+          card.querySelector('.card-head').after(orderDetail(o));
+        } }, h('bdi', party(o.shop_party_id)), ' ▾'), h('span.pill', t('order_st_' + o.status)),
           o.kind === 'special' ? h('span.pill.soon', t('special')) : null,
           o.level !== 'ok' ? h('span.pill.low', t('fu_since', { d: dur(o.hours) }) + ' · ' + t('fu_usual', { d: dur(o.limit) })) : null,
           o.short ? h('span.pill.low', t('br_short_n', { n: o.short })) : null),
@@ -127,7 +158,7 @@ let redraw = () => {};
 
 export async function render(root) {
   const tabsBar = h('div.ex-tabs');
-  const shopsBar = h('div.fu-chips');
+  const shopsBar = h('div');
   const body = h('div.ex-body');
   const stamp = h('small.muted.ex-stamp');
   let data = null;
@@ -137,8 +168,10 @@ export async function render(root) {
     if (!data) { body.replaceChildren(h('div.ex-skeleton', [1, 2, 3].map(() => h('div')))); return; }
     if (!data.shops.length) { shopsBar.replaceChildren(); body.replaceChildren(h('p.ex-empty', t('br_no_branches'))); return; }
     // one branch or all of them
-    shopsBar.replaceChildren(...(data.shops.length > 1 ? [''].concat(data.shops).map((s) => h('button', { type: 'button', class: 'fu-chip' + (shop === s ? ' on' : ''),
-      onclick: () => { shop = s; draw(); } }, h('span', s ? party(s) : t('br_all_branches')))) : []));
+    // a folding list: closed it shows the branch chosen
+    shopsBar.replaceChildren(...(data.shops.length > 1 ? [h('details.br-shops', h('summary', h('small.muted', t('br_branch') + ': '), h('b', h('bdi', shop ? party(shop) : t('br_all_branches')))),
+      h('div.br-shop-list', [''].concat(data.shops).map((s) => h('button', { type: 'button', class: 'fu-chip' + (shop === s ? ' on' : ''),
+        onclick: () => { shop = s; draw(); } }, h('span', s ? party(s) : t('br_all_branches'))))))] : []));
     const mine = (x) => !shop || x.shop_party_id === shop;
     const view = Object.assign({}, data, { per: data.per.filter(mine), orders: data.orders.filter(mine), shifts: data.shifts.filter(mine),
       sales: data.sales.filter(mine), returns: data.returns.filter(mine), shorts: data.shorts.filter(mine) });
