@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.353', date: '2026-12-03',
+    ar: { news: ['فاتورة التحميل بالأسعار: إن كان فيها صنف بلا سعر لا تُطبع، وتظهر قائمة هذه الأصناف ليُضاف سعرها من «المواد والموردون – المواد». صنف المخزن صار له «سعر البيع للمحلات» يُستعمل إن لم يكن له شراء بعد.'] },
+    en: { news: ['Loading invoice with prices: with an item without a price it is not printed; those items are listed so their price is set in Items & suppliers – Items. A store item has a “Sale price for shops”, used when it has no purchase yet.'] } },
   { v: '0.9.352', date: '2026-12-03',
     ar: { news: ['فاتورة التحميل (يطبعها م. التوزيع للسائق): عمودا UNIT PRICE وTOTAL AMOUNT والمجموع، لكن فقط للمحلات المفعّل فيها «فاتورة التحميل بالأسعار» (المواد والموردون – الجهات، المحل). السعر سعر فاتورة المحل: السعر النهائي للمنتجات، وآخر شراء لأصناف المخازن.'] },
     en: { news: ['Loading invoice (printed by distribution for the driver): UNIT PRICE, TOTAL AMOUNT and the total, only for the shops with “Loading invoice with prices” ticked (Items & suppliers – Parties, the shop). The price is the shop invoice’s: final price for products, last purchase for store items.'] } },

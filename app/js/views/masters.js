@@ -256,7 +256,11 @@ function items(body, isAdmin) {
     const shelf = trackFilled(h('input.input.num#e-shelf', { type: 'number', min: 1, max: 3650, step: 1, inputmode: 'numeric', value: it && it.shelf_days !== undefined ? it.shelf_days : '', disabled: !canFinal }));
     // the product's cost, a field like the others, for every final product (worked out from its recipe)
     costBox.append(h('span.muted', it ? '…' : t('cost_after_save')));
-    const finalField = h('div', h('div.field', h('label', { for: 'e-fprice' }, t('final_price')), finalPrice), h('div.field', h('label', t('cost_fold')), costBox),
+    // the price: a final product's price; a store item's price on the shop invoices when it has no purchase yet
+    const priceLbl = h('label', { for: 'e-fprice' }, t('final_price'));
+    const priceHelp = h('small.muted', t('store_price_help'));
+    const priceField = h('div.field', priceLbl, finalPrice, priceHelp);
+    const finalField = h('div', h('div.field', h('label', t('cost_fold')), costBox),
       h('div.field', h('label', { for: 'e-shelf' }, t('shelf_days')), shelf, h('small.muted', t('shelf_days_help'))));
     const hasRecipe = it && Data.recipes.some((r) => String(r.product).trim().toUpperCase() === String(it.name).trim().toUpperCase());
     if (it && (!hasRecipe || !Data.can('recipes.cost'))) costBox.replaceChildren(h('span.muted', hasRecipe ? '—' : t('cost_no_recipe')));
@@ -278,7 +282,7 @@ function items(body, isAdmin) {
           c.cost !== '' ? h('button.link', { type: 'button', onclick: () => { finalPrice.value = String(c.total || c.cost); finalPrice.dispatchEvent(new Event('input')); } }, t('recipe_cost_use')) : null].filter(Boolean)));
       }).catch(() => {});
     }
-    const showFinal = () => { finalField.hidden = cat.value !== 'FINAL'; };
+    const showFinal = () => { const fin = cat.value === 'FINAL'; finalField.hidden = !fin; priceLbl.textContent = t(fin ? 'final_price' : 'store_price'); priceHelp.hidden = fin; };
     cat.addEventListener('change', showFinal);
     showFinal();
     const err = h('p.err-text', '');
@@ -315,16 +319,18 @@ function items(body, isAdmin) {
           p.family_factor = famSel.value ? Number(famFactor.value) : '';
         }
       }
-      if (canFinal && cat.value === 'FINAL') {
+      if (canFinal) {
         if (finalPrice.value !== '' && !(Number(finalPrice.value) >= 0)) return flash(finalPrice);
         p.final_price = finalPrice.value;
+      }
+      if (canFinal && cat.value === 'FINAL') {
         const sd = shelf.value.trim();
         if (sd !== '' && !(Number(sd) >= 1 && Number.isInteger(Number(sd)))) return flash(shelf);
         p.shelf_days = sd;
       }
       save('items.save', p, close, err, typeof after === 'function' ? after : null);
     };
-    return [h('h3', it ? t('edit_item') : t('new_item')), field(t('name'), name), field(t('name_ar'), nameAr), field(t('store'), cat), deptField, finalField,
+    return [h('h3', it ? t('edit_item') : t('new_item')), field(t('name'), name), field(t('name_ar'), nameAr), field(t('store'), cat), deptField, priceField, finalField,
       h('fieldset.units-box', h('legend', t('units_of_item')),
         field(t('base_unit'), unit), toBaseBtn,
         h('div.field', h('label', { for: 'e-buyunit' }, t('big_unit')),
