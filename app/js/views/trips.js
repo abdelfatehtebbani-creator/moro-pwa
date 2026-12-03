@@ -81,11 +81,13 @@ let away = true;
 window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/trips')) away = true; });
 let cleanup = null;
 let lastNew = null;            // the ready orders and drivers seen last time (the new-trip form opens at once)
+let watchDriver = '', watchOpen = true;   // «My trips» looked at for a driver: who, and running trips only
 
 export async function render(root) {
   if (cleanup) cleanup();
   const manage = Data.can('trips.save');
   const drive = Data.can('trips.load');
+  const watch = Data.can('trips.watch');
   const shopName = (id) => (Data.parties.get(id) || {}).name || id;
   const time = (iso) => (iso ? fmtDateTime(new Date(iso.length === 19 ? iso + '+03:00' : iso)) : '');
   const parts = [];
@@ -182,7 +184,7 @@ export async function render(root) {
   // ---------- the trips
   const listBox = h('div.req-list');
   const tabs = h('div.tabs');
-  const keys = (manage ? ['new'] : []).concat(['open', 'all'], manage && Data.can('trips.map') ? ['map'] : []);
+  const keys = (manage ? ['new'] : []).concat(manage || drive ? ['open', 'all'] : [], manage && Data.can('trips.map') ? ['map'] : [], watch ? ['watch'] : []);
   if (away && manage && Number(((Data.boot || {}).order_todo || {}).trips) > 0) tab = 'new';
   away = false;
   if (!keys.includes(tab)) tab = keys[0];
@@ -191,9 +193,25 @@ export async function render(root) {
   const mapBox = h('div.dm-box');
   // a driver not on shift: the trips are shown, not worked on
   const shiftOk = !drive || manage || !!(Data.boot || {}).on_shift;
-  parts.push(h('div.card', h('div.card-head', h('h2', t(drive && !manage ? 'my_trips' : 'trips')), tabs), shiftOk ? '' : shiftBanner(), newBox, listBox, mapBox));
+  // «My trips» of a driver, as the driver sees them (following only: no step is done from here)
+  const watchSel = h('select.input', { onchange: () => { watchDriver = watchSel.value; loadList(); } }, h('option', { value: '' }, t('choose_driver')));
+  const watchWhich = h('select.input', { onchange: () => { watchOpen = watchWhich.value === 'open'; loadList(); } },
+    h('option', { value: 'open', selected: watchOpen }, t('trips_open')), h('option', { value: 'all', selected: !watchOpen }, t('trips_all')));
+  const watchBar = h('div.form-grid.trip-watch', field(t('driver'), watchSel), field(t('trips_which'), watchWhich));
+  let watchLoaded = false;
+  async function fillDrivers() {
+    if (watchLoaded) return;
+    watchLoaded = true;
+    try {
+      const ds = await call('trips.drivers', {});
+      ds.sort((a, b) => String(a.name).localeCompare(String(b.name))).forEach((d) => watchSel.append(h('option', { value: d.user_id, selected: d.user_id === watchDriver }, d.name)));
+    } catch (e) { watchLoaded = false; toast(errText(e), 'err'); }
+  }
+  parts.push(h('div.card', h('div.card-head', h('h2', t(manage ? 'trips' : 'my_trips')), tabs), shiftOk ? '' : shiftBanner(), newBox, watchBar, listBox, mapBox));
   function show() {
     newBox.hidden = tab !== 'new'; listBox.hidden = tab === 'new' || tab === 'map'; mapBox.hidden = tab !== 'map';
+    watchBar.hidden = tab !== 'watch';
+    if (tab === 'watch') fillDrivers();
     if (tab === 'new') drawNew(); else if (tab === 'map') driverMap(mapBox); else loadList();
   }
 
@@ -201,7 +219,8 @@ export async function render(root) {
     if (tab === 'new') return;
     if (quiet !== true) listBox.replaceChildren(h('p.empty', '…'));
     try {
-      const trips = await call('trips.list', tab === 'open' ? { open: true } : {});
+      if (tab === 'watch' && !watchDriver) { listBox.replaceChildren(h('p.empty', t('choose_driver'))); return; }
+      const trips = await call('trips.list', tab === 'watch' ? { driver_id: watchDriver, open: watchOpen } : tab === 'open' ? { open: true } : {});
       listBox.replaceChildren(...(trips.length ? trips.map(card) : [h('p.empty', t('no_rows'))]));
     } catch (e) { listBox.replaceChildren(h('p.empty', errText(e))); }
   }
@@ -322,10 +341,11 @@ export async function render(root) {
     const [allBtn, allBox] = toggle(t('load_all'), () => tripLoad(trip));
     if (trip.stops.length > 1) actions.append(allBtn);
     // distribution prints the invoice of each shop of the trip for the driver
-    if (manage && trip.status !== 'cancelled' && trip.stops.some((s) => (s.load || []).length)) {
+    const watching = tab === 'watch';
+    if (manage && !watching && trip.status !== 'cancelled' && trip.stops.some((s) => (s.load || []).length)) {
       actions.append(h('button.btn.secondary', { type: 'button', onclick: () => printDistInvoice(trip, driverName, shopName) }, '🖨 ' + t('dinv_print')));
     }
-    if (manage && trip.status === 'preparing' && !trip.stops.some((s) => s.loaded_at)) {
+    if (manage && !watching && trip.status === 'preparing' && !trip.stops.some((s) => s.loaded_at)) {
       actions.append(h('button.btn.secondary', { type: 'button', onclick: async () => {
         try { await act('trips.cancel', { trip_id: trip.trip_id }); toast(t('trip_cancelled'), 'ok'); } catch (e) { toast(errText(e), 'err'); }
       } }, t('trip_cancel')));

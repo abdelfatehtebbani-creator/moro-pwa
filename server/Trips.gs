@@ -82,7 +82,9 @@ var Trips = {
   list: function (session, p) {
     p = p || {};
     var all = Perm.has(session, 'trips.save');
-    return Repo.all('Trips').filter(function (t) { return all || t.driver_id === session.user_id; })
+    // one driver's trips, as that driver sees them (distribution, or whoever follows the drivers)
+    var driver = p.driver_id && (all || Perm.has(session, 'trips.watch')) ? String(p.driver_id) : '';
+    return Repo.all('Trips').filter(function (t) { return driver ? t.driver_id === driver : all || t.driver_id === session.user_id; })
       .reverse().map(Trips.view)
       .filter(function (t) { return !p.open || (t.status !== 'completed' && t.status !== 'cancelled'); })
       .slice(0, Number(p.limit) || 100);
