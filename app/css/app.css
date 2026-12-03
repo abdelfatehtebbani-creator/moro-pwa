@@ -708,6 +708,7 @@ tr.cash-off td:nth-child(2) bdi { text-decoration: line-through; }
 .grand-total { font-size: 16px; text-align: end; padding: 4px 2px; }
 .grand-total b { font-size: 18px; }
 .trip-load { margin: 0 10px 10px; margin-inline-start: 50px; width: auto; }
+.trip-load tr.ld-group td { background: var(--teal-soft); color: var(--navy); font-weight: 700; font-size: .85em; padding-top: 6px; padding-bottom: 6px; }
 .tab-count { margin-inline-start: 6px; background: var(--brand); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px; }
 .inv-qty tr.inv-off td { color: var(--warn, #b45309); font-weight: 600; }
 .photo-view { display: grid; gap: 8px; max-height: 70vh; overflow: auto; }
