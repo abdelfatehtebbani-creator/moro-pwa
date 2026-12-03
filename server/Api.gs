@@ -68,6 +68,7 @@ var ROUTES = {
   'lpo.delete':       function (s, p) { return Lpo.remove(s, p); },
   'lpo.settings':     function (s, p) { return Lpo.settings(s, p); },
   'settings.idle':    function (s, p) { return Masters.saveIdle(s, p); },
+  'settings.dayStart': function (s, p) { return Masters.saveDayStart(s, p); },
   'settings.recipeStock': function (s, p) { return Masters.saveRecipeStock(s, p); },
   'settings.issueDirect': function (s, p) { return Masters.saveIssueDirect(s, p); },
   'kiosk.off':        function (s, p) { return Kiosk.saveOff(s, p); },

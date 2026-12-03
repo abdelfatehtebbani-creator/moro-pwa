@@ -47,6 +47,7 @@ export async function render(root) {
       h('details.kiosk-box', h('summary', h('b', t('idle_minutes'))),
         h('div.form-grid', field(t('idle_minutes'), input), h('div.field', h('label', '\u00a0'), h('button.btn', { type: 'button', onclick: save }, t('save')))),
         h('small.muted', t('idle_minutes_help'))),
+      Data.can('settings.dayStart') ? dayStartBox() : null,
       Data.can('settings.recipeStock') ? recipeStockBox() : null,
       Data.can('settings.issueDirect') ? issueDirectBox() : null,
       Data.can('settings.hrLive') ? hrLiveBox() : null,
@@ -190,6 +191,21 @@ export async function render(root) {
   }
 
   // the HR screen: shown to everyone as "being built" until switched on (then requests and penalties are sent)
+  // the hour the working day starts: a shift opened (or an order sent) before it belongs to the day before
+  function dayStartBox() {
+    const cur = (Data.settings || {}).day_start_hour;
+    const input = trackFilled(h('input.input.num#set-daystart', { type: 'number', min: 0, max: 12, step: 1, inputmode: 'numeric', value: cur !== undefined && cur !== '' ? cur : 5 }));
+    const save = async () => {
+      const n = Number(input.value);
+      if (input.value === '' || !Number.isInteger(n) || n < 0 || n > 12) { toast(t('err.day_start_invalid'), 'err'); return flash(input); }
+      try { await call('settings.dayStart', { hour: n }); toast(t('saved'), 'ok'); Data.refresh().catch(() => {}); }
+      catch (e) { toast(errText(e), 'err'); }
+    };
+    return h('details.kiosk-box', h('summary', h('b', t('day_start_title'))),
+      h('div.form-grid', field(t('day_start_hour'), input), h('div.field', h('label', '\u00a0'), h('button.btn', { type: 'button', onclick: save }, t('save')))),
+      h('small.muted', t('day_start_help')));
+  }
+
   function hrLiveBox() {
     const on = h('input#set-hr-live', { type: 'checkbox', checked: (Data.settings || {}).hr_live === '1' });
     on.addEventListener('change', async () => {

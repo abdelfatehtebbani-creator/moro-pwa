@@ -852,6 +852,13 @@ test('a normal order is for the day after the cashier’s shift began, even when
   g.run("Repo.updateWhere('Shifts', function (s) { return !s.closed_at; }, { opened_at: '" + day(today, -1) + "T18:00:00' }); Repo.flush()");
   const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true, client_id: 'late' }, tok.cashier).data.order;
   assert.equal(o.delivery_date, today);
+  // a shift opened after midnight (before the day starts, 05:00) is the night of the day before: the order is for this morning
+  g.run("Repo.updateWhere('Shifts', function (s) { return !s.closed_at; }, { opened_at: '" + today + "T02:00:00' }); Repo.flush()");
+  assert.equal(g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true, client_id: 'night' }, tok.cashier).data.order.delivery_date, today);
+  // the day starting at 00:00 (the admin's setting): the same shift is today's, the order for tomorrow
+  assert.equal(g.api('settings.dayStart', { hour: 0 }, tok.admin).ok, true);
+  assert.equal(g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true, client_id: 'night0' }, tok.cashier).data.order.delivery_date, day(today, 1));
+  assert.equal(g.api('settings.dayStart', { hour: 13 }, tok.admin).error.code, 'day_start_invalid');
   // a shift left open for days is not used: the next day after today
   g.run("Repo.updateWhere('Shifts', function (s) { return !s.closed_at; }, { opened_at: '" + day(today, -3) + "T18:00:00' }); Repo.flush()");
   const o2 = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true, client_id: 'old' }, tok.cashier).data.order;
