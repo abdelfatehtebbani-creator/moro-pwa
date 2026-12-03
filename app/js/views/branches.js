@@ -65,11 +65,13 @@ function orderDetail(o) {
       [t('br_received_at'), d.received_at ? when(d.received_at) + (d.received_by ? ' · ' + d.received_by : '') : t('br_not_received')]];
     const rows = d.lines.map((l) => {
       const asked = l.qty, sent = l.status === 'open' && !l.handed_qty ? '' : l.handed_qty;
-      // short: received less than ordered; before it is received, sent less than ordered (once the store has handed it)
-      const short = l.received_qty !== '' ? l.received_qty < asked : sent !== '' && l.status !== 'open' && l.status !== 'partial' && sent < asked;
-      return h('tr', { class: short ? 'br-short' : '' },
-        h('td.wrap', h('bdi', l.item_id ? item(l.item_id) : l.description || '')), h('td.num', inUnit(l, asked)), h('td.num', inUnit(l, sent)),
-        h('td.num', inUnit(l, l.received_qty), short ? h('span.br-short-mark', ' ▼') : null));
+      // sent and received each against what was ordered: less in red ▼, more in blue ▲ (sent: once the store has handed it)
+      const sentDone = sent !== '' && l.status !== 'open' && l.status !== 'partial';
+      const cmp = (q, done) => (!done || q === '' || q === asked ? '' : q < asked ? 'lt' : 'gt');
+      const cell = (q, c) => h('td', { class: 'num' + (c ? ' br-' + c : '') }, inUnit(l, q), c ? h('span.br-mark', c === 'lt' ? ' ▼' : ' ▲') : null);
+      const cs = cmp(sent, sentDone), cr = cmp(l.received_qty, l.received_qty !== '');
+      return h('tr', { class: cr === 'lt' || (l.received_qty === '' && cs === 'lt') ? 'br-short' : '' },
+        h('td.wrap', h('bdi', l.item_id ? item(l.item_id) : l.description || '')), h('td.num', inUnit(l, asked)), cell(sent, cs), cell(l.received_qty, cr));
     });
     box.replaceChildren(
       h('div.br-who', who.filter(([, v]) => v).map(([k, v]) => h('div', h('small.muted', k), h('b', h('bdi', v))))),
