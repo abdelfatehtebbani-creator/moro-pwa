@@ -625,6 +625,16 @@ export async function render(root, name) {
           const btn = e.currentTarget;
           const ls = inputs.map((x) => ({ line_no: x.line_no, qty: (Number(x.inp.value) || 0) > 0 ? toBase(x.line.item_id, x.inp.value, Number(x.line.qty)) : 0 }));
           if (!ls.some((x) => x.qty > 0)) { inputs.forEach((x) => flash(x.inp)); return; }
+          // another normal order of this shop for the same day waits too: merging is proposed first
+          if (mergeable(o) && (sentGroups[groupKey(o)] || []).length > 1) {
+            const n = sentGroups[groupKey(o)].length - 1;
+            const choice = await dialog((close) => [h('h3', t('order_merge_offer_title')), h('p', t('order_merge_offer', { n, shop: shopName(o.shop_party_id) })),
+              h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close('') }, t('cancel')),
+                h('button.btn.secondary', { type: 'button', onclick: () => close('alone') }, t('order_approve_alone')),
+                h('button.btn', { type: 'button', onclick: () => close('merge') }, '🔗 ' + t('order_merge')))]);
+            if (!choice) return;
+            if (choice === 'merge') { mergeInto(o); return; }
+          }
           btn.disabled = true;
           try { await act('orders.approve', { order_id: o.order_id, lines: ls }); toast(t('order_approved'), 'ok'); }
           catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
