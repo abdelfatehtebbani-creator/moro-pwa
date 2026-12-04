@@ -250,7 +250,10 @@ function dayOrders() {
     return { k: '5|' + st, label: t('store_' + st) };
   };
   // less than requested in red ▼, more in blue ▲
-  const mk = (r, v) => h('td.num', { class: v < r.qty ? 'q-lt' : v > r.qty ? 'q-gt' : '' }, q(r, v), v < r.qty ? ' ▼' : v > r.qty ? ' ▲' : '');
+  // nothing received yet (the order is still on its way): a dash, not a shortage
+  // c: what it is compared with (the item, or the item in one shop); r: the item (its unit)
+  const mk = (c, v, r) => h('td.num', { class: v < c.qty ? 'q-lt' : v > c.qty ? 'q-gt' : '' }, q(r, v), v < c.qty ? ' ▼' : v > c.qty ? ' ▲' : '');
+  const rc = (c, v, r) => (v ? mk(c, v, r) : h('td.num.muted', '–'));
   const COLS = ['dayo_req', 'dayo_appr', 'dayo_issued', 'dayo_loaded', 'dayo_recv'];
   function draw(res) {
     last = res;
@@ -263,10 +266,10 @@ function dayOrders() {
       if (g.k !== g0) { g0 = g.k; body.push(h('tr.ld-group', h('td', { colspan: 6 }, g.label))); }
       const sub = r.shops.sort((a, b) => shopName(a.shop).localeCompare(shopName(b.shop))).map((s) => h('tr.dayo-shop', { hidden: true },
         h('td.wrap', '↳ ', h('bdi', shopName(s.shop)), ' ', h('small.muted', s.orders.join(', '))),
-        h('td.num', q(r, s.qty)), mk(s, s.approved), mk(s, s.issued), mk(s, s.loaded), mk(s, s.received)));
+        h('td.num', q(r, s.qty)), mk(s, s.approved, r), mk(s, s.issued, r), mk(s, s.loaded, r), rc(s, s.received, r)));
       const row = h('tr.dayo-item', { onclick: () => { const open = sub[0] && sub[0].hidden; sub.forEach((x) => { x.hidden = !open; }); row.classList.toggle('on', open); } },
         h('td.wrap', h('bdi', name(r)), ' ', h('small.muted', '(' + r.shops.length + ')')),
-        h('td.num', h('b', q(r, r.qty))), mk(r, r.approved), mk(r, r.issued), mk(r, r.loaded), mk(r, r.received));
+        h('td.num', h('b', q(r, r.qty))), mk(r, r.approved, r), mk(r, r.issued, r), mk(r, r.loaded, r), rc(r, r.received, r));
       body.push(row, ...sub);
     });
     box.replaceChildren(h('table.table.dayo-table', h('thead', h('tr', h('th', t('item')), ...COLS.map((c) => h('th.num', t(c))))), h('tbody', body)));
