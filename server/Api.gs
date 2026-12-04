@@ -89,6 +89,7 @@ var ROUTES = {
   'orders.approve':   function (s, p) { return Orders.approve(s, p); },
   'orders.amend':     function (s, p) { return Orders.amend(s, p); },
   'orders.reject':    function (s, p) { return Orders.reject(s, p); },
+  'orders.merge':     function (s, p) { return Orders.merge(s, p); },
   'orders.closeShort': function (s, p) { return Orders.closeShort(s, p); },
   'orders.acceptDiff': function (s, p) { return Orders.acceptDiff(s, p); },
   'orders.route':     function (s, p) { return Orders.route(s, p); },
