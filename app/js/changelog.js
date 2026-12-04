@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.361', date: '2026-12-04',
+    ar: { news: ['لوحة التحكم: قسم جديد «الطلب والتسليم اليومي (كل المحلات)» يُطوى ويُفتح. تختار يوم التسليم فترى مجموع كل صنف لكل المحلات: المطلوب والمعتمد والمصروف والمحمَّل والمستلَم، مع تمييز ما يقل بالأحمر وما يزيد بالأزرق. الضغط على الصنف يُظهر توزيعه على المحلات، ويمكن حفظه Excel.'],
+      admin: 'صلاحية جديدة في شجرة الصلاحيات تحت «لوحة التحكم»: «الطلب والتسليم اليومي لكل المحلات»، أُعطيت للمدير ومسؤول التوزيع.' },
+    en: { news: ['Dashboard: a new folding part “Day’s orders and deliveries (all shops)”. Choose the delivery day to see each item added up for all shops: requested, approved, issued, loaded and received, less in red and more in blue. Press an item to see its shops; it can be saved to Excel.'],
+      admin: 'A new permission under “Dashboard”: “Day’s orders and deliveries of all shops”, given to the admin and distribution.' } },
   { v: '0.9.360', date: '2026-12-04',
     ar: { news: ['الطلبية المدموجة: يظهر عليها رقم كل طلبية دُمجت فيها واسم من أرسلها.'] },
     en: { news: ['A merged order shows the number of each order merged into it and who sent it.'] } },

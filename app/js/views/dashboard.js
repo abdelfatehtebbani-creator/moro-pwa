@@ -5,6 +5,8 @@ import { Data, objects, STORES } from '../data.js';
 import { storePill, enteredBy } from '../components.js';
 import { t, errText } from '../i18n.js';
 import { h, toast, flash, trackFilled, fmtNum, fmtDate, dialog } from '../ui.js';
+import { getLang } from '../i18n.js';
+import { reportToXlsx } from '../xlsx.js';
 
 // the table shown under the four cards (none at first) and the store chosen in the quick search;
 // kept while the app is open, so a refresh of the data does not close what the user opened
@@ -12,6 +14,9 @@ let panel = '';
 let lookStore = '';
 // the latest-movements filter: '' all, 'in' receipts (and supplier returns), 'out' issues (and department returns)
 let recentKind = '';
+// the day's orders of every shop (the day shown, and whether the part is unfolded)
+let dayDate = '';
+let dayOpen = false;
 const RECENT_KINDS = { in: ['RECEIPT', 'SUPPLIER_RETURN'], out: ['ISSUE', 'DEPT_RETURN', 'DISPOSAL'] };
 const money = (n) => (n === '' || n === null || n === undefined ? '' : Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
@@ -174,7 +179,8 @@ export async function render(root) {
     h('div.table-wrap', h('table', h('tbody', tk.sort((a, b) => b.amount - a.amount).map((x) => h('tr',
       h('td.wrap', h('bdi', (Data.parties.get(x.shop_party_id) || {}).name || x.shop_party_id)), h('td.num', money(x.amount) + ' QR'),
       h('td', h('small.muted', (x.sheet ? t('takings_sheet') : t('takings_shifts', { n: x.shifts })) + (x.open ? ' · ' + t('takings_open', { n: x.open }) : ''))))))))) : null;
-  root.replaceChildren(...[requestsNote, choices.length ? storeBar : '', kpis, takingsCard, hint, panelBox].filter((x) => x !== null));
+  const dayCard = Data.can('dash.dayorders') ? dayOrders() : null;
+  root.replaceChildren(...[requestsNote, choices.length ? storeBar : '', kpis, takingsCard, dayCard, hint, panelBox].filter((x) => x !== null));
   fillLookup();
   open(panel);
 
@@ -218,4 +224,74 @@ export async function render(root) {
     toast(t('saved'), 'ok');
     await Data.refresh();
   }
+}
+
+// ---------- the day's orders of every shop, added up item by item (requested → received), each item opening its shops
+const secParts = (n) => { const m = /^\s*section\s*\(([^)]+)\)\s*(.+)$/i.exec(String(n || '')); return m ? { en: m[2].trim(), ar: m[1].trim() } : { en: String(n || ''), ar: String(n || '') }; };
+function dayOrders() {
+  if (!dayDate) dayDate = Data.todayIso();
+  const shopName = (id) => (Data.parties.get(id) || {}).name || id;
+  const date = h('input.input', { type: 'date', value: dayDate, onchange: () => { dayDate = date.value || Data.todayIso(); load(); } });
+  const sum = h('small.muted');
+  const box = h('div.table-wrap.dayo-box', h('p.empty', '…'));
+  let last = null;
+  const xlsBtn = h('button.btn.secondary.small', { type: 'button', disabled: true, onclick: () => excel() }, t('save_excel'));
+  const det = h('details.card.dayo', { open: dayOpen, ontoggle: () => { dayOpen = det.open; if (det.open && !last) load(); } },
+    h('summary.card-head', h('h2', t('dayo_title')), sum),
+    h('div.dayo-bar', h('label', t('dayo_date'), ' ', date), xlsBtn), box);
+  const item = (r) => (r.item_id ? Data.items.get(r.item_id) : null);
+  const name = (r) => { const it = item(r); return it ? Data.nameOf(it) : r.description || r.item_id; };
+  const q = (r, v) => { const it = item(r); if (!it) return fmtNum(v) + ' ' + (r.unit || ''); const [x, u] = Data.inStoreUnit(it, v); return fmtNum(x) + ' ' + u; };
+  const group = (r) => {
+    const it = item(r);
+    if (!it) return { k: '9', label: t('ld_special') };
+    const st = Data.storeOf(it);
+    if (st === 'FINAL') { const p = it.dept ? Data.parties.get(it.dept) : null; const n = secParts(p ? p.name : it.dept || ''); return { k: '1|' + n.en, label: (getLang() === 'ar' ? n.ar : n.en) || t('store_FINAL') }; }
+    return { k: '5|' + st, label: t('store_' + st) };
+  };
+  // less than requested in red ▼, more in blue ▲
+  const mk = (r, v) => h('td.num', { class: v < r.qty ? 'q-lt' : v > r.qty ? 'q-gt' : '' }, q(r, v), v < r.qty ? ' ▼' : v > r.qty ? ' ▲' : '');
+  const COLS = ['dayo_req', 'dayo_appr', 'dayo_issued', 'dayo_loaded', 'dayo_recv'];
+  function draw(res) {
+    last = res;
+    xlsBtn.disabled = !res.rows.length;
+    sum.textContent = t('dayo_sum', { o: res.orders, s: res.shops });
+    if (!res.rows.length) { box.replaceChildren(h('p.empty', t('no_rows'))); return; }
+    const body = [];
+    let g0 = null;
+    res.rows.map((r) => ({ r, g: group(r) })).sort((a, b) => a.g.k.localeCompare(b.g.k) || name(a.r).localeCompare(name(b.r))).forEach(({ r, g }) => {
+      if (g.k !== g0) { g0 = g.k; body.push(h('tr.ld-group', h('td', { colspan: 6 }, g.label))); }
+      const sub = r.shops.sort((a, b) => shopName(a.shop).localeCompare(shopName(b.shop))).map((s) => h('tr.dayo-shop', { hidden: true },
+        h('td.wrap', '↳ ', h('bdi', shopName(s.shop)), ' ', h('small.muted', s.orders.join(', '))),
+        h('td.num', q(r, s.qty)), mk(s, s.approved), mk(s, s.issued), mk(s, s.loaded), mk(s, s.received)));
+      const row = h('tr.dayo-item', { onclick: () => { const open = sub[0] && sub[0].hidden; sub.forEach((x) => { x.hidden = !open; }); row.classList.toggle('on', open); } },
+        h('td.wrap', h('bdi', name(r)), ' ', h('small.muted', '(' + r.shops.length + ')')),
+        h('td.num', h('b', q(r, r.qty))), mk(r, r.approved), mk(r, r.issued), mk(r, r.loaded), mk(r, r.received));
+      body.push(row, ...sub);
+    });
+    box.replaceChildren(h('table.table.dayo-table', h('thead', h('tr', h('th', t('item')), ...COLS.map((c) => h('th.num', t(c))))), h('tbody', body)));
+  }
+  async function load() {
+    box.replaceChildren(h('p.empty', '…'));
+    try { draw(await call('orders.daySum', { date: dayDate })); } catch (e) { box.replaceChildren(h('p.empty', errText(e))); }
+  }
+  function excel() {
+    if (!last) return;
+    const rows = [];
+    last.rows.map((r) => ({ r, g: group(r) })).sort((a, b) => a.g.k.localeCompare(b.g.k) || name(a.r).localeCompare(name(b.r))).forEach(({ r, g }) => {
+      const it = item(r);
+      const u = (v) => (it ? Data.inStoreUnit(it, v)[0] : v);
+      const unit = it ? Data.inStoreUnit(it, 1)[1] : r.unit;
+      rows.push([g.label, name(r), t('dayo_all'), unit, u(r.qty), u(r.approved), u(r.issued), u(r.loaded), u(r.received)]);
+      r.shops.forEach((s) => rows.push([g.label, name(r), shopName(s.shop), unit, u(s.qty), u(s.approved), u(s.issued), u(s.loaded), u(s.received)]));
+    });
+    const blob = reportToXlsx({ title: t('dayo_title') + ' ' + last.date, subtitle: t('dayo_sum', { o: last.orders, s: last.shops }), rtl: getLang() === 'ar',
+      company: 'ALAKER SWEETS', columns: [{ label: t('dayo_group'), type: 't' }, { label: t('item'), type: 't' }, { label: t('shop'), type: 't' }, { label: t('unit'), type: 't' }]
+        .concat(COLS.map((c) => ({ label: t(c), type: 'n' }))), rows });
+    const a = h('a', { href: URL.createObjectURL(blob), download: 'day-orders_' + last.date + '.xlsx' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  if (dayOpen) load();
+  return det;
 }

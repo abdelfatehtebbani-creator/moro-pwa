@@ -1469,3 +1469,8 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
   .ch-row .ch-lbl { grid-column: 1 / -1; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 }
 .merged-from{margin:4px 0;font-size:.92em}
+.dayo>summary{cursor:pointer;list-style:none}.dayo>summary::-webkit-details-marker{display:none}
+.dayo-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.dayo-item{cursor:pointer}.dayo-item.on td{background:var(--soft,#f3f6f8)}
+.dayo-shop td{font-size:.9em;background:rgba(0,0,0,.02)}
+.dayo-table td.q-lt{color:var(--danger);font-weight:700}.dayo-table td.q-gt{color:#1f5fa8;font-weight:700}

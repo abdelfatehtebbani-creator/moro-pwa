@@ -82,6 +82,7 @@ var ROUTES = {
   'audit.list':       function (s, p) { return Audit.list(p || {}); },
   'shop.list':        function (s, p) { return Shop.list(s, p); },
   'orders.list':      function (s, p) { return Orders.list(s, p); },
+  'orders.daySum':    function (s, p) { return Orders.daySum(s, p); },
   'orders.save':      function (s, p) { return Orders.save(s, p); },
   'orders.cancel':    function (s, p) { return Orders.cancel(s, p); },
   'orders.shift':     function (s, p) { return Orders.shift(s, p); },
@@ -313,7 +314,7 @@ function handleRequest(body) {
 }
 
 /** Adds sheets/columns introduced by a newer version once, the first time a request reaches it. */
-var SCHEMA_VERSION = '78';
+var SCHEMA_VERSION = '79';
 function ensureSchema() {
   if (Settings.get('stores_list', '') !== STORES.join(',')) {
     withLock(function () { Stores.addDropdowns(); Settings.set('stores_list', STORES.join(',')); });
@@ -357,6 +358,8 @@ function ensureSchema() {
     if (Number(Settings.get('schema_version', '0')) < 77) Perm.addRoleLeaves({ admin: ['maint.view'] });
     // the admin with their own ticks may look at a driver's trips as the driver sees them
     if (Number(Settings.get('schema_version', '0')) < 78) Perm.addRoleLeaves({ admin: ['trips.watch'] });
+    // the day's orders added up on the dashboard: the admin and distribution with their own ticks get it
+    if (Number(Settings.get('schema_version', '0')) < 79) Perm.addRoleLeaves({ admin: ['dash.dayorders'], distribution: ['dash.dayorders'] });
     // the accounts start the day they are installed: what came before is the opening balance the accountant writes (0 until then)
     if (!Settings.get('accounts_start', '')) Settings.set('accounts_start', Util.today());
     Settings.set('schema_version', SCHEMA_VERSION);

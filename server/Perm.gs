@@ -25,7 +25,7 @@ var PERM_TREE = [
   { key: 'exec', children: [{ leaf: 'exec.view' }] },
   { key: 'branches', children: [{ leaf: 'branches.view' }, { leaf: 'branches.note' }] },
   { key: 'batches', children: [{ leaf: 'batches.view' }, { leaf: 'batches.edit' }, { leaf: 'dispatch.review' }] },
-  { key: 'dashboard', children: [{ leaf: 'dash.view' }, { leaf: 'dash.min' }, { leaf: 'dash.takings' }] },
+  { key: 'dashboard', children: [{ leaf: 'dash.view' }, { leaf: 'dash.min' }, { leaf: 'dash.takings' }, { leaf: 'dash.dayorders' }] },
   { key: 'receive', children: [{ leaf: 'receive.view' }, { leaf: 'receive.save' }, { leaf: 'receive.return' },
     { leaf: 'receive.edit_own' }, { leaf: 'receive.edit_all' }, { leaf: 'receive.delete' }] },
   { key: 'issue', children: [{ leaf: 'issue.view' }, { leaf: 'issue.post' }, { leaf: 'issue.dept_return' }, { leaf: 'issue.disposal' },
@@ -87,6 +87,8 @@ var CAPS = (function () {
     'dash.min':          ['nav.dashboard', 'items.save', 'min_stock'],
     // today's takings of the shops (money: for the admin, not the stores)
     'dash.takings':      ['nav.dashboard', 'dash.takings', 'see_prices'],
+    // the day's orders of every shop added up item by item: requested, approved, issued, loaded, received
+    'dash.dayorders':    ['nav.dashboard', 'orders.daySum', 'dash.dayorders'],
     'receive.view':      ['nav.receive'],
     'receive.save':      ['nav.receive', 'movements.save', 'kind.RECEIPT', 'items.complete'],
     'receive.return':    ['nav.receive', 'movements.save', 'kind.SUPPLIER_RETURN'],
@@ -261,7 +263,7 @@ var ROLE_CAPS = {
   // the shop's cashier writes and sends its orders; distribution approves them; a department head prepares
   // the lines of their department (Users.depts) and records what they make
   cashier:     ['orders.create', 'orders.receive', 'returns.create', 'online.decide', 'maint.report'],
-  distribution: ['orders.approve', 'shop.view', 'loading.view', 'loading.reply', 'trips.manage', 'invoices.manage', 'reports.view', 'report.orderTimes', 'report.receiptShort',
+  distribution: ['dash.dayorders', 'orders.approve', 'shop.view', 'loading.view', 'loading.reply', 'trips.manage', 'invoices.manage', 'reports.view', 'report.orderTimes', 'report.receiptShort',
                  'report.unavailable', 'report.shopSales', 'report.dispatch', 'prices.see'],
   // the distribution manager's helpers: they load the shops' orders for the drivers
   dist_helper: ['loading.view', 'loading.note', 'loading.mark'],

@@ -966,3 +966,18 @@ test('orders: two normal orders of one shop for the same day are merged by distr
   assert.equal(g.api('orders.merge', { order_id: c.order_id, from_id: a2.order_id }, tok.dist).error.code, 'order_decided');
   assert.ok(g.rows('Audit').some((x) => x.action === 'order_merge' && x.entity_id === a.order_id));
 });
+
+test('orders: the day\'s orders of every shop added up item by item (dashboard), per shop too', () => {
+  const { g, tok, user } = env();
+  const a = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 4 }, { item_id: 'I0002', qty: 2 }], send: true }, tok.cashier).data.order;
+  g.api('orders.approve', { order_id: a.order_id, lines: [{ line_no: 1, qty: 3 }] }, tok.dist);
+  const b = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.cashier).data.order;
+  g.api('orders.reject', { order_id: b.order_id, reason: 'x' }, tok.dist);
+  const s = g.api('orders.daySum', { date: a.delivery_date }, tok.dist).data;
+  assert.deepEqual([s.orders, s.shops], [1, 1], 'a rejected order is left out');
+  const flour = s.rows.find((r) => r.item_id === 'I0001');
+  assert.deepEqual([flour.qty, flour.approved, flour.issued, flour.loaded, flour.received], [4, 3, 0, 0, 0]);
+  assert.deepEqual(flour.shops.map((x) => [x.shop, x.qty, x.orders]), [['P002', 4, [a.order_no]]]);
+  assert.equal(g.api('orders.daySum', { date: a.delivery_date }, tok.cashier).error.code, 'forbidden');
+  assert.equal(g.api('orders.daySum', { date: '2000-01-01' }, tok.dist).data.rows.length, 0);
+});
