@@ -955,9 +955,14 @@ test('orders: two normal orders of one shop for the same day are merged by distr
   // the merged one cannot be merged or approved again; the kept one is approved as one order
   assert.equal(g.api('orders.merge', { order_id: a.order_id, from_id: b.order_id }, tok.dist).error.code, 'order_decided');
   assert.equal(g.api('orders.approve', { order_id: b.order_id }, tok.dist).error.code, 'order_decided');
-  assert.equal(g.api('orders.approve', { order_id: a.order_id }, tok.dist).ok, true);
+  // merged again into a third order: both earlier orders stay shown on it
+  const c0 = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.cashier).data.order;
+  const m2 = g.api('orders.merge', { order_id: c0.order_id, from_id: a.order_id }, tok.dist).data.order;
+  assert.deepEqual(m2.merged_from.map((x) => x.order_no).sort(), [a.order_no, b.order_no].sort());
+  const a2 = c0;
+  assert.equal(g.api('orders.approve', { order_id: a2.order_id }, tok.dist).ok, true);
   // an approved order is no longer merged
   const c = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.cashier).data.order;
-  assert.equal(g.api('orders.merge', { order_id: c.order_id, from_id: a.order_id }, tok.dist).error.code, 'order_decided');
+  assert.equal(g.api('orders.merge', { order_id: c.order_id, from_id: a2.order_id }, tok.dist).error.code, 'order_decided');
   assert.ok(g.rows('Audit').some((x) => x.action === 'order_merge' && x.entity_id === a.order_id));
 });
