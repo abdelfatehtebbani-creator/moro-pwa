@@ -710,6 +710,8 @@ export async function render(root, name) {
         going ? h('span.pill.soon', t('sending')) : null),
       o.kind === 'special' ? h('p.muted', '👤 ', h('bdi', o.customer_name), o.customer_phone ? ' · ' + o.customer_phone : '', ' · ',
         o.place === 'customer' ? h('span', t('place_customer'), ': ', linkify(o.address)) : t('place_shop')) : null,
+      (o.merged_from || []).length ? h('p.merged-from', '🔗 ', t('order_merged_from'), ' ', ...o.merged_from.flatMap((m, i) => [i ? ' · ' : '',
+        h('b', m.order_no), m.by ? h('span.muted', ' 👤 ', h('bdi', m.by)) : ''])) : null,
       o.note ? h('p.muted', o.note) : null,
       o.mgr_note ? h('p.mgr-note', '📝 ', t('mgr_note'), ': ', o.mgr_note) : null,
       o.status === 'rejected' && o.reason ? h('p.err-text', t('order_rejected_why', { why: o.reason })) : null,

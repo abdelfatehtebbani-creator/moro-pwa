@@ -79,6 +79,11 @@ var Orders = {
     // who wrote the order (the cashier): shown with the shop and the order number
     var by = o.created_by ? Repo.find('Users', 'user_id', o.created_by) : null;
     out.created_by_name = by ? (by.display_name || by.username) : '';
+    // the orders merged into this one: their numbers and who sent them stay shown
+    out.merged_from = (Repo.groupBy('Orders', 'reason')[o.order_no] || []).filter(function (m) { return m.status === 'merged'; }).map(function (m) {
+      var u = m.created_by ? Repo.find('Users', 'user_id', m.created_by) : null;
+      return { order_no: m.order_no, by: u ? (u.display_name || u.username) : '', sent_at: m.sent_at || '' };
+    });
     out.lines = lines;
     // approved and every line handed or not available: ready for distribution
     if (o.status === 'approved' && lines.length && lines.every(function (l) { return l.status !== 'open' && l.status !== 'partial'; })) out.status = 'ready';

@@ -949,6 +949,7 @@ test('orders: two normal orders of one shop for the same day are merged by distr
   const m = g.api('orders.merge', { order_id: a.order_id, from_id: b.order_id }, tok.dist).data.order;
   assert.deepEqual(m.lines.map((l) => [l.item_id, l.qty]), [['I0001', 6], ['I0002', 3]]);
   assert.equal(m.note, 'first | second');
+  assert.deepEqual(m.merged_from.map((x) => [x.order_no, x.by]), [[b.order_no, 'cashier']], 'the merged order and its sender stay shown');
   const gone = g.rows('Orders').find((o) => o.order_id === b.order_id);
   assert.deepEqual([gone.status, gone.reason], ['merged', a.order_no]);
   // the merged one cannot be merged or approved again; the kept one is approved as one order
