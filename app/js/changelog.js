@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.360', date: '2026-12-04',
+    ar: { news: ['الطلبية المدموجة: يظهر عليها رقم كل طلبية دُمجت فيها واسم من أرسلها.'] },
+    en: { news: ['A merged order shows the number of each order merged into it and who sent it.'] } },
   { v: '0.9.359', date: '2026-12-04',
     ar: { news: ['اعتماد الطلبيات: عند الضغط على «اعتماد الطلبية» وللمحل طلبية عادية أخرى لنفس اليوم تنتظر الاعتماد، يُقترح الدمج أولًا: «دمج مع طلبية أخرى» أو «اعتماد هذه وحدها».'] },
     en: { news: ['Order approval: pressing “Approve” when the shop has another normal order for the same day waiting, merging is proposed first: “Merge with another order” or “Approve this one alone”.'] } },
