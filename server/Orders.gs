@@ -79,6 +79,20 @@ var Orders = {
     // who wrote the order (the cashier): shown with the shop and the order number
     var by = o.created_by ? Repo.find('Users', 'user_id', o.created_by) : null;
     out.created_by_name = by ? (by.display_name || by.username) : '';
+    // the orders merged into this one: their numbers and who sent them stay shown
+    // (an order merged into one that was merged in turn: all of them)
+    var merged = [], seen = {};
+    (function into(no, depth) {
+      if (depth > 20) return;
+      (Repo.groupBy('Orders', 'reason')[no] || []).forEach(function (m) {
+        if (m.status !== 'merged' || seen[m.order_no]) return;
+        seen[m.order_no] = true;
+        var u = m.created_by ? Repo.find('Users', 'user_id', m.created_by) : null;
+        merged.push({ order_no: m.order_no, by: u ? (u.display_name || u.username) : '', sent_at: m.sent_at || '' });
+        into(m.order_no, depth + 1);
+      });
+    })(o.order_no, 0);
+    out.merged_from = merged;
     out.lines = lines;
     // approved and every line handed or not available: ready for distribution
     if (o.status === 'approved' && lines.length && lines.every(function (l) { return l.status !== 'open' && l.status !== 'partial'; })) out.status = 'ready';
@@ -243,6 +257,44 @@ var Orders = {
       Util.require(o.status === 'sent', 'order_decided', o.status);
       Util.require(o.kind !== 'special', 'special_needs_route');
       return Orders.decide(session, o, p.lines, {});
+    });
+  },
+
+  /**
+   * Distribution: two normal orders of one shop for the same day, both sent and not yet approved, become one
+   * (one preparation, one trip stop, one invoice). p: {order_id (kept), from_id (merged into it)}.
+   * The same item adds up on one line; the other lines follow. The merged order stays, marked "merged".
+   */
+  merge: function (session, p) {
+    return withLock(function () {
+      var a = Repo.find('Orders', 'order_id', p.order_id), b = Repo.find('Orders', 'order_id', p.from_id);
+      Util.require(a && b && a.order_id !== b.order_id, 'not_found');
+      [a, b].forEach(function (o) {
+        Util.require(o.status === 'sent', 'order_decided', o.order_no);
+        Util.require(o.kind !== 'special' && !o.made_at, 'merge_invalid', o.order_no);
+      });
+      Util.require(a.shop_party_id === b.shop_party_id && String(a.delivery_date) === String(b.delivery_date), 'merge_invalid');
+      var mine = Repo.all('OrderItems').filter(function (x) { return x.order_id === a.order_id; });
+      var next = mine.reduce(function (n, x) { return Math.max(n, Number(x.line_no) || 0); }, 0);
+      var added = [], summed = 0;
+      Repo.all('OrderItems').filter(function (x) { return x.order_id === b.order_id; }).forEach(function (x) {
+        var same = x.item_id ? mine.filter(function (y) { return y.item_id === x.item_id && y.unit === x.unit; })[0] : null;
+        if (same) {
+          same.qty = Util.round(Number(same.qty) + Number(x.qty));
+          Repo.updateWhere('OrderItems', function (r) { return r.order_id === a.order_id && Number(r.line_no) === Number(same.line_no); }, { qty: same.qty });
+          summed++;
+          return;
+        }
+        var row = Object.assign({}, x, { order_id: a.order_id, line_no: ++next });
+        mine.push(row); added.push(row);
+      });
+      if (added.length) Repo.append('OrderItems', added);
+      var now = Util.nowIso();
+      var note = [a.note, b.note].map(function (n) { return Util.clean(n); }).filter(String).join(' | ');
+      Repo.update('Orders', 'order_id', a.order_id, { note: note, updated_at: now });
+      Repo.update('Orders', 'order_id', b.order_id, { status: 'merged', reason: a.order_no, decided_by: session.user_id, decided_at: now, updated_at: now });
+      Audit.log(session.user_id, 'order_merge', 'Orders', a.order_id, null, { from: b.order_id, added: added.length, summed: summed });
+      return { order: Orders.view(Repo.find('Orders', 'order_id', a.order_id)), version: Version.bump() };
     });
   },
 

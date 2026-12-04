@@ -939,3 +939,30 @@ test('loading invoice prices: only for the shops set to show them; the admin set
   assert.deepEqual(g.api('trips.prices', { trip_id: 'T1' }, tok.dist).data, { prices: { OA: { I0002: 25, I0001: 4 } }, missing: {} });
   assert.equal(g.api('trips.prices', { trip_id: 'T1' }, tok.cashier).error.code, 'forbidden');
 });
+
+test('orders: two normal orders of one shop for the same day are merged by distribution into one (same item adds up)', () => {
+  const { g, tok } = env();
+  const a = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 4 }], note: 'first', send: true }, tok.cashier).data.order;
+  const b = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 2 }, { item_id: 'I0002', qty: 3 }], note: 'second', send: true }, tok.cashier).data.order;
+  assert.equal(a.delivery_date, b.delivery_date);
+  assert.equal(g.api('orders.merge', { order_id: a.order_id, from_id: b.order_id }, tok.cashier).error.code, 'forbidden');
+  const m = g.api('orders.merge', { order_id: a.order_id, from_id: b.order_id }, tok.dist).data.order;
+  assert.deepEqual(m.lines.map((l) => [l.item_id, l.qty]), [['I0001', 6], ['I0002', 3]]);
+  assert.equal(m.note, 'first | second');
+  assert.deepEqual(m.merged_from.map((x) => [x.order_no, x.by]), [[b.order_no, 'cashier']], 'the merged order and its sender stay shown');
+  const gone = g.rows('Orders').find((o) => o.order_id === b.order_id);
+  assert.deepEqual([gone.status, gone.reason], ['merged', a.order_no]);
+  // the merged one cannot be merged or approved again; the kept one is approved as one order
+  assert.equal(g.api('orders.merge', { order_id: a.order_id, from_id: b.order_id }, tok.dist).error.code, 'order_decided');
+  assert.equal(g.api('orders.approve', { order_id: b.order_id }, tok.dist).error.code, 'order_decided');
+  // merged again into a third order: both earlier orders stay shown on it
+  const c0 = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.cashier).data.order;
+  const m2 = g.api('orders.merge', { order_id: c0.order_id, from_id: a.order_id }, tok.dist).data.order;
+  assert.deepEqual(m2.merged_from.map((x) => x.order_no).sort(), [a.order_no, b.order_no].sort());
+  const a2 = c0;
+  assert.equal(g.api('orders.approve', { order_id: a2.order_id }, tok.dist).ok, true);
+  // an approved order is no longer merged
+  const c = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.cashier).data.order;
+  assert.equal(g.api('orders.merge', { order_id: c.order_id, from_id: a2.order_id }, tok.dist).error.code, 'order_decided');
+  assert.ok(g.rows('Audit').some((x) => x.action === 'order_merge' && x.entity_id === a.order_id));
+});

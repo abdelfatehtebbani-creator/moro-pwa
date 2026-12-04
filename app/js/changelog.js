@@ -2,6 +2,15 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.360', date: '2026-12-04',
+    ar: { news: ['الطلبية المدموجة: يظهر عليها رقم كل طلبية دُمجت فيها واسم من أرسلها.'] },
+    en: { news: ['A merged order shows the number of each order merged into it and who sent it.'] } },
+  { v: '0.9.359', date: '2026-12-04',
+    ar: { news: ['اعتماد الطلبيات: عند الضغط على «اعتماد الطلبية» وللمحل طلبية عادية أخرى لنفس اليوم تنتظر الاعتماد، يُقترح الدمج أولًا: «دمج مع طلبية أخرى» أو «اعتماد هذه وحدها».'] },
+    en: { news: ['Order approval: pressing “Approve” when the shop has another normal order for the same day waiting, merging is proposed first: “Merge with another order” or “Approve this one alone”.'] } },
+  { v: '0.9.358', date: '2026-12-04',
+    ar: { news: ['اعتماد الطلبيات: إن أرسل محل أكثر من طلبية عادية ليوم التسليم نفسه، يظهر لمسؤول التوزيع زر «دمج مع طلبية أخرى» قبل الموافقة، فتصير طلبية واحدة بتجهيز واحد وفاتورة واحدة (الصنف نفسه تُجمع كميته). الطلبية الأخرى تبقى في السجل باسم «مدموجة».'] },
+    en: { news: ['Order approval: when a shop sent more than one normal order for the same delivery day, distribution gets a “Merge with another order” button before approving; they become one order, prepared once, with one invoice (the same item adds up). The other stays on record as “merged”.'] } },
   { v: '0.9.357', date: '2026-12-03',
     ar: { news: ['الرحلات: تبويب جديد «رحلاتي (السائق)» يعرض رحلات أي سائق تختاره كما تظهر عنده، الجارية أو الكل، للمتابعة فقط.'],
       admin: 'شجرة الصلاحيات صارت مجموعتين: «الرحلات (التوزيع)» و«رحلاتي (السائق)»، وفي الثانية صلاحية جديدة «معاينة رحلات أي سائق» أُعطيت للمدير.' },

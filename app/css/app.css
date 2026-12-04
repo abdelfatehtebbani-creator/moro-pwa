@@ -1468,3 +1468,4 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
   .ch-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
   .ch-row .ch-lbl { grid-column: 1 / -1; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 }
+.merged-from{margin:4px 0;font-size:.92em}

@@ -18,11 +18,11 @@ const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDig
 const PURCHASE = 'PURCHASE';
 
 const PILL = { draft: 'out', sent: 'soon', approved: 'soon', ready: 'in', in_trip: 'soon', loaded: 'soon', delivered: 'soon', received: 'in',
-  invoiced: 'in', rejected: 'low', cancelled: 'out' };
+  invoiced: 'in', rejected: 'low', cancelled: 'out', merged: 'out' };
 const SHORT_REASONS = ['damaged', 'short_in_trip', 'loading_error', 'other'];
 // the cashier's tabs: a tab shows the orders of these statuses
 const CASHIER_TABS = { new: null, draft: ['draft'], sent: ['sent', 'approved', 'ready', 'in_trip', 'loaded'], delivered: ['delivered'],
-  archive: ['received', 'invoiced', 'rejected', 'cancelled'] };
+  archive: ['received', 'invoiced', 'rejected', 'cancelled', 'merged'] };
 const APPROVE_TABS = ['follow', 'sent', 'approved', 'ready', 'diff', 'rejected', ''];
 // the stages of an order on the follow-up tab, in order
 const STAGES = ['sent', 'approved', 'ready', 'in_trip', 'loaded', 'delivered', 'received', 'invoiced'];
@@ -393,6 +393,27 @@ export async function render(root, name) {
   // the numbers on the tabs while the list is not shown (the cashier writing a new order)
   function refreshCounts() { call('orders.list', approveMode ? { limit: 1000 } : {}).then(drawCounts).catch(() => {}); }
 
+  let sentGroups = {};
+  const mergeable = (o) => o.status === 'sent' && o.kind !== 'special' && !o.made_at;
+  const groupKey = (o) => o.shop_party_id + '|' + o.delivery_date;
+  /** Distribution: another order of this shop for the same day merged into this one (one preparation, one invoice). */
+  async function mergeInto(o) {
+    const others = (sentGroups[groupKey(o)] || []).filter((x) => x.order_id !== o.order_id);
+    if (!others.length) return;
+    let pick = others[0].order_id;
+    const ok = await dialog((close) => [h('h3', t('order_merge'), ' · ', h('bdi', shopName(o.shop_party_id))),
+      h('p', t('order_merge_help', { no: o.order_no, d: fmtDate(o.delivery_date) })),
+      h('div', others.map((x) => {
+        const r = h('input', { type: 'radio', name: 'merge-from', checked: x.order_id === pick, onchange: () => { pick = x.order_id; } });
+        return h('label.check', r, ' ', h('b', x.order_no), ' · ', t('lines_n', { n: x.lines.length }), x.created_by_name ? ' · ' + x.created_by_name : '');
+      })),
+      h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
+        h('button.btn', { type: 'button', onclick: () => close(true) }, t('order_merge')))]);
+    if (!ok) return;
+    try { await call('orders.merge', { order_id: o.order_id, from_id: pick }); toast(t('order_merged'), 'ok'); loadList(true); }
+    catch (e) { toast(errText(e), 'err'); }
+  }
+
   async function loadList(quiet) {
     if (quiet !== true) listBox.replaceChildren(h('p.empty', '…'));
     try {
@@ -401,6 +422,9 @@ export async function render(root, name) {
       if (approveMode) {
         const all = await call('orders.list', { limit: 1000 });
         drawCounts(all);
+        // normal orders of one shop for the same day, sent and not approved yet: may be merged into one
+        sentGroups = {};
+        all.filter(mergeable).forEach((o) => { (sentGroups[groupKey(o)] = sentGroups[groupKey(o)] || []).push(o); });
         const inTab = (o) => (tab === 'diff' ? o.status === 'received' && o.diff_status === 'pending' : o.status === tab);
         list = (tab ? all.filter(inTab) : all).slice(0, 200);
       }
@@ -601,11 +625,25 @@ export async function render(root, name) {
           const btn = e.currentTarget;
           const ls = inputs.map((x) => ({ line_no: x.line_no, qty: (Number(x.inp.value) || 0) > 0 ? toBase(x.line.item_id, x.inp.value, Number(x.line.qty)) : 0 }));
           if (!ls.some((x) => x.qty > 0)) { inputs.forEach((x) => flash(x.inp)); return; }
+          // another normal order of this shop for the same day waits too: merging is proposed first
+          if (mergeable(o) && (sentGroups[groupKey(o)] || []).length > 1) {
+            const n = sentGroups[groupKey(o)].length - 1;
+            const choice = await dialog((close) => [h('h3', t('order_merge_offer_title')), h('p', t('order_merge_offer', { n, shop: shopName(o.shop_party_id) })),
+              h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close('') }, t('cancel')),
+                h('button.btn.secondary', { type: 'button', onclick: () => close('alone') }, t('order_approve_alone')),
+                h('button.btn', { type: 'button', onclick: () => close('merge') }, '🔗 ' + t('order_merge')))]);
+            if (!choice) return;
+            if (choice === 'merge') { mergeInto(o); return; }
+          }
           btn.disabled = true;
           try { await act('orders.approve', { order_id: o.order_id, lines: ls }); toast(t('order_approved'), 'ok'); }
           catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
         } }, t('order_approve')),
         rejectBtn());
+      // another normal order of this shop for the same day waits too: one order, one invoice
+      if (mergeable(o) && (sentGroups[groupKey(o)] || []).length > 1) {
+        actions.append(h('button.btn.secondary', { type: 'button', onclick: () => mergeInto(o) }, '🔗 ' + t('order_merge')));
+      }
     }
     if (routing) {
       actions.append(h('small.muted', t('route_help')), h('button.btn.save-btn', { type: 'button', onclick: async (e) => {
@@ -672,9 +710,12 @@ export async function render(root, name) {
         going ? h('span.pill.soon', t('sending')) : null),
       o.kind === 'special' ? h('p.muted', '👤 ', h('bdi', o.customer_name), o.customer_phone ? ' · ' + o.customer_phone : '', ' · ',
         o.place === 'customer' ? h('span', t('place_customer'), ': ', linkify(o.address)) : t('place_shop')) : null,
+      (o.merged_from || []).length ? h('p.merged-from', '🔗 ', t('order_merged_from'), ' ', ...o.merged_from.flatMap((m, i) => [i ? ' · ' : '',
+        h('b', m.order_no), m.by ? h('span.muted', ' 👤 ', h('bdi', m.by)) : ''])) : null,
       o.note ? h('p.muted', o.note) : null,
       o.mgr_note ? h('p.mgr-note', '📝 ', t('mgr_note'), ': ', o.mgr_note) : null,
       o.status === 'rejected' && o.reason ? h('p.err-text', t('order_rejected_why', { why: o.reason })) : null,
+      o.status === 'merged' && o.reason ? h('p.muted', t('order_merged_into', { no: o.reason })) : null,
       // only the columns that have something in this order (a phone has no room for empty ones)
       h('div.table-wrap', h('table.ord-lines' + (o.lines.some((l) => l.approved_qty !== '') ? '' : '.no-c3') + (o.lines.some((l) => l.issued_qty > 0 || l.handed_qty > 0) ? '' : '.no-c4')
         + (o.lines.some((l) => (l.issued_qty || 0) !== (l.handed_qty || 0)) ? '' : '.no-c5')
