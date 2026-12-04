@@ -136,6 +136,17 @@ test('trips: distribution sends ready orders with a driver; loaded then delivere
   assert.equal(trip.stops.length, 1);
   assert.equal(trip.vehicle, 'Q 999', 'distribution chose the vehicle');
   assert.equal(g.api('trips.list', {}, tok.driver).data.length, 1);
+  // «My trips» of a driver as the driver sees them: whoever follows the drivers (trips.watch) or distribution; nobody else
+  user('watcher', 'cashier');
+  const wid = g.rows('Users').find((u) => u.username === 'watcher').user_id;
+  assert.equal(g.api('trips.list', { driver_id: driverId }, tok.watcher).error.code, 'forbidden');
+  assert.equal(g.api('trips.drivers', {}, tok.watcher).error.code, 'forbidden');
+  assert.equal(g.api('users.save', { user_id: wid, username: 'watcher', display_name: 'watcher', role: 'cashier', caps: ['trips.watch'] }, tok.admin).ok, true);
+  tok.watcher = g.api('auth.login', { username: 'watcher', pin: '5678' }).data.token;
+  assert.deepEqual(g.api('trips.list', { driver_id: driverId }, tok.watcher).data.map((x) => x.trip_id), [trip.trip_id]);
+  assert.equal(g.api('trips.list', {}, tok.watcher).data.length, 0);
+  assert.equal(g.api('trips.load', { trip_id: trip.trip_id, order_id: o.order_id }, tok.watcher).error.code, 'forbidden', 'following only');
+  assert.deepEqual(g.api('trips.list', { driver_id: driverId, open: true }, tok.dist).data.map((x) => x.trip_id), [trip.trip_id]);
   assert.equal(g.api('trips.deliver', { trip_id: trip.trip_id, order_id: o.order_id }, tok.driver).error.code, 'stop_not_loaded');
   assert.equal(g.api('trips.load', { trip_id: trip.trip_id, order_id: o.order_id }, tok.driver).ok, true);
   assert.equal(g.api('trips.cancel', { trip_id: trip.trip_id }, tok.dist).error.code, 'trip_loaded');
