@@ -99,6 +99,34 @@ var Orders = {
     return out;
   },
 
+  /**
+   * The orders of every shop for one delivery day (p.date, default today), added up item by item:
+   * requested, approved, issued by the departments and stores, loaded (net), received at the shops – and per shop.
+   * Drafts, cancelled, rejected and merged orders are left out.
+   */
+  daySum: function (session, p) {
+    var date = /^\d{4}-\d{2}-\d{2}$/.test(String((p || {}).date || '')) ? String(p.date) : Util.today();
+    var skip = { draft: 1, cancelled: 1, rejected: 1, merged: 1 };
+    var rows = {}, orders = 0, shops = {};
+    var n = function (v) { return v === '' || v === undefined || v === null ? 0 : Number(v) || 0; };
+    Repo.all('Orders').forEach(function (o) {
+      if (String(o.delivery_date).slice(0, 10) !== date || skip[o.status]) return;
+      var v = Orders.view(o);
+      orders++; shops[o.shop_party_id] = true;
+      v.lines.forEach(function (l) {
+        var key = l.item_id || ('~' + (l.description || '') + '|' + l.unit);
+        var r = rows[key] = rows[key] || { item_id: l.item_id, description: l.item_id ? '' : l.description, unit: l.unit,
+          qty: 0, approved: 0, issued: 0, loaded: 0, received: 0, shops: {} };
+        var s = r.shops[o.shop_party_id] = r.shops[o.shop_party_id] || { shop: o.shop_party_id, orders: [], qty: 0, approved: 0, issued: 0, loaded: 0, received: 0 };
+        if (s.orders.indexOf(o.order_no) < 0) s.orders.push(o.order_no);
+        var add = { qty: n(l.qty), approved: l.approved_qty === '' ? 0 : n(l.approved_qty), issued: n(l.issued_qty), loaded: n(l.handed_qty), received: n(l.received_qty) };
+        Object.keys(add).forEach(function (k) { r[k] = Util.round(r[k] + add[k]); s[k] = Util.round(s[k] + add[k]); });
+      });
+    });
+    return { date: date, orders: orders, shops: Object.keys(shops).length,
+      rows: Object.keys(rows).map(function (k) { var r = rows[k]; r.shops = Object.keys(r.shops).map(function (s) { return r.shops[s]; }); return r; }) };
+  },
+
   /** Cashier: their shop's orders; distribution (and admin): every shop's. p.status filters. */
   list: function (session, p) {
     p = p || {};
