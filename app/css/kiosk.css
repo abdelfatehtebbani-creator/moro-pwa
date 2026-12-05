@@ -145,3 +145,8 @@ html, body { overflow-x: hidden; }
 .k-fold[open] > summary::after { content: ' ▴'; }
 .k-fold[open] { align-self: stretch; }
 .k-fold .k-chips { padding: 4px 12px 14px; }
+/* an item with a picture: the picture on the tile's upper part, its name and numbers under it */
+.k-tile.has-pic { position: relative; justify-content: flex-end; padding-top: 0; gap: 2px; }
+.k-tile.has-pic::before { content: ''; flex: 1 1 auto; align-self: stretch; min-height: 40px; margin: 0 -10px 4px; background: var(--pic, none) center / cover no-repeat #f3f4f6; border-radius: 14px 14px 0 0; }
+.k-tile.has-pic b { font-size: 17px; -webkit-line-clamp: 2; flex: none; }
+.k-tile.has-pic small, .k-tile.has-pic span { font-size: 14px; flex: none; }

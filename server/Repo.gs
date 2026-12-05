@@ -244,7 +244,18 @@ var Repo = (function () {
   /** Did anybody write since this request read? (false: what is in memory is still what the sheets hold) */
   function stale() {
     if (seenSeq === null) return false;          // nothing read yet
-    return seqNow() !== seenSeq;
+    if (seqNow() !== seenSeq) return true;
+    // the script property may not show another request's write yet (two orders of two shops got the same
+    // number, O00039, 2026-12-05): the settings sheet is read again too – it is small, and every write moves
+    // its counters (the data version, the numbers) – and compared with what this request read
+    var t = tables.Settings;
+    if (!t || t.light) return false;
+    var now = sheet('Settings').getDataRange().getValues().slice(1), was = t.rows.slice(0, t.saved);
+    if (now.length !== was.length) return true;
+    for (var r = 0; r < now.length; r++) {
+      for (var c = 0; c < t.head.length; c++) if (String(now[r][c] === undefined ? '' : now[r][c]) !== String(was[r][c] === undefined ? '' : was[r][c])) return true;
+    }
+    return false;
   }
 
   /** Forgets what was read (changes not written yet are written first). */

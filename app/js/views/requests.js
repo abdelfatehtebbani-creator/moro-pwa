@@ -6,6 +6,7 @@ import { Outbox } from '../outbox.js';
 import { t, errText } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { combo, field, newId, storePill } from '../components.js';
+import { paintPics } from '../itempics.js';
 
 let cleanup = null;
 
@@ -17,20 +18,35 @@ export async function render(root) {
   // ---------- new request
   if (canCreate) {
     let lines = [];
-    // after the department: the items this user asked for it before, most asked first, to pick with one press
-    const before = h('div.req-before');
+    // the items as cards with their pictures (like the shop's order): the ones this user asked for this department
+    // before first (★, most asked first), the rest by name; typing in the item's box narrows them, a press picks one
+    const grid = h('div.pos-cards.req-cards');
+    let beforeIds = [];
+    const drawGrid = () => {
+      const q = item.value ? '' : String(item.input.value || '').trim().toLowerCase();
+      const rank = new Map(beforeIds.map((id, n) => [id, n]));
+      const at = (i) => (rank.has(i.item_id) ? rank.get(i.item_id) : 1e9);
+      const list = Data.activeItems().filter((i) => !q || (Data.nameOf(i) + ' ' + i.name + ' ' + (i.name_ar || '')).toLowerCase().includes(q))
+        .sort((a, b) => at(a) - at(b) || Data.nameOf(a).localeCompare(Data.nameOf(b))).slice(0, 80);
+      grid.replaceChildren(...(list.length ? list.map((i) => h('div.pos-card' + (item.value === i.item_id ? '.on' : '') + (lines.some((l) => l.item_id === i.item_id) ? '.in' : '') + (i.online_photo ? '.has-pic' : ''),
+        { role: 'button', tabindex: 0, 'data-pic': i.online_photo || '',
+          onclick: () => { item.set(i.item_id); drawGrid(); qty.focus(); },
+          onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.set(i.item_id); drawGrid(); qty.focus(); } } },
+        h('bdi.pos-name', Data.nameOf(i)), h('small.pos-unit', fmtNum(Math.max(0, Data.qty(i.item_id))) + ' ' + i.unit),
+        rank.has(i.item_id) ? h('span.pos-hot', '★') : '')) : [h('p.empty', t('no_rows'))]));
+      paintPics(grid);
+    };
     const showBefore = async (deptId) => {
-      before.replaceChildren();
+      beforeIds = []; drawGrid();
       if (!deptId) return;
       let reqs = [];
       try { reqs = await call('requests.list', { limit: 300 }); } catch { return; }
       const times = new Map();
       reqs.filter((r) => r.party_id === deptId && r.requested_by === Data.user.user_id)
         .forEach((r) => r.lines.forEach((l) => times.set(l.item_id, (times.get(l.item_id) || 0) + 1)));
-      const ids = [...times].sort((a, b) => b[1] - a[1]).map(([id]) => id).filter((id) => { const i = Data.items.get(id); return i && i.active === true; }).slice(0, 40);
-      if (!ids.length || dept.value !== deptId) return;
-      before.replaceChildren(h('small.muted', t('req_asked_before')), h('div.req-chips', ids.map((id) => h('button.chip', { type: 'button',
-        onclick: () => { item.set(id); qty.focus(); } }, h('bdi', Data.nameOf(Data.items.get(id))), h('small', ' ' + fmtNum(Data.qty(id)))))));
+      if (dept.value !== deptId) return;
+      beforeIds = [...times].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+      drawGrid();
     };
     // whoever has departments (their user's departments) asks for them only; with one, it is set and cannot be changed.
     // The admin asks for any department; a user with no department set chooses from all.
@@ -41,13 +57,13 @@ export async function render(root) {
     const mineList = [...Data.parties.values()].filter((p) => p.kind === 'section' && p.active === true && own(p));
     const onlyDept = myDepts.length && mineList.length === 1 ? mineList[0] : null;
     const item = combo({ id: 'q-item', options: () => Data.activeItems().sort((a, b) => a.name.localeCompare(b.name))
-      .map((i) => ({ value: i.item_id, label: Data.nameOf(i), alt: i.name, hint: fmtNum(Data.qty(i.item_id)) + ' ' + i.unit })) });
+      .map((i) => ({ value: i.item_id, label: Data.nameOf(i), alt: i.name, hint: fmtNum(Data.qty(i.item_id)) + ' ' + i.unit })), onPick: () => drawGrid() });
     const qty = trackFilled(h('input.input.num#q-qty', { type: 'number', step: 'any', min: 0 }));
     const note = trackFilled(h('input.input#q-note'));
     const body = h('tbody');
     const draw = () => body.replaceChildren(...(lines.length ? lines.map((l, i) => h('tr',
       h('td.wrap', h('bdi', Data.nameOf(Data.items.get(l.item_id)))), h('td.num', fmtNum(l.qty) + ' ' + Data.items.get(l.item_id).unit),
-      h('td', h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); draw(); } }, t('delete')))))
+      h('td', h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); draw(); drawGrid(); } }, t('delete')))))
       : [h('tr', h('td.empty', { colspan: 3 }, t('no_lines')))]));
     const add = () => {
       if (!item.value) { flash(item.input); item.input.focus(); return; }
@@ -60,7 +76,7 @@ export async function render(root) {
         toast(t('req_over_stock', { n: fmtNum(Math.max(0, avail - asked)), u: it.unit }), 'err'); flash(qty); qty.focus(); return;
       }
       lines.push({ item_id: item.value, qty: Number(qty.value) });
-      item.clear(); qty.value = ''; qty.dispatchEvent(new Event('change')); draw(); item.input.focus();
+      item.clear(); qty.value = ''; qty.dispatchEvent(new Event('change')); draw(); drawGrid(); item.input.focus();
     };
     item.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && item.value) { e.preventDefault(); qty.focus(); } });
     qty.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
@@ -70,15 +86,15 @@ export async function render(root) {
       await Outbox.add('requests.create', { date: Data.todayIso(), party_id: dept.value, note: note.value, client_id: newId(), lines },
         Data.parties.get(dept.value).name);
       toast(t('request_sent'), 'ok');
-      lines = []; draw(); note.value = ''; if (onlyDept) item.input.focus(); else { dept.clear(); dept.input.focus(); }
+      lines = []; draw(); drawGrid(); note.value = ''; if (onlyDept) item.input.focus(); else { dept.clear(); dept.input.focus(); }
       setTimeout(loadList, 1500);
     };
     parts.push(h('div.card.form-card', h('h2', t('new_request')),
-      h('div.form-grid', onlyDept ? h('div.field.wide', h('label', t('department')), h('div.req-fixed', h('bdi', onlyDept.name), h('small.muted', ' · ' + t('req_dept_fixed')))) : field(t('department'), dept, { wide: true }), h('div.field.wide', before), field(t('item'), item, { wide: true }), field(t('qty'), qty),
+      h('div.form-grid', onlyDept ? h('div.field.wide', h('label', t('department')), h('div.req-fixed', h('bdi', onlyDept.name), h('small.muted', ' · ' + t('req_dept_fixed')))) : field(t('department'), dept, { wide: true }), field(t('item'), item, { wide: true }), h('div.field.wide', grid), field(t('qty'), qty),
         h('div.field.end', h('button.btn', { type: 'button', onclick: add }, t('add_line'))), field(t('note'), note, { wide: true })),
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('qty')), h('th', ''))), body)),
       h('div.form-actions', h('button.btn.save-btn', { type: 'button', onclick: send }, t('send_request')))));
-    draw();
+    draw(); drawGrid();
     if (onlyDept) { dept.set(onlyDept.party_id); showBefore(onlyDept.party_id); }
   }
 
