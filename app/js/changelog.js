@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.372', date: '2026-12-05',
+    ar: { news: ['MORO يعمل الآن على خادم جديد أسرع (قاعدة بيانات PostgreSQL). البيانات كلها نُقلت كما هي، ولا تحتاج إلى فعل شيء.'] },
+    en: { news: ['MORO now runs on a new, faster server (a PostgreSQL database). All data moved as it was; nothing for you to do.'] } },
   { v: '0.9.371', date: '2026-12-05',
     ar: { news: ['عاد MORO مؤقتًا إلى خادمه السابق. لا تحتاج إلى فعل شيء.'] },
     en: { news: ['MORO is back on its previous server for now. Nothing for you to do.'] } },
