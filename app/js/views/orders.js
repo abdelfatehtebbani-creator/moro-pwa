@@ -127,7 +127,11 @@ export async function render(root, name) {
       if (counts.delivered) { counts.delivered.hidden = !d; counts.delivered.textContent = String(d); }
       return;
     }
-    if (tab === 'rejected') { try { localStorage.setItem(SEEN_REJECTED, new Date().toISOString().slice(0, 19)); } catch { /* storage blocked */ } }
+    // the rejected tab opened: the latest rejection seen is kept (the server's own time, so the clocks never differ)
+    if (tab === 'rejected') {
+      const last = all.filter((o) => o.status === 'rejected').map((o) => String(o.decided_at || '')).sort().pop() || '';
+      try { if (last > seenRejected()) localStorage.setItem(SEEN_REJECTED, last); } catch { /* storage blocked */ }
+    }
     const seen = seenRejected();
     const n = { sent: 0, approved: 0, ready: 0, delivered: 0, diff: 0, rejected: 0 };
     all.forEach((o) => {
