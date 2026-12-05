@@ -207,7 +207,7 @@ var CAPS = (function () {
     'maint.manage':      ['nav.maint', 'maint.places', 'maint.create', 'maint.list', 'maint.confirm', 'maint.act', 'maint.askMoney', 'maint.expense', 'maint.saveAsset', 'maint.setFaults', 'maint.manage'],
     'maint.money':       ['nav.maint', 'maint.list', 'maint.money', 'maint.places'],
     'maint.view':        ['nav.maint', 'maint.list', 'maint.places', 'maint.view'],
-    'users.manage':      ['nav.users', 'users.list', 'users.save', 'audit.list', 'kiosk.enable', 'kiosk.reset', 'kiosk.off', 'vehicles.save', 'workers.import', 'workers.summary', 'workers.save', 'workers.remove', 'settings.idle', 'settings.dayStart', 'settings.recipeStock', 'settings.issueDirect', 'settings.hrLive', 'settings.myfilesUrl', 'admin.export', 'admin.exportTables', 'admin.fixDiv', 'settings.close', 'sales.setChannels', 'orders.setFollowHours'],
+    'users.manage':      ['nav.users', 'users.list', 'users.save', 'audit.list', 'kiosk.enable', 'kiosk.reset', 'kiosk.off', 'vehicles.save', 'workers.import', 'workers.summary', 'workers.save', 'workers.remove', 'settings.idle', 'settings.dayStart', 'settings.recipeStock', 'settings.issueDirect', 'settings.hrLive', 'settings.myfilesUrl', 'admin.export', 'admin.exportTables', 'admin.fixDiv', 'admin.readOnly', 'settings.close', 'sales.setChannels', 'orders.setFollowHours'],
     'prices.see':        ['see_prices']
   };
   // the fast-moving and sensitive reports each keep a personal list of items: their tick opens editing it

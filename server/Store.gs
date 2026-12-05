@@ -73,6 +73,8 @@ var LOCK_DEPTH = 0;
 var AFTER_LOCK = [];
 
 function withLock(fn) {
+  // the move to the new server: this copy only reads (the admin's switch, admin.readOnly)
+  if (!LOCK_DEPTH && PropertiesService.getScriptProperties().getProperty('MORO_READONLY') === '1') throw new AppError('read_only');
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new AppError('busy');
   var out;
