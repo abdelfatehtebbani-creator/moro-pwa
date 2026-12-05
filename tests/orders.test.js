@@ -121,6 +121,35 @@ test('production without a recipe: a final product’s stock goes up, nothing is
   assert.equal(g.api('production.post', { product: 'NO SUCH THING', qty: 1, date: '2026-11-01' }, tok.baklava).error.code, 'recipe_missing');
 });
 
+test('the admin loads, leaves, delivers and receives in the driver’s and the cashier’s place; recorded as done by the admin', () => {
+  const { g, tok, user } = env();
+  user('driver', 'driver');
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 4 }], send: true }, tok.cashier).data.order;
+  const driverId = g.rows('Users').find((u) => u.username === 'driver').user_id;
+  const adminId = g.rows('Users').find((u) => u.role === 'admin').user_id;
+  g.api('orders.approve', { order_id: o.order_id }, tok.dist);
+  const line = g.api('shop.list', {}, tok.store).data[0];
+  g.api('shop.hand', { date: '2026-11-01', client_id: 'h', lines: [{ line_id: line.line_id, qty: 4 }] }, tok.store);
+  const trip = g.api('trips.save', { driver_id: driverId, order_ids: [o.order_id] }, tok.dist).data.trip;
+  // another user who is not the trip's driver may not
+  user('driver2', 'driver');
+  assert.equal(g.api('trips.load', { trip_id: trip.trip_id, order_id: o.order_id }, tok.driver2).error.code, 'not_found');
+  const ld = g.api('trips.load', { trip_id: trip.trip_id, order_id: o.order_id }, tok.admin);
+  assert.equal(ld.ok, true, JSON.stringify(ld));
+  assert.equal(g.rows('TripStops').find((x) => x.trip_id === trip.trip_id).loaded_by, adminId);
+  assert.equal(g.api('trips.depart', { trip_id: trip.trip_id, vehicle: 'Q 7', temp: 4 }, tok.admin).ok, true);
+  assert.equal(g.rows('Trips').find((x) => x.trip_id === trip.trip_id).departed_by, adminId);
+  assert.equal(String(g.rows('Users').find((u) => u.user_id === adminId).vehicle || ''), '', 'the vehicle stays the driver’s');
+  assert.equal(g.api('trips.deliver', { trip_id: trip.trip_id, order_id: o.order_id }, tok.admin).ok, true);
+  assert.equal(g.rows('TripStops').find((x) => x.trip_id === trip.trip_id).delivered_by, adminId);
+  // the cashier of another shop may not receive it; the admin may
+  const r = g.api('orders.receive', { order_id: o.order_id, temp: 5, lines: [{ line_no: 1, qty: 4 }] }, tok.admin);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const ord = g.rows('Orders').find((x) => x.order_id === o.order_id);
+  assert.deepEqual([ord.status, ord.received_by], ['received', adminId]);
+  assert.ok(g.rows('Audit').some((a) => a.action === 'trip_loaded' && a.user_id === adminId));
+});
+
 test('trips: distribution sends ready orders with a driver; loaded then delivered; the cashier receives, less needs a reason', () => {
   const { g, tok, user } = env();
   user('driver', 'driver');
