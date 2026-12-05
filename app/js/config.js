@@ -1,8 +1,10 @@
-// Address of the Apps Script web app (server/). On localhost the app talks to the local
+// Address of the MORO server: since 2026-12-05 the same server code on PostgreSQL (moro-next on Vercel).
+// Going back = the old Apps Script address (kept here). On localhost the app talks to the local
 // development server (tests/devserver.js), which runs the same server code on test data.
-const PROD_API = 'https://script.google.com/macros/s/AKfycbyVmnMLpT1Lv6vUlpKpuDT3-rwfk0DkQpMA_NSOO8B9KMSqvtO4sZb-TKY_MIPrzh3G/exec';
+// const OLD_API = 'https://script.google.com/macros/s/AKfycbyVmnMLpT1Lv6vUlpKpuDT3-rwfk0DkQpMA_NSOO8B9KMSqvtO4sZb-TKY_MIPrzh3G/exec';
+const PROD_API = 'https://moro-next-prod.vercel.app/api';
 export const API_URL = ['localhost', '127.0.0.1'].includes(location.hostname) ? '/api' : PROD_API;
-export const APP_VERSION = '0.9.369';
+export const APP_VERSION = '0.9.370';
 
 // The home screen's turning disc: the logo on its front, the app name and its line (i18n keys) on its back,
 // and the seconds it takes to turn once.
