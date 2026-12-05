@@ -4,8 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createGas } = require('./helpers/gas');
 
-test('movements that share a number: the later ones get new numbers, request lines follow their own item; quantities unchanged', () => {
+test('movements that share a number: the later ones get new numbers, request lines follow their own item; quantities unchanged', (t) => {
   const g = createGas();
+  if (g.pg) return t.skip('PostgreSQL keeps one row per number: two movements with one number cannot exist there');
   g.run("withLock(function () { Settings.set('seq_movement', 12); })");
   g.seed('Movements', [
     { movement_id: 'M000010', kind: 'ISSUE', item_id: 'IA', qty: -1, status: 'active', created_at: '2026-11-02T09:06:10' },
@@ -29,8 +30,8 @@ test('movements that share a number: the later ones get new numbers, request lin
 test('a balance that differs from its movements is set again from them; one that agrees is left', () => {
   const g = createGas();
   g.seed('Movements', [
-    { movement_id: 'M1', item_id: 'IA', qty: 20, status: 'active' }, { movement_id: 'M2', item_id: 'IA', qty: 5, status: 'cancelled' },
-    { movement_id: 'M3', item_id: 'IB', qty: 7, status: 'active' }]);
+    { movement_id: 'M1', kind: 'RECEIPT', item_id: 'IA', qty: 20, status: 'active' }, { movement_id: 'M2', kind: 'RECEIPT', item_id: 'IA', qty: 5, status: 'deleted' },
+    { movement_id: 'M3', kind: 'RECEIPT', item_id: 'IB', qty: 7, status: 'active' }]);
   g.seed('Balances', [{ item_id: 'IA', qty: 0 }, { item_id: 'IB', qty: 7 }]);
   const r = JSON.parse(g.run("JSON.stringify(withLock(function () { return Recovery.rebalance(['IA', 'IB']); }))"));
   assert.deepEqual(r, [{ item_id: 'IA', changed: true, from: 0, to: 20 }, { item_id: 'IB', changed: false }]);
