@@ -9,6 +9,7 @@ import { kv } from './db.js';
 import { getLang, setLang, applyLang, errText } from './i18n.js';
 import { h } from './ui.js';
 import { newId } from './components.js';
+import { paintPics } from './itempics.js';
 
 const KEY = 'moro.kiosk_key';
 const IDLE_MS = 60000;
@@ -71,6 +72,7 @@ function pager(list, perPage, draw, onPage) {
   const show = () => {
     page = Math.min(page, pages() - 1);
     box.replaceChildren(...draw(list.slice(page * perPage, (page + 1) * perPage)));
+    paintPics(box);   // the items' pictures, where a tile has one
     info.textContent = k('page', { a: page + 1, b: pages() });
     prev.disabled = page === 0; next.disabled = page >= pages() - 1;
     if (onPage) onPage();
@@ -266,7 +268,7 @@ async function production() {
   let wanted = lastWanted;
   const sorted = () => items.slice().sort((a, b) => (wanted.get(b.item_id) || 0) - (wanted.get(a.item_id) || 0) || Data.nameOf(a).localeCompare(Data.nameOf(b)));
   if (!items.length) { frame(k('production'), h('p.k-empty', k('no_products')), '', { back: menu }); return; }
-  const p = pager(sorted(), 12, (list) => list.map((it) => h('button.k-tile', { type: 'button', onclick: () => prodQty(it) },
+  const p = pager(sorted(), 12, (list) => list.map((it) => h('button.k-tile' + (it.online_photo ? '.has-pic' : ''), { type: 'button', 'data-pic': it.online_photo || '', onclick: () => prodQty(it) },
     h('b', h('bdi', Data.nameOf(it))), wanted.get(it.item_id) > 0 ? h('small.k-want', k('wanted') + ': ' + qu(wanted.get(it.item_id), it.unit)) : h('small', it.unit))));
   p.box.classList.add('k-grid', 'k-g4');
   frame(k('pick_product'), p.box, p.nav, { back: menu });
@@ -305,7 +307,8 @@ async function shopLines() {
   const nameOf = (l) => (l.special ? l.description : Data.nameOf(Data.items.get(l.item_id) || { name: l.item_id }));
   const p = pager(open, 8, (list) => list.map((l) => {
     const left = Math.round((l.qty - l.handed_qty) * 1e6) / 1e6;
-    return h('button.k-tile.k-line', { type: 'button', onclick: () => one(l, left) }, h('b', h('bdi', nameOf(l))),
+    const pic = l.special ? '' : (Data.items.get(l.item_id) || {}).online_photo || '';
+    return h('button.k-tile.k-line' + (pic ? '.has-pic' : ''), { type: 'button', 'data-pic': pic, onclick: () => one(l, left) }, h('b', h('bdi', nameOf(l))),
       h('span', h('bdi', shopName(l.shop_party_id)), ' · ', l.order_no), h('span.k-left', k('left') + ': ' + qu(left, l.unit)));
   }));
   p.box.classList.add('k-grid', 'k-g4');
@@ -370,7 +373,7 @@ async function request() {
     }
     const search = h('input.k-input.k-search', { type: 'search', placeholder: k('search'), autocomplete: 'off' });
     const list = () => { const q = fold(search.value); return all.filter((i) => !q || fold(i.name).includes(q) || fold(i.name_ar).includes(q)); };
-    const p2 = pager(list(), 9, (ls) => ls.map((it) => h('button.k-tile.k-item', { type: 'button', onclick: () => qtyOf(it) }, h('b', h('bdi', Data.nameOf(it))),
+    const p2 = pager(list(), 9, (ls) => ls.map((it) => h('button.k-tile.k-item' + (it.online_photo ? '.has-pic' : ''), { type: 'button', 'data-pic': it.online_photo || '', onclick: () => qtyOf(it) }, h('b', h('bdi', Data.nameOf(it))),
       h('small', k('available') + ': ' + qu(Math.max(0, Data.qty(it.item_id)), it.unit)))));
     p2.box.classList.add('k-grid', 'k-g3');
     search.addEventListener('input', () => p2.set(list()));
