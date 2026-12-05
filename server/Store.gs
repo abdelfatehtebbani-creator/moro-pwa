@@ -1,10 +1,14 @@
 /**
  * Store.gs – audit log, settings counters, data version and balances.
  */
+// the last time used for an audit number in this run: two logs in the same millisecond never share a number
+var AUDIT_LAST = 0;
 var Audit = {
   log: function (userId, action, entity, entityId, before, after) {
+    var t = Math.max(Date.now(), AUDIT_LAST + 1);
+    AUDIT_LAST = t;
     Repo.append('Audit', [{
-      audit_id: 'AU' + Date.now() + Math.floor(Math.random() * 1000),
+      audit_id: 'AU' + t + ('00' + Math.floor(Math.random() * 1000)).slice(-3),
       at: Util.nowIso(), user_id: userId || '', action: action, entity: entity, entity_id: entityId || '',
       before: before ? JSON.stringify(before) : '', after: after ? JSON.stringify(after) : ''
     }]);

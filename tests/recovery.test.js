@@ -36,3 +36,11 @@ test('a balance that differs from its movements is set again from them; one that
   assert.deepEqual(r, [{ item_id: 'IA', changed: true, from: 0, to: 20 }, { item_id: 'IB', changed: false }]);
   assert.deepEqual(g.rows('Balances').map((b) => Number(b.qty)), [20, 7]);
 });
+
+test('audit numbers: many logs in the same moment never share a number', () => {
+  const g = createGas();
+  const n = g.run("withLock(function () { for (var i = 0; i < 300; i++) Audit.log('system', 'x', 'T', String(i)); return 300; })");
+  assert.equal(n, 300);
+  const ids = g.rows('Audit').filter((a) => a.action === 'x').map((a) => a.audit_id);
+  assert.equal(new Set(ids).size, 300);
+});
