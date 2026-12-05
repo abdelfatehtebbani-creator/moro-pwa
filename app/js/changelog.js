@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.366', date: '2026-12-05',
+    ar: { news: ['«اعتماد الطلبيات»: الرقم على تبويب «مرفوضة» يختفي بعد فتحه ولا يعود إلا عند رفض طلبية جديدة (كان يعود عند الخروج من التبويب).'] },
+    en: { news: ['Order approval: the number on the «Rejected» tab clears once the tab is opened and comes back only when another order is rejected (it used to come back on leaving the tab).'] } },
   { v: '0.9.365', date: '2026-12-05',
     ar: { news: ['المدير يقوم بعمل السائق والكاشير عند الحاجة: في «الرحلات» يحمّل ويغادر ويسلّم أي رحلة، وفي «اعتماد الطلبيات» تبويب جديد «وصلت» يستلم منه الطلبية مكان الكاشير. كل إجراء يُسجَّل باسم المدير.'],
       admin: 'Trips.confirm/depart وTrips.receive تقبل دور admin؛ loaded_by وdeparted_by وdelivered_by وreceived_by تحمل المدير، والتدقيق يذكر السائق.' },
