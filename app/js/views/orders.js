@@ -10,9 +10,9 @@ import { Data, STORES } from '../data.js';
 import { t, errText, getLang } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog, icon } from '../ui.js';
 import { field, newId, combo } from '../components.js';
-import { kv } from '../db.js';
 import { shrink, photoButton } from '../photos.js';
 import { Outbox } from '../outbox.js';
+import { paintPics } from '../itempics.js';
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const PURCHASE = 'PURCHASE';
@@ -159,25 +159,7 @@ export async function render(root, name) {
   let orderFreq = {};        // item → how many of this shop's recent orders had it
   let redrawCatalog = null;
   let srcOpen = '';          // which list of the picker is open: 'store', 'dept' or none
-  // the items' pictures (faint, behind the card's name): fetched once, kept on the device
-  const pics = {};
   let longT = null, longDone = false;   // the long press on a card
-  async function paintPics(box) {
-    const els = [...box.querySelectorAll('[data-pic]')].filter((e) => e.dataset.pic);
-    const want = [];
-    for (const e of els) {
-      const id = e.dataset.pic;
-      if (pics[id] === undefined) { const got = await kv.get('pic:' + id).catch(() => null); if (got) pics[id] = got; }
-      if (pics[id]) e.style.setProperty('--pic', 'url("' + pics[id] + '")'); else if (!want.includes(id)) want.push(id);
-    }
-    for (let i = 0; i < want.length; i += 60) {
-      try {
-        const got = await call('items.photos', { ids: want.slice(i, i + 60) });
-        for (const [id, data] of Object.entries(got || {})) { pics[id] = data; kv.set('pic:' + id, data).catch(() => {}); }
-      } catch { return; }
-    }
-    if (want.length) els.forEach((e) => { if (pics[e.dataset.pic]) e.style.setProperty('--pic', 'url("' + pics[e.dataset.pic] + '")'); });
-  }
   function drawEditor() {
     // the stores (final products come by department) and the producing departments
     const depts = Data.producingDepts();

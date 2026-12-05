@@ -127,6 +127,13 @@ var Orders = {
       rows: Object.keys(rows).map(function (k) { var r = rows[k]; r.shops = Object.keys(r.shops).map(function (s) { return r.shops[s]; }); return r; }) };
   },
 
+  /** A new order number (inside the lock): the next of the counter, never one an order already has. */
+  newId: function () {
+    var id;
+    do { id = 'O' + Util.pad(Settings.next('seq_order', 0), 5); } while (Repo.find('Orders', 'order_id', id) || Repo.find('Orders', 'order_no', id));
+    return id;
+  },
+
   /** Cashier: their shop's orders; distribution (and admin): every shop's. p.status filters. */
   list: function (session, p) {
     p = p || {};
@@ -180,7 +187,7 @@ var Orders = {
       }
       // a normal order is for the day after the cashier's shift began (not after the send: a shop may send after midnight)
       var now = Util.nowIso(), today = special ? Util.today() : Orders.workDay(session, shop);
-      var id = cur ? cur.order_id : 'O' + Util.pad(Settings.next('seq_order', 0), 5);
+      var id = cur ? cur.order_id : Orders.newId();
       // photos kept from the draft are this order's own; new ones are saved now
       var own = {};
       Repo.all('OrderItems').forEach(function (x) { if (x.order_id === id) String(x.photos || '').split(' ').filter(String).forEach(function (ph) { own[ph] = true; }); });
@@ -243,7 +250,7 @@ var Orders = {
         made.push(id);
         return;
       }
-      var cid = 'O' + Util.pad(Settings.next('seq_order', 0), 5);
+      var cid = Orders.newId();
       var no = 'S' + (made.length && places.length > 1 ? String(k + 1) : '') + '-' + o.order_no;
       Repo.append('Orders', [{ order_id: cid, order_no: no, client_id: '', shop_party_id: o.shop_party_id, status: 'sent', order_date: o.order_date,
         delivery_date: o.delivery_date, note: o.note, created_by: o.created_by, created_at: o.created_at, sent_at: o.sent_at, decided_by: '', decided_at: '',

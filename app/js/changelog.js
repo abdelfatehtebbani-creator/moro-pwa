@@ -2,6 +2,15 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.363', date: '2026-12-05',
+    ar: { news: ['رقم الطلبية لا يتكرر بعد الآن: طلبيتان تُرسلان في اللحظة نفسها من محلين مختلفين تأخذ كل منهما رقمًا خاصًا بها، والرقم المأخوذ من قبل يُتخطّى تلقائيًا.',
+      '«طلبات الأقسام ← طلب صرف جديد»: المواد تظهر بطاقاتٍ بصورها مثل طلبية المحل، وما طلبته لهذا القسم من قبل أولًا (★). الكتابة في خانة المادة تضيّق البطاقات، والضغط على بطاقة يختارها.',
+      'الشاشة المشتركة (POS): بطاقات المواد في طلب القسم والإنتاج وتسليم طلبيات المحلات تُظهر صورة المادة إن كانت لها صورة.'],
+      admin: 'Repo.stale يعيد قراءة ورقة الإعدادات داخل القفل إن لم تتغير الخاصية؛ Orders.newId يتخطى رقمًا موجودًا.' },
+    en: { news: ['Order numbers no longer repeat: two orders sent at the same moment from two shops each get their own number, and a number already taken is skipped.',
+      'Department requests → new request: the items show as cards with their pictures, like the shop order, with what you asked for this department before first (★). Typing in the item box narrows the cards; a press picks one.',
+      'Shared screen (POS): item tiles in the department request, production and shop-order handing show the item picture when it has one.'],
+      admin: 'Repo.stale re-reads the Settings sheet under the lock when the property did not change; Orders.newId skips a taken number.' } },
   { v: '0.9.362', date: '2026-12-04',
     ar: { news: ['لوحة التحكم: قسم جديد «الطلب والتسليم اليومي (كل المحلات)» يُطوى ويُفتح. تختار يوم التسليم فترى مجموع كل صنف لكل المحلات: المطلوب والمعتمد والمصروف والمحمَّل والمستلَم، مع تمييز ما يقل بالأحمر وما يزيد بالأزرق. الضغط على الصنف يُظهر توزيعه على المحلات، ويمكن حفظه Excel.'],
       admin: 'صلاحية جديدة في شجرة الصلاحيات تحت «لوحة التحكم»: «الطلب والتسليم اليومي لكل المحلات»، أُعطيت للمدير ومسؤول التوزيع.' },

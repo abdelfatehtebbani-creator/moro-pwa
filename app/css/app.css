@@ -1474,3 +1474,5 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 .dayo-item{cursor:pointer}.dayo-item.on td{background:var(--soft,#f3f6f8)}
 .dayo-shop td{font-size:.9em;background:rgba(0,0,0,.02)}
 .dayo-table td.q-lt{color:var(--danger);font-weight:700}.dayo-table td.q-gt{color:#1f5fa8;font-weight:700}
+/* department requests: the items as cards with their pictures, under the item's box */
+.req-cards { max-height: 42vh; }

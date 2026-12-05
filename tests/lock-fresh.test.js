@@ -18,15 +18,30 @@ test('a counter taken under the lock sees what another request wrote meanwhile',
   assert.equal(g.run("withLock(function () { return Settings.next('seq_order', 0); })"), 3);
 });
 
-test('nobody wrote since this request read: the lock keeps what was read (no second read of the sheets)', () => {
+test('another request wrote but its write counter is not seen yet: the settings sheet tells, the counter never repeats', () => {
   const g = createGas();
   g.run("withLock(function () { Settings.set('seq_order', 1); })");
   g.run('Repo.discard()');
   assert.equal(g.run("Settings.get('seq_order', '')"), '1');
-  // the sheet changes behind the request's back, but nobody moved the write counter: what was read stands
+  // the sheet changed (another request took numbers) while the script property still shows the old write counter
   const sh = g.spreadsheet.sheets.Settings;
   sh.data[sh.data.findIndex((r) => r[0] === 'seq_order')][1] = '9';
+  assert.equal(g.run("withLock(function () { return Settings.next('seq_order', 0); })"), 10);
+});
+
+test('nobody wrote since this request read: the lock keeps what was read', () => {
+  const g = createGas();
+  g.run("withLock(function () { Settings.set('seq_order', 1); })");
+  g.run('Repo.discard()');
+  assert.equal(g.run("Settings.get('seq_order', '')"), '1');
   assert.equal(g.run("withLock(function () { return Settings.next('seq_order', 0); })"), 2);
+});
+
+test('an order number already taken is never given again (the counter behind)', () => {
+  const g = createGas();
+  g.seed('Orders', [{ order_id: 'O00002', order_no: 'O00002', shop_party_id: 'P1', status: 'sent' }]);
+  g.run("withLock(function () { Settings.set('seq_order', 1); })");
+  assert.equal(g.run("withLock(function () { return Orders.newId(); })"), 'O00003');
 });
 
 test('an operation that fails under the lock writes nothing', () => {
