@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.364', date: '2026-12-05',
+    ar: { news: ['«اعتماد الطلبيات ← تعديل»: إن رفع م.التوزيع كمية صنف بعد استلامه من القسم أو المخزن، تُحسب الزيادة مسلّمة منه مباشرة ولا يعود السطر مفتوحًا عند القسم. صنف المخزن تُصرف زيادته من مخزنه، ومنتج القسم لا يمسّ المخزون. وفاتورة التوزيع تحمل الكمية المحمّلة فعلًا للسائق بعد الخفض أو الرفع.'],
+      admin: 'Orders.amend: الرفع بعد التسليم يزيد handed_qty (حركة ISSUE لصنف المخزن)، وسجل التدقيق shop_line_raised.' },
+    en: { news: ['Order approval → change: when distribution raises an item after receiving it from the department or store, the extra counts as handed by distribution at once and the line does not reopen at the department. A store item’s extra is issued from its store; a department’s product touches no stock. The distribution invoice carries what is actually loaded for the driver, lowered or raised.'],
+      admin: 'Orders.amend: a raise after handing adds to handed_qty (an ISSUE movement for a store item); audit shop_line_raised.' } },
   { v: '0.9.363', date: '2026-12-05',
     ar: { news: ['رقم الطلبية لا يتكرر بعد الآن: طلبيتان تُرسلان في اللحظة نفسها من محلين مختلفين تأخذ كل منهما رقمًا خاصًا بها، والرقم المأخوذ من قبل يُتخطّى تلقائيًا.',
       '«طلبات الأقسام ← طلب صرف جديد»: المواد تظهر بطاقاتٍ بصورها مثل طلبية المحل، وما طلبته لهذا القسم من قبل أولًا (★). الكتابة في خانة المادة تضيّق البطاقات، والضغط على بطاقة يختارها.',
