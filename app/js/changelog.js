@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.368', date: '2026-12-05',
+    ar: { news: ['سجل التدقيق: رقم كل سطر صار فريدًا دائمًا، حتى لسطرين يُكتبان في اللحظة نفسها.'] },
+    en: { news: ['Audit log: every row’s number is now always unique, even for two rows written in the same moment.'] } },
   { v: '0.9.367', date: '2026-12-05',
     ar: { news: ['تصحيح بيانات (بموافقة المدير): حركات المخزون التي أخذت رقمًا مكررًا قبل إصلاح 0.9.363 أخذت أرقامًا جديدة دون تغيير الكميات، وأُعيد حساب رصيد ثلاثة أصناف من حركاتها. كل تغيير مسجّل في سجل التدقيق.'],
       admin: 'SCHEMA_VERSION 80: Recovery.renumberMovements وRecovery.rebalance([I0287, I0159, I0691]).' },
