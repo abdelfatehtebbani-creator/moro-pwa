@@ -53,6 +53,58 @@ var Recovery = {
     return out;
   },
 
+  /**
+   * Movements that share a number (two requests took the same number before 0.9.363): the first keeps it,
+   * each later one gets a new number. Quantities and balances do not change. A department request line that
+   * pointed to the number follows its own movement (by the item). Each change is in Audit with the whole row
+   * before it. Call inside withLock. Returns [{from, to, item_id}].
+   */
+  renumberMovements: function () {
+    var seen = {}, moved = [];
+    var rows = Repo.all('Movements');
+    rows.forEach(function (m) { var id = String(m.movement_id || ''); if (id) seen[id] = (seen[id] || 0) + 1; });
+    var twice = {};
+    Object.keys(seen).forEach(function (id) { if (seen[id] > 1) twice[id] = true; });
+    if (!Object.keys(twice).length) return moved;
+    var met = {};
+    Repo.setColumn('Movements', 'movement_id', function (m) {
+      var id = String(m.movement_id || '');
+      if (!twice[id]) return m.movement_id;
+      met[id] = (met[id] || 0) + 1;
+      if (met[id] === 1) return m.movement_id;
+      var to = Movements.nextId();
+      moved.push({ from: id, to: to, item_id: String(m.item_id), row: m });
+      return to;
+    });
+    // the request lines: the movement of the same item (when the two movements are of different items)
+    var keptItem = {};
+    rows.forEach(function (m) { var id = String(m.movement_id || ''); if (twice[id] && keptItem[id] === undefined) keptItem[id] = String(m.item_id); });
+    Repo.setColumn('RequestLines', 'movement_id', function (l) {
+      var id = String(l.movement_id || '');
+      if (!twice[id] || String(l.item_id) === keptItem[id]) return l.movement_id;
+      var mine = moved.filter(function (x) { return x.from === id && x.item_id === String(l.item_id); })[0];
+      return mine ? mine.to : l.movement_id;
+    });
+    moved.forEach(function (x) { Audit.log('system', 'movement_renumber', 'Movements', x.to, x.row, { movement_id: x.to, was: x.from }); });
+    return moved.map(function (x) { return { from: x.from, to: x.to, item_id: x.item_id }; });
+  },
+
+  /** The balance of these items set again from their movements (active, on the Movements sheet). In Audit. Call inside withLock. */
+  rebalance: function (ids) {
+    var sum = {};
+    ids.forEach(function (id) { sum[id] = 0; });
+    Repo.all('Movements').forEach(function (m) {
+      if (m.movement_id && m.status === 'active' && sum[m.item_id] !== undefined) sum[m.item_id] = Util.round(sum[m.item_id] + Number(m.qty || 0));
+    });
+    return ids.map(function (id) {
+      var b = Repo.find('Balances', 'item_id', id);
+      if (!b || Util.round(Number(b.qty || 0)) === sum[id]) return { item_id: id, changed: false };
+      Repo.update('Balances', 'item_id', id, { qty: sum[id], updated_at: Util.nowIso() });
+      Audit.log('system', 'balance_recount', 'Balances', id, { qty: b.qty }, { qty: sum[id] });
+      return { item_id: id, changed: true, from: Number(b.qty || 0), to: sum[id] };
+    });
+  },
+
   /** Sets a new PIN for a user, re-activates the account and lifts a login lock. Returns the user. */
   resetPin: function (username, pin) {
     var name = Util.clean(username).toLowerCase();

@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.367', date: '2026-12-05',
+    ar: { news: ['تصحيح بيانات (بموافقة المدير): حركات المخزون التي أخذت رقمًا مكررًا قبل إصلاح 0.9.363 أخذت أرقامًا جديدة دون تغيير الكميات، وأُعيد حساب رصيد ثلاثة أصناف من حركاتها. كل تغيير مسجّل في سجل التدقيق.'],
+      admin: 'SCHEMA_VERSION 80: Recovery.renumberMovements وRecovery.rebalance([I0287, I0159, I0691]).' },
+    en: { news: ['Data correction (approved by the admin): stock movements that got a repeated number before the 0.9.363 fix got new numbers, quantities unchanged, and three items’ balances were set again from their movements. Each change is in the audit log.'],
+      admin: 'SCHEMA_VERSION 80: Recovery.renumberMovements and Recovery.rebalance([I0287, I0159, I0691]).' } },
   { v: '0.9.366', date: '2026-12-05',
     ar: { news: ['«اعتماد الطلبيات»: الرقم على تبويب «مرفوضة» يختفي بعد فتحه ولا يعود إلا عند رفض طلبية جديدة (كان يعود عند الخروج من التبويب).'] },
     en: { news: ['Order approval: the number on the «Rejected» tab clears once the tab is opened and comes back only when another order is rejected (it used to come back on leaving the tab).'] } },
