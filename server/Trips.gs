@@ -184,10 +184,12 @@ var Trips = {
 
   /** The driver: one stop loaded (step 'load') or delivered (step 'deliver'). p: {trip_id, order_id}. */
   confirm: function (session, p, step) {
-    Fleet.requireShift(session);
+    // the admin may load and deliver any trip in the driver's place (recorded as done by the admin)
+    var admin = session.role === 'admin';
+    if (!admin) Fleet.requireShift(session);
     return withLock(function () {
       var t = Repo.find('Trips', 'trip_id', p.trip_id);
-      Util.require(t && t.status !== 'cancelled' && t.driver_id === session.user_id, 'not_found');
+      Util.require(t && t.status !== 'cancelled' && (t.driver_id === session.user_id || admin), 'not_found');
       var s = Repo.all('TripStops').filter(function (x) { return x.trip_id === t.trip_id && x.order_id === p.order_id; })[0];
       Util.require(s, 'not_found');
       var now = Util.nowIso(), ch = {};
@@ -206,7 +208,7 @@ var Trips = {
       Repo.updateWhere('TripStops', function (x) { return x.trip_id === t.trip_id && x.order_id === p.order_id; }, ch);
       Repo.update('Orders', 'order_id', p.order_id, step === 'load' ? { status: 'loaded', loaded_at: now, updated_at: now }
         : { status: 'delivered', delivered_at: now, updated_at: now });
-      Audit.log(session.user_id, step === 'load' ? 'trip_loaded' : 'trip_delivered', 'Orders', p.order_id, null, { trip: t.trip_id });
+      Audit.log(session.user_id, step === 'load' ? 'trip_loaded' : 'trip_delivered', 'Orders', p.order_id, null, { trip: t.trip_id, driver: t.driver_id });
       var after = Repo.find('Orders', 'order_id', p.order_id);
       // handed to the customer by the driver: the order is received as it was handed, and goes to its invoice
       if (step === 'deliver' && after.place === 'customer') {
@@ -230,23 +232,24 @@ var Trips = {
    * the dispatching record. p: {trip_id, vehicle, temp}.
    */
   depart: function (session, p) {
-    Fleet.requireShift(session);
+    var admin = session.role === 'admin';
+    if (!admin) Fleet.requireShift(session);
     var temp = Util.num(p.temp);
     Util.require(temp !== null && temp >= -40 && temp <= 90, 'temp_invalid');
     var vehicle = Util.clean(p.vehicle).slice(0, 30);
     Util.require(vehicle, 'vehicle_required');
     return withLock(function () {
       var t = Repo.find('Trips', 'trip_id', p.trip_id);
-      Util.require(t && t.status !== 'cancelled' && t.driver_id === session.user_id, 'not_found');
+      Util.require(t && t.status !== 'cancelled' && (t.driver_id === session.user_id || admin), 'not_found');
       if (t.departed_at) return { trip: Trips.view(t), version: Version.get() };
       var stops = Repo.all('TripStops').filter(function (x) { return x.trip_id === t.trip_id; });
       Util.require(stops.length && stops.every(function (x) { return x.loaded_at; }), 'trip_not_all_loaded');
       var now = Util.nowIso();
       Repo.update('Trips', 'trip_id', t.trip_id, { vehicle: vehicle, temp: Util.round(temp), departed_at: now, departed_by: session.user_id, updated_at: now });
       // the vehicle is kept for the driver's next trips (not one distribution chose for this trip only)
-      var me = Repo.find('Users', 'user_id', session.user_id);
+      var me = Repo.find('Users', 'user_id', t.driver_id);
       if (me && !t.vehicle && String(me.vehicle || '') !== vehicle) Repo.update('Users', 'user_id', me.user_id, { vehicle: vehicle });
-      Audit.log(session.user_id, 'trip_departed', 'Trips', t.trip_id, null, { vehicle: vehicle, temp: temp });
+      Audit.log(session.user_id, 'trip_departed', 'Trips', t.trip_id, null, { vehicle: vehicle, temp: temp, driver: t.driver_id });
       return { trip: Trips.view(Repo.find('Trips', 'trip_id', t.trip_id)), version: Version.bump() };
     });
   },
@@ -258,7 +261,8 @@ var Trips = {
   receive: function (session, p) {
     return withLock(function () {
       var o = Repo.find('Orders', 'order_id', p.order_id);
-      Util.require(o && o.status === 'delivered' && o.shop_party_id === Orders.shopOf(session), 'not_found');
+      // the shop's cashier, or the admin in its place (recorded as received by the admin)
+      Util.require(o && o.status === 'delivered' && (o.shop_party_id === Orders.shopOf(session) || session.role === 'admin'), 'not_found');
       // the temperature of the products on arrival, for the dispatching record (the driver wrote it when leaving)
       var temp = Util.num(p.temp);
       Util.require(p.temp !== '' && p.temp !== undefined && p.temp !== null && temp !== null && temp >= -40 && temp <= 90, 'temp_invalid');

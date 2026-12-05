@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.365', date: '2026-12-05',
+    ar: { news: ['المدير يقوم بعمل السائق والكاشير عند الحاجة: في «الرحلات» يحمّل ويغادر ويسلّم أي رحلة، وفي «اعتماد الطلبيات» تبويب جديد «وصلت» يستلم منه الطلبية مكان الكاشير. كل إجراء يُسجَّل باسم المدير.'],
+      admin: 'Trips.confirm/depart وTrips.receive تقبل دور admin؛ loaded_by وdeparted_by وdelivered_by وreceived_by تحمل المدير، والتدقيق يذكر السائق.' },
+    en: { news: ['The admin can do the driver’s and the cashier’s work when needed: in Trips they load, leave and deliver any trip, and in Order approval a new «Delivered» tab lets them receive an order in the cashier’s place. Each step is recorded under the admin’s name.'],
+      admin: 'Trips.confirm/depart and Trips.receive accept the admin role; loaded_by, departed_by, delivered_by and received_by hold the admin, the audit names the driver.' } },
   { v: '0.9.364', date: '2026-12-05',
     ar: { news: ['«اعتماد الطلبيات ← تعديل»: إن رفع م.التوزيع كمية صنف بعد استلامه من القسم أو المخزن، تُحسب الزيادة مسلّمة منه مباشرة ولا يعود السطر مفتوحًا عند القسم. صنف المخزن تُصرف زيادته من مخزنه، ومنتج القسم لا يمسّ المخزون. وفاتورة التوزيع تحمل الكمية المحمّلة فعلًا للسائق بعد الخفض أو الرفع.'],
       admin: 'Orders.amend: الرفع بعد التسليم يزيد handed_qty (حركة ISSUE لصنف المخزن)، وسجل التدقيق shop_line_raised.' },
