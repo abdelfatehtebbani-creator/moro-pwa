@@ -44,3 +44,13 @@ test('audit numbers: many logs in the same moment never share a number', () => {
   const ids = g.rows('Audit').filter((a) => a.action === 'x').map((a) => a.audit_id);
   assert.equal(new Set(ids).size, 300);
 });
+
+test('read-only (the move to the new server): writes stop with read_only, reading goes on; the admin switches it', () => {
+  const g = createGas();
+  g.props.MORO_READONLY = '1';
+  assert.throws(() => g.run("withLock(function () { Settings.set('x', 1); })"), /read_only/);
+  assert.equal(g.run("Settings.get('x', 'none')"), 'none');
+  delete g.props.MORO_READONLY;
+  g.run("withLock(function () { Settings.set('x', 1); })");
+  assert.equal(String(g.run("Settings.get('x', '')")), '1');
+});

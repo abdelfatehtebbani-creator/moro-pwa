@@ -172,6 +172,13 @@ var ROUTES = {
   'admin.export':     function (s, p) { return Export.table(s, p); },
   'admin.exportTables': function () { return Export.tables(); },
   'admin.fixDiv':     function (s, p) { return DivFix.apply(s, p); },
+  // the move to the new server: this copy stops taking writes (on) or takes them again (off); reading goes on
+  'admin.readOnly':   function (s, p) {
+    var props = PropertiesService.getScriptProperties();
+    if (p.on === true) { withLock(function () { Audit.log(s.user_id, 'read_only_on', 'Settings', 'MORO_READONLY', null, null); }); props.setProperty('MORO_READONLY', '1'); }
+    else if (p.on === false) { props.deleteProperty('MORO_READONLY'); withLock(function () { Audit.log(s.user_id, 'read_only_off', 'Settings', 'MORO_READONLY', null, null); }); }
+    return { read_only: props.getProperty('MORO_READONLY') === '1' };
+  },
   'maint.places':     function (s) { return { places: Maint.places(s), faults: Maint.faults(), assets: Maint.assets() }; },
   'maint.create':     function (s, p) { return Maint.create(s, p); },
   'maint.list':       function (s, p) { return Maint.list(s, p); },

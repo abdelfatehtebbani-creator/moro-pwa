@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.369', date: '2026-12-05',
+    ar: { news: ['تحضير الانتقال إلى الخادم الجديد: وضع «القراءة فقط» يُشغّله المدير يوم النقل، فيمكن العرض ولا تُقبل كتابة جديدة، وتظهر رسالة توضح السبب.'],
+      admin: 'admin.readOnly {on} يضبط خاصية MORO_READONLY؛ withLock يرفض الكتابة بـ read_only.' },
+    en: { news: ['Getting ready for the new server: a «read-only» mode the admin turns on on move day: viewing works, no new writes are taken, and a message says why.'],
+      admin: 'admin.readOnly {on} sets the MORO_READONLY property; withLock refuses writes with read_only.' } },
   { v: '0.9.368', date: '2026-12-05',
     ar: { news: ['سجل التدقيق: رقم كل سطر صار فريدًا دائمًا، حتى لسطرين يُكتبان في اللحظة نفسها.'] },
     en: { news: ['Audit log: every row’s number is now always unique, even for two rows written in the same moment.'] } },
