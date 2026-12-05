@@ -100,7 +100,9 @@ export async function render(root, name) {
   // ---------- tabs
   let tab = tabs[name];
   const tabBar = h('div.tabs');
-  const keys = approveMode ? APPROVE_TABS : Object.keys(CASHIER_TABS);
+  // the admin receives a delivered order in the cashier's place: a tab of the orders that arrived
+  const standIn = Data.user && Data.user.role === 'admin' && Data.can('orders.receive');
+  const keys = approveMode ? (standIn ? APPROVE_TABS.flatMap((k) => (k === 'diff' ? ['delivered', k] : [k])) : APPROVE_TABS) : Object.keys(CASHIER_TABS);
   if (!keys.includes(tab)) tab = keys[0];
   // distribution: how many orders wait in each tab (rejected: those rejected since the tab was last opened)
   const counts = {};
@@ -127,7 +129,7 @@ export async function render(root, name) {
     }
     if (tab === 'rejected') { try { localStorage.setItem(SEEN_REJECTED, new Date().toISOString().slice(0, 19)); } catch { /* storage blocked */ } }
     const seen = seenRejected();
-    const n = { sent: 0, approved: 0, ready: 0, diff: 0, rejected: 0 };
+    const n = { sent: 0, approved: 0, ready: 0, delivered: 0, diff: 0, rejected: 0 };
     all.forEach((o) => {
       if (o.status === 'received' && o.diff_status === 'pending') n.diff++;
       else if (o.status === 'rejected') { if (tab !== 'rejected' && String(o.decided_at || '') > seen) n.rejected++; }
@@ -517,7 +519,7 @@ export async function render(root, name) {
     const routing = !going && approveMode && Data.can('orders.route') && o.status === 'sent' && o.kind === 'special';
     const routes = [];
     // the cashier receives a delivered order: what came, per line; less than handed needs a reason
-    const receiving = !going && !approveMode && Data.can('orders.receive') && o.status === 'delivered' && o.shop_party_id === shop;
+    const receiving = !going && Data.can('orders.receive') && o.status === 'delivered' && (!approveMode ? o.shop_party_id === shop : standIn);
     const got = [];
     const inputs = [];
     // distribution: an order received short – where the missing quantity went, per line

@@ -87,6 +87,9 @@ export async function render(root) {
   if (cleanup) cleanup();
   const manage = Data.can('trips.save');
   const drive = Data.can('trips.load');
+  // the admin may load, leave and deliver any trip in the driver's place (recorded as done by the admin)
+  const stand = Data.user.role === 'admin';
+  const mayDrive = (trip) => drive && shiftOk && trip.status !== 'cancelled' && (trip.driver_id === Data.user.user_id || stand);
   const watch = Data.can('trips.watch');
   const shopName = (id) => (Data.parties.get(id) || {}).name || id;
   const time = (iso) => (iso ? fmtDateTime(new Date(iso.length === 19 ? iso + '+03:00' : iso)) : '');
@@ -302,7 +305,7 @@ export async function render(root) {
         try { await act('trips.' + step, { trip_id: trip.trip_id, order_id: s.order_id }); toast(t(step === 'load' ? 'stop_loaded' : 'stop_delivered'), 'ok'); loadList(true); }
         catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
       };
-      const button = stepGoing(trip.trip_id, s.order_id) ? h('span.pill.soon', t('sending')) : drive && shiftOk && trip.status !== 'cancelled' && trip.driver_id === Data.user.user_id
+      const button = stepGoing(trip.trip_id, s.order_id) ? h('span.pill.soon', t('sending')) : mayDrive(trip)
         ? (!s.loaded_at ? h('button.btn', { type: 'button', onclick: doStep('load') }, t('stop_load'))
           : !s.delivered_at ? (!trip.stops.every((x) => x.loaded_at) ? h('small.muted', t('deliver_after_all_loaded'))
             : !left ? h('small.muted', t('deliver_after_depart'))
@@ -318,7 +321,7 @@ export async function render(root) {
     });
     // leaving: the whole trip loaded, the driver writes the vehicle and the temperature of the products (the dispatching record)
     let departBox = null;
-    const mine = drive && shiftOk && trip.status !== 'cancelled' && trip.driver_id === Data.user.user_id;
+    const mine = mayDrive(trip);
     if (mine && !left && trip.stops.length && trip.stops.every((x) => x.loaded_at)) {
       if (stepGoing(trip.trip_id)) departBox = h('p', h('span.pill.soon', t('sending')));
       else {
@@ -330,7 +333,7 @@ export async function render(root) {
             if (!vehicle.value.trim()) { flash(vehicle); return; }
             if (temp.value === '' || !isFinite(Number(temp.value))) { flash(temp); return; }
             const btn = e.currentTarget; btn.disabled = true;
-            try { await act('trips.depart', { trip_id: trip.trip_id, vehicle: vehicle.value.trim(), temp: Number(temp.value) }); toast(t('trip_departed'), 'ok'); loadList(true); setTimeout(() => Gps.start(), 4000); }
+            try { await act('trips.depart', { trip_id: trip.trip_id, vehicle: vehicle.value.trim(), temp: Number(temp.value) }); toast(t('trip_departed'), 'ok'); loadList(true); if (trip.driver_id === Data.user.user_id) setTimeout(() => Gps.start(), 4000); }
             catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
           } }, t('trip_depart'))));
       }
