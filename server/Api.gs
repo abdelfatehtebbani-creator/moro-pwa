@@ -314,7 +314,7 @@ function handleRequest(body) {
 }
 
 /** Adds sheets/columns introduced by a newer version once, the first time a request reaches it. */
-var SCHEMA_VERSION = '79';
+var SCHEMA_VERSION = '80';
 function ensureSchema() {
   if (Settings.get('stores_list', '') !== STORES.join(',')) {
     withLock(function () { Stores.addDropdowns(); Settings.set('stores_list', STORES.join(',')); });
@@ -360,6 +360,9 @@ function ensureSchema() {
     if (Number(Settings.get('schema_version', '0')) < 78) Perm.addRoleLeaves({ admin: ['trips.watch'] });
     // the day's orders added up on the dashboard: the admin and distribution with their own ticks get it
     if (Number(Settings.get('schema_version', '0')) < 79) Perm.addRoleLeaves({ admin: ['dash.dayorders'], distribution: ['dash.dayorders'] });
+    // movements that shared a number get their own (0.9.367, the user's approval 2026-12-05); three balances
+    // that differed from their movements in production are set again from them
+    if (Number(Settings.get('schema_version', '0')) < 80) { Recovery.renumberMovements(); Recovery.rebalance(['I0287', 'I0159', 'I0691']); }
     // the accounts start the day they are installed: what came before is the opening balance the accountant writes (0 until then)
     if (!Settings.get('accounts_start', '')) Settings.set('accounts_start', Util.today());
     Settings.set('schema_version', SCHEMA_VERSION);
