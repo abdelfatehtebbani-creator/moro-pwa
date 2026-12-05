@@ -908,16 +908,31 @@ test('distribution changes an approved order before the trip: a quantity, an add
   // flour was already handed: "approved" stays as distribution approved it (4), the new quantity is the line's target
   assert.deepEqual(ls.map((l) => [l.item_id, l.approved_qty]), [['I0001', 4], ['I0002', 0], ['I0003', 5]]);
   assert.equal(ls[0].target_qty, 6);
-  assert.equal(ls[0].issued_qty, 2);
+  // raised after it was handed: distribution hands the extra (5) at once, issued from the store; the line does not reopen
+  assert.equal(ls[0].handed_qty, 6);
   assert.ok(ls[2].added_by);
   const sl = g.rows('ShopOrderLines').filter((l) => l.order_id === o.order_id);
   assert.equal(Number(sl.find((l) => l.item_id === 'I0001').qty), 6);
-  assert.equal(sl.find((l) => l.item_id === 'I0001').status, 'partial');
+  assert.equal(sl.find((l) => l.item_id === 'I0001').status, 'handed');
+  assert.equal(g.rows('Movements').filter((m) => m.kind === 'ISSUE' && m.item_id === 'I0001').reduce((a, m) => a + Math.abs(Number(m.qty)), 0), 7);
   assert.equal(sl.find((l) => l.item_id === 'I0002').status, 'cancelled');
   assert.equal(Number(sl.find((l) => l.item_id === 'I0003').qty), 5);
   // an item already in the order adds to its line
   const r2 = g.api('orders.amend', { order_id: o.order_id, add: [{ item_id: 'I0003', qty: 1 }] }, tok.dist);
   assert.equal(r2.data.order.lines.find((l) => l.item_id === 'I0003').approved_qty, 6);
+  // a department's product raised after it was handed: handed at once, no stock touched
+  g.run("Repo.updateWhere('ShopOrderLines', function (l) { return l.item_id === 'I0002'; }, { qty: 3, handed_qty: 3, returned_qty: 0, status: 'handed' }); Repo.updateWhere('OrderItems', function (l) { return l.item_id === 'I0002'; }, { status: 'open' }); Repo.flush()");
+  const issues = g.rows('Movements').filter((m) => m.item_id === 'I0002').length;
+  const r3 = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 2, qty: 5 }] }, tok.dist);
+  assert.equal(r3.ok, true, JSON.stringify(r3));
+  const bk = g.rows('ShopOrderLines').find((l) => l.item_id === 'I0002' && l.order_id === o.order_id);
+  assert.deepEqual([Number(bk.qty), Number(bk.handed_qty), bk.status], [5, 5, 'handed']);
+  assert.equal(g.rows('Movements').filter((m) => m.item_id === 'I0002').length, issues);
+  // the driver's load (and invoice) is the raised quantity
+  g.seed('Trips', [{ trip_id: 'TR', driver_id: 'x', status: 'open' }]);
+  g.seed('TripStops', [{ trip_id: 'TR', order_id: o.order_id, seq: 1 }]);
+  const tv = JSON.parse(g.run("JSON.stringify(Trips.view(Repo.find('Trips', 'trip_id', 'TR')))"));
+  assert.deepEqual(tv.stops[0].load.filter((l) => l.item_id !== 'I0003').map((l) => [l.item_id, l.qty]).sort(), [['I0001', 6], ['I0002', 5]]);
 });
 
 test('loading invoice prices: only for the shops set to show them; the admin sets it on the shop', () => {

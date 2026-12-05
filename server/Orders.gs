@@ -382,8 +382,8 @@ var Orders = {
   },
 
   /**
-   * Distribution changes an approved order before it is put in a trip: a line's quantity (never below what
-   * was already handed: that goes back with "not sent"), and items added (a product or a material), each
+   * Distribution changes an approved order before it is put in a trip: a line's quantity (lower than what
+   * was already handed: that goes back with "not sent"; higher after it was handed: the extra is handed by distribution), and items added (a product or a material), each
    * going to its store or department like the other lines. The cashier is told; they confirm at receipt.
    * p: {order_id, lines: [{line_no, qty}], add: [{item_id, qty}], client_id}
    */
@@ -439,6 +439,26 @@ var Orders = {
           }
           sl = Repo.find('ShopOrderLines', 'line_id', sl.line_id);
           handed = Util.round((Number(sl.handed_qty) || 0) - (Number(sl.returned_qty) || 0));
+        }
+        // raised after the department handed: distribution has the extra in hand, it is counted as handed at once
+        // and goes on the driver's invoice; the line does not go back to the department (the user's decision, 2026-12-05).
+        // A store's item: the extra is issued from its store; a department's product: no stock is touched (as when lowered)
+        if (sl && q > was && issued > 0) {
+          var extra = Util.round(q - was), mid = '';
+          var rit = Repo.find('Items', 'item_id', x.item_id);
+          if (!(rit && Stores.of(rit) === 'FINAL' && rit.dept)) {
+            var sv2 = Movements.save(session, { movements: [{ client_id: (p.client_id || o.order_id + '-' + now) + '-' + sl.line_id + '-raise', kind: 'ISSUE',
+              date: Util.today(), party_id: sl.shop_party_id, item_id: sl.item_id, qty: extra, unit: sl.unit,
+              purpose: 'Shop order ' + (o.order_no || o.order_id) + ': raised by distribution' }] }, null, '_checked');
+            if (sv2.saved[0].duplicate) extra = 0; else mid = sv2.saved[0].movement_id;
+          }
+          if (extra > 0) {
+            Repo.update('ShopOrderLines', 'line_id', sl.line_id, { handed_qty: Util.round((Number(sl.handed_qty) || 0) + extra), handed_by: session.user_id, handed_at: now,
+              movement_ids: String(sl.movement_ids || '').split(' ').filter(String).concat(mid ? [mid] : []).join(' '), updated_at: now });
+            Audit.log(session.user_id, 'shop_line_raised', 'ShopOrderLines', sl.line_id, null, { qty: extra, order: o.order_id });
+            sl = Repo.find('ShopOrderLines', 'line_id', sl.line_id);
+            handed = Util.round((Number(sl.handed_qty) || 0) - (Number(sl.returned_qty) || 0));
+          }
         }
         Repo.updateWhere('OrderItems', function (r) { return r.order_id === o.order_id && Number(r.line_no) === Number(x.line_no); },
           issued > 0 ? { status: q > 0 ? 'open' : 'removed' } : { approved_qty: q, status: q > 0 ? 'open' : 'removed' });
