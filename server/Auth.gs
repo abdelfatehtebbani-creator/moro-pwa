@@ -5,7 +5,7 @@
  * secret kept in Script Properties (never in code). Tokens stay valid offline on the device;
  * every request re-checks that the user still exists, is active and has not changed PIN since.
  */
-var ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'dist_helper', 'section_head', 'section_assistant', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
+var ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'shop_assistant', 'distribution', 'dist_helper', 'section_head', 'section_assistant', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
 var TOKEN_DAYS = 30;
 var MAX_TRIES = 5;          // wrong PINs before a temporary lock
 var LOCK_MINUTES = 10;
@@ -177,13 +177,14 @@ var Auth = {
     if (p.stores !== undefined) changes.stores = Stores.pack(p.stores);
     // operations allowed store by store; null or {} = every operation in every store of the user
     if (p.store_ops !== undefined) { var ops = Stores.cleanOps(p.store_ops); changes.store_ops = ops ? JSON.stringify(ops) : ''; }
-    // a cashier's shop: one active cashier per shop
+    // a cashier's shop: one active cashier per shop (a shop's assistant does not take it)
     if (p.shop !== undefined) {
       var shop = String(p.shop || '');
       if (shop) {
         var party = Repo.find('Parties', 'party_id', shop);
         Util.require(party && party.kind === 'shop', 'shop_invalid');
-        var taken = Repo.all('Users').filter(function (x) { return x.user_id !== u.user_id && x.active === true && String(x.shop || '') === shop; })[0];
+        var role = p.role !== undefined ? p.role : u.role;
+        var taken = role === 'shop_assistant' ? null : Repo.all('Users').filter(function (x) { return x.user_id !== u.user_id && x.active === true && x.role !== 'shop_assistant' && String(x.shop || '') === shop; })[0];
         Util.require(!taken, 'shop_taken', taken ? taken.display_name : '');
       }
       changes.shop = shop;

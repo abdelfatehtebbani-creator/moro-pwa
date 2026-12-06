@@ -8,7 +8,7 @@
  * Lists saved before the tree (receive, issue, masters…) are read through OLD_CAPS.
  * Every server action is checked once in the router; the finer rules (own records, stores…) in the services.
  */
-var ALL_ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'dist_helper', 'section_head', 'section_assistant', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
+var ALL_ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'shop_assistant', 'distribution', 'dist_helper', 'section_head', 'section_assistant', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
 
 /** Actions every signed-in user may call. */
 var BASE_PERMS = ['push.flush', 'photos.get', 'items.photos', 'auth.me', 'report.build', 'auth.changePin', 'data.bootstrap', 'data.version', 'movements.query', 'requests.list', 'push.register', 'push.unregister',
@@ -32,7 +32,7 @@ var PERM_TREE = [
     { leaf: 'issue.edit_own' }, { leaf: 'issue.edit_all' }, { leaf: 'issue.delete' }] },
   { key: 'production', children: [{ leaf: 'production.view' }, { leaf: 'production.post' }, { leaf: 'production.edit' }] },
   { key: 'requests', children: [{ leaf: 'requests.view' }, { leaf: 'requests.create' }, { leaf: 'requests.fulfil' }] },
-  { key: 'orders', children: [{ leaf: 'orders.create' }, { leaf: 'orders.receive' }] },
+  { key: 'orders', children: [{ leaf: 'orders.create' }, { leaf: 'orders.send' }, { leaf: 'orders.receive' }] },
   { key: 'orderapprove', children: [{ leaf: 'orders.approve' }, { leaf: 'orders.route' }] },
   { key: 'trips', children: [{ leaf: 'trips.manage' }] },
   { key: 'mytrips', children: [{ leaf: 'trips.drive' }, { leaf: 'trips.watch' }] },
@@ -108,6 +108,8 @@ var CAPS = (function () {
     'orders.approve':    ['nav.orderapprove', 'orders.list', 'orders.follow', 'orders.approve', 'orders.reject', 'orders.merge', 'orders.closeShort', 'orders.acceptDiff',
                           'nav.loading', 'loading.list', 'loading.reply', 'orders.amend'],
     'orders.receive':    ['nav.orders', 'orders.list', 'orders.receive'],
+    // sending the shop's order to distribution (writing and saving a draft is orders.create)
+    'orders.send':       ['nav.orders', 'orders.list', 'orders.send'],
     // special orders: the production manager reads them and sends each special line to a department (or purchasing)
     'orders.route':      ['nav.orderapprove', 'orders.list', 'orders.route', 'orders.reject'],
     // the loading list of the distribution helpers: read the day's approved orders, note, mark a shop loaded;
@@ -262,7 +264,10 @@ var ROLE_CAPS = {
   production:  ['dash.view', 'hr.penalty_propose', 'maint.report'].concat(leavesFromOld(['request_create'])).concat(['shop.depts', 'production.view', 'production.post', 'returns.decide', 'orders.route']),
   // the shop's cashier writes and sends its orders; distribution approves them; a department head prepares
   // the lines of their department (Users.depts) and records what they make
-  cashier:     ['orders.create', 'orders.receive', 'returns.create', 'online.decide', 'maint.report'],
+  cashier:     ['orders.create', 'orders.send', 'orders.receive', 'returns.create', 'online.decide', 'maint.report'],
+  // a shop's assistant (Users.shop, set by the admin, no shift): sees and receives the shop's orders, writes drafts;
+  // sending needs the orders.send tick
+  shop_assistant: ['orders.create', 'orders.receive'],
   distribution: ['dash.dayorders', 'orders.approve', 'shop.view', 'loading.view', 'loading.reply', 'trips.manage', 'invoices.manage', 'reports.view', 'report.orderTimes', 'report.receiptShort',
                  'report.unavailable', 'report.shopSales', 'report.dispatch', 'prices.see'],
   // the distribution manager's helpers: they load the shops' orders for the drivers
@@ -309,6 +314,8 @@ var Perm = {
     Perm.capsOf(u).forEach(function (c) { CAPS[c].forEach(function (p) { set[p] = true; }); });
     // the cashier of a shop where a department works (Salwa): hands that department's lines to the driver
     if (u.role === 'cashier' && Shop.hostsDept(u.shop)) CAPS['shop.hand'].forEach(function (p) { set[p] = true; });
+    // a shop's assistant works in one shop (set by the admin): no shift to open or end
+    if (u.role === 'shop_assistant') { delete set['orders.shift']; delete set['orders.shiftEnd']; }
     // the manager of a branch where a department works (Salwa) decides the returns sent to that branch
     if (u.role === 'branch_manager' && Branches.ofUser(u).some(Shop.hostsDept)) CAPS['returns.decide'].forEach(function (p) { set[p] = true; });
     return Object.keys(set);

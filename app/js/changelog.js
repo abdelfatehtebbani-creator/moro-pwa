@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.378', date: '2026-12-06',
+    ar: { news: ['دور جديد «مساعد محل»: يُربط بمحل، يرى طلبيات محله ويستلمها، ويكتب الطلبية ويحفظها مسودة. إرسالها إلى التوزيع صلاحية مستقلة «إرسال طلبية المحل» لا تُعطى له إلا من المدير.'],
+      admin: 'shop_assistant (orders.create + orders.receive، مع Users.shop، بلا نوبة ولا يحجز المحل عن الكاشير). ورقة جديدة orders.send مطلوبة عند send:true. الترحيل 82: من له orders.create بصلاحيات خاصة يأخذ orders.send.' },
+    en: { news: ['A new role «Shop assistant»: linked to a shop, sees and receives its orders, writes the order and saves it as a draft. Sending it to distribution is its own permission «Send the shop’s order», given only by the admin.'],
+      admin: 'shop_assistant (orders.create + orders.receive, with Users.shop, no shift, does not take the shop from the cashier). New leaf orders.send required when send:true. Migration 82: users with custom ticks that have orders.create get orders.send.' } },
   { v: '0.9.377', date: '2026-12-06',
     ar: { news: ['دور جديد «مساعد قسم»: يطلب من المخازن لقسمه. مساعدو الأقسام الذين كانت حساباتهم بدور «مسؤول قسم» صاروا «مساعد قسم» بالصلاحيات نفسها.'],
       admin: 'section_assistant (requests.view/create، مع الأقسام). الترحيل 81: حسابات العمال المساعدين بدور section_head → section_assistant، والصلاحيات كما هي.' },

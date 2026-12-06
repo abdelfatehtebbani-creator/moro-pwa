@@ -1025,3 +1025,36 @@ test('orders: the day\'s orders of every shop added up item by item (dashboard),
   assert.equal(g.api('orders.daySum', { date: a.delivery_date }, tok.cashier).error.code, 'forbidden');
   assert.equal(g.api('orders.daySum', { date: '2000-01-01' }, tok.dist).data.rows.length, 0);
 });
+
+test('a shop assistant: linked to a shop beside its cashier, sees its orders and saves drafts; sending needs the send tick; no shift', () => {
+  const { g, tok, user } = env();
+  const id = user('helper', 'shop_assistant', { shop: 'P002' });       // the cashier is in P002 too: not taken by an assistant
+  const perms = g.api('data.bootstrap', {}, tok.helper).data.user.perms || g.api('data.bootstrap', {}, tok.helper).data.perms;
+  assert.ok(perms.includes('orders.save') && perms.includes('orders.receive'));
+  assert.ok(!perms.includes('orders.send') && !perms.includes('orders.shiftEnd') && !perms.includes('orders.shift'));
+  assert.equal(g.api('orders.shift', { shop: 'P003' }, tok.helper).error.code, 'forbidden');
+  assert.equal(g.api('orders.shiftEnd', { amount: 0 }, tok.helper).error.code, 'forbidden');
+  assert.equal(g.api('orders.save', { client_id: 'h0', lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.helper).error.code, 'forbidden');
+  const d = g.api('orders.save', { client_id: 'h1', lines: [{ item_id: 'I0001', qty: 2 }] }, tok.helper).data.order;
+  assert.equal(d.status, 'draft');
+  // the cashier of the shop sees it and sends it; the assistant still sees it
+  const s = g.api('orders.save', { order_id: d.order_id, lines: [{ item_id: 'I0001', qty: 2 }], send: true }, tok.cashier).data.order;
+  assert.equal(s.status, 'sent');
+  assert.ok(g.api('orders.list', {}, tok.helper).data.some((o) => o.order_id === d.order_id));
+  // the admin gives the send tick: the assistant sends
+  const r = g.api('users.save', { user_id: id, caps: ['orders.create', 'orders.send', 'orders.receive'] }, tok.admin);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  tok.helper = g.api('auth.login', { username: 'helper', pin: '5678' }).data.token;
+  assert.equal(g.api('orders.save', { client_id: 'h2', lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.helper).data.order.status, 'sent');
+});
+
+test('migration 82: who writes orders with their own ticks keeps sending them', () => {
+  const g = createGas();
+  g.seed('Users', [{ user_id: 'U1', username: 'c1', role: 'cashier', caps: 'orders.create,orders.receive', active: true },
+                   { user_id: 'U2', username: 'c2', role: 'cashier', caps: '', active: true },
+                   { user_id: 'U3', username: 'b1', role: 'branch_manager', caps: 'branches.view', active: true }]);
+  g.run('withLock(function () { Perm.addLeafWith("orders.create", "orders.send"); })');
+  const caps = Object.fromEntries(g.rows('Users').map((u) => [u.user_id, u.caps]));
+  assert.deepEqual(caps, { U1: 'orders.create,orders.receive,orders.send', U2: '', U3: 'branches.view' });
+  assert.ok(JSON.parse(g.run("JSON.stringify(Perm.permsOf(Repo.find('Users', 'user_id', 'U2')))")).includes('orders.send'));
+});
