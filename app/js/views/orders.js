@@ -722,7 +722,7 @@ export async function render(root, name) {
           kind = o.kind === 'special' ? 'special' : 'normal';
           sp = { customer_name: o.customer_name, customer_phone: o.customer_phone, delivery_date: o.delivery_date, delivery_time: o.delivery_time, place: o.place, address: o.address };
           tab = tabs[name] = 'new'; [...tabBar.children].forEach((b, i) => b.classList.toggle('on', keys[i] === 'new')); show(); window.scrollTo(0, 0);
-        } }, t('edit')),
+        } }, t(Data.can('orders.send') ? 'draft_review_send' : 'draft_edit')),
         h('button.btn.secondary', { type: 'button', onclick: async () => {
           if (!(await confirm(t('order_cancel_confirm')))) return;
           try { await act('orders.cancel', Object.assign({ order_id: o.order_id }, shopArg)); toast(t('order_cancelled'), 'ok'); } catch (e) { toast(errText(e), 'err'); }
