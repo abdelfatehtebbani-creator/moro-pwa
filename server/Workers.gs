@@ -12,6 +12,16 @@ var WORKER_JOBS = {
 };
 
 var Workers = {
+  /** Schema 81: a helper's account made as a department head is a department assistant (same ticks, same departments). */
+  helpersToSectionAssistant: function () {
+    var helper = {};
+    Repo.all('Workers').forEach(function (w) { if (w.user_id && w.kind !== 'chef') helper[w.user_id] = true; });
+    Repo.all('Users').filter(function (u) { return helper[u.user_id] && u.role === 'section_head'; }).forEach(function (u) {
+      Repo.update('Users', 'user_id', u.user_id, { role: 'section_assistant' });
+      Audit.log('system', 'user_role_migrated', 'Users', u.user_id, { role: 'section_head' }, { role: 'section_assistant' });
+    });
+  },
+
   hash: function (qid) { return Auth.hashPin(String(qid || '').replace(/\D/g, ''), 'qid'); },
 
   /** The job of a row: chef or assistant (anything that is not a chef has the assistant's rights). */
