@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.374', date: '2026-12-06',
+    ar: { news: ['متابعة الطلبيات: الطلبية المضافة إلى رحلة ولم تُحمَّل بعد تظهر «بانتظار التحميل» كما في باقي الشاشات، بدل «في رحلة».'] },
+    en: { news: ['Order follow-up: an order added to a trip but not loaded yet shows «Waiting to be loaded», as on the other screens, instead of «In a trip».'] } },
   { v: '0.9.373', date: '2026-12-05',
     ar: { news: ['بطاقات الأصناف (طلبات الأقسام وطلبية الكاشير): يظهر الاسم كاملًا تحت الصورة، وتظهر الوحدة والكمية تحت الاسم الطويل.'] },
     en: { news: ['Item cards (department requests and the cashier’s order): the full name shows under the picture, and the unit and quantity show under a long name.'] } },
