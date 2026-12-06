@@ -58,7 +58,15 @@ export async function endShift() {
 export async function render(root, name) {
   if (cleanup) cleanup();
   const approveMode = name === 'orderapprove';
-  const shop = (Data.user || {}).shop;
+  // a branch manager: one of their branches, chosen on this screen (kept on the device), never a shift
+  const MGR_SHOP = 'moro.orders.mgrShop';
+  const mgr = !approveMode && (Data.user || {}).role === 'branch_manager' && !(Data.user || {}).shop;
+  const myBranches = mgr ? ((Data.user || {}).branches || []) : [];
+  let mgrShop = '';
+  if (mgr) { try { mgrShop = localStorage.getItem(MGR_SHOP) || ''; } catch { /* storage blocked */ } if (!myBranches.includes(mgrShop)) mgrShop = myBranches.length === 1 ? myBranches[0] : ''; }
+  const shop = mgr ? mgrShop : (Data.user || {}).shop;
+  // the shop goes with every call of a branch manager (the server checks it is one of theirs)
+  const shopArg = mgr ? { shop } : {};
   const shopName = (id) => (Data.parties.get(id) || {}).name || id;
   // the cashier ("My order") and distribution (approving) read and type quantities in the unit the storekeeper set
   // for the item (its store unit: BOX = 12 PC); the server keeps the base unit.
@@ -74,6 +82,13 @@ export async function render(root, name) {
 
   // ---------- the cashier's shift: the shop they work in now
   const asst = (Data.user || {}).role === 'shop_assistant';
+  if (mgr && !shop) {
+    const pick = (id) => { try { localStorage.setItem(MGR_SHOP, id); } catch { /* storage blocked */ } render(root, name); };
+    root.replaceChildren(h('div.card.form-card', h('h2', t('shop_join')),
+      myBranches.length ? h('div.form-actions', myBranches.map((id) => h('button.btn.secondary', { type: 'button', onclick: () => pick(id) }, shopName(id))))
+        : h('p.muted', t('cashier_no_shop'))));
+    return;
+  }
   if (!approveMode && !shop) {
     const shops = [...Data.parties.values()].filter((p) => p.kind === 'shop' && p.active === true).sort((a, b) => a.name.localeCompare(b.name));
     const sel = h('select.input#o-shop', h('option', { value: '' }, '—'), shops.map((p) => h('option', { value: p.party_id }, p.name)));
@@ -100,7 +115,8 @@ export async function render(root, name) {
     document.body.classList.add('pos-focus');
     parts.push(h('div.shift-bar', h('a.pos-home', { href: '#/home', title: t('home'), 'aria-label': t('home') }, icon('home'), h('span', t('home'))),
       h('span.shift-shop', h('b', h('bdi', shopName(shop)))),
-      Data.can('orders.shiftEnd') ? h('button.btn.secondary', { type: 'button', onclick: async () => { if (await endShift()) render(root, name); } }, t(asst ? 'shop_leave' : 'shift_end')) : null));
+      mgr && myBranches.length > 1 ? h('button.btn.secondary', { type: 'button', onclick: () => { try { localStorage.removeItem(MGR_SHOP); } catch { /* storage blocked */ } render(root, name); } }, t('shop_change'))
+        : mgr ? null : Data.can('orders.shiftEnd') ? h('button.btn.secondary', { type: 'button', onclick: async () => { if (await endShift()) render(root, name); } }, t(asst ? 'shop_leave' : 'shift_end')) : null));
   }
 
   // ---------- tabs
@@ -345,7 +361,7 @@ export async function render(root, name) {
       // queued on the device and sent in the background: the cashier does not wait for the server (a refusal
       // shows in the list of refused saves; the client id keeps a resend from making a second order)
       try {
-        await Outbox.add('orders.save', Object.assign({ order_id: editing ? editing.order_id : undefined, client_id: newId(), note: note.value, lines, send },
+        await Outbox.add('orders.save', Object.assign({ order_id: editing ? editing.order_id : undefined, client_id: newId(), note: note.value, lines, send }, shopArg,
           special ? Object.assign({ kind: 'special' }, sp) : {}), t(special ? 'order_kind_special' : 'orders'));
         toast(t(send ? 'order_sent' : 'saved'), 'ok');
         editing = null; lines = []; sp = {}; drawEditor();
@@ -385,7 +401,7 @@ export async function render(root, name) {
 
   // ---------- the orders of the tab
   // the numbers on the tabs while the list is not shown (the cashier writing a new order)
-  function refreshCounts() { call('orders.list', approveMode ? { limit: 1000 } : {}).then(drawCounts).catch(() => {}); }
+  function refreshCounts() { call('orders.list', approveMode ? { limit: 1000 } : shopArg).then(drawCounts).catch(() => {}); }
 
   let sentGroups = {};
   const mergeable = (o) => o.status === 'sent' && o.kind !== 'special' && !o.made_at;
@@ -422,7 +438,7 @@ export async function render(root, name) {
         const inTab = (o) => (tab === 'diff' ? o.status === 'received' && o.diff_status === 'pending' : o.status === tab);
         list = (tab ? all.filter(inTab) : all).slice(0, 200);
       }
-      else { const all = await call('orders.list', {}); drawCounts(all); const want = CASHIER_TABS[tab] || []; list = all.filter((o) => want.includes(o.status)); }
+      else { const all = await call('orders.list', shopArg); drawCounts(all); const want = CASHIER_TABS[tab] || []; list = all.filter((o) => want.includes(o.status)); }
       // orders saved on this device and still on their way to the server
       const going = approveMode ? 0 : Outbox.queued('orders.save').length;
       // the «all» tab: the orders delivered today stay open, every other day is folded (opened by a tap, kept open on refresh)
@@ -696,7 +712,8 @@ export async function render(root, name) {
         catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
       } }, t(handed ? 'close_short' : 'close_none')));
     }
-    if (!going && !approveMode && o.status === 'draft' && o.created_by === Data.user.user_id) {
+    // a draft of the shop, whoever wrote it (an assistant's: the cashier or the manager reviews it, changes it and sends it)
+    if (!going && !approveMode && o.status === 'draft' && o.shop_party_id === shop) {
       actions.append(
         h('button.btn', { type: 'button', onclick: () => {
           editing = o;
@@ -708,7 +725,7 @@ export async function render(root, name) {
         } }, t('edit')),
         h('button.btn.secondary', { type: 'button', onclick: async () => {
           if (!(await confirm(t('order_cancel_confirm')))) return;
-          try { await act('orders.cancel', { order_id: o.order_id }); toast(t('order_cancelled'), 'ok'); } catch (e) { toast(errText(e), 'err'); }
+          try { await act('orders.cancel', Object.assign({ order_id: o.order_id }, shopArg)); toast(t('order_cancelled'), 'ok'); } catch (e) { toast(errText(e), 'err'); }
         } }, t('order_cancel')));
     }
     return h('div.req-card',

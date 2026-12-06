@@ -19,10 +19,13 @@ var PURCHASE = 'PURCHASE';
 var DIFF_DECISIONS = ['returned', 'lost'];
 
 var Orders = {
-  /** The shop of a cashier (the session's user row). */
-  shopOf: function (session) {
+  /** The shop of a cashier (the session's user row); a branch manager: one of their branches, chosen in p.shop. */
+  shopOf: function (session, p) {
     var u = Repo.find('Users', 'user_id', session.user_id);
-    return u ? String(u.shop || '') : '';
+    var own = u ? String(u.shop || '') : '';
+    var want = p && p.shop ? String(p.shop) : '';
+    if (!own && want && session.role === 'branch_manager' && Branches.of(session).indexOf(want) >= 0) return want;
+    return own;
   },
 
   /** Next day of a date (YYYY-MM-DD): a normal order is delivered the day after it is sent. */
@@ -139,11 +142,11 @@ var Orders = {
     p = p || {};
     var all = Perm.has(session, 'orders.approve') || Perm.has(session, 'orders.route');
     var specialOnly = !Perm.has(session, 'orders.approve') && Perm.has(session, 'orders.route');
-    var shop = Orders.shopOf(session);
+    var shop = Orders.shopOf(session, p);
     return Repo.all('Orders').filter(function (o) {
       if (specialOnly && o.kind !== 'special') return false;
-      // a draft is only its writer's
-      if (o.status === 'draft' && o.created_by !== session.user_id) return false;
+      // a draft is the shop's (its cashier, assistant or manager review it, change it and send it), never distribution's
+      if (o.status === 'draft' && !(shop && o.shop_party_id === shop) && o.created_by !== session.user_id) return false;
       if (!all && (!shop || o.shop_party_id !== shop)) return false;
       return !p.status || o.status === p.status || (p.status === 'ready' && o.status === 'approved');
     }).reverse().map(Orders.view).filter(function (o) { return !p.status || o.status === p.status; }).slice(0, Number(p.limit) || 200);
@@ -154,7 +157,7 @@ var Orders = {
    * Every active item may be ordered; availability is only shown to the cashier, it does not stop the order.
    */
   save: function (session, p) {
-    var shop = Orders.shopOf(session);
+    var shop = Orders.shopOf(session, p);
     Util.require(shop, 'cashier_no_shop');
     // writing a draft is not sending it: sending needs its own tick (a shop's assistant saves drafts only)
     Util.require(p.send !== true || Perm.has(session, 'orders.send'), 'forbidden');
@@ -276,7 +279,7 @@ var Orders = {
   cancel: function (session, p) {
     return withLock(function () {
       var o = Repo.find('Orders', 'order_id', p.order_id);
-      Util.require(o && o.status === 'draft' && o.shop_party_id === Orders.shopOf(session), 'not_found');
+      Util.require(o && o.status === 'draft' && o.shop_party_id === Orders.shopOf(session, p), 'not_found');
       Repo.update('Orders', 'order_id', o.order_id, { status: 'cancelled', updated_at: Util.nowIso() });
       Audit.log(session.user_id, 'order_cancel', 'Orders', o.order_id, null, null);
       return { order_id: o.order_id, version: Version.bump() };
@@ -582,6 +585,8 @@ var Orders = {
    * at a time: it is taken until that cashier ends the shift (or the admin clears it in the users screen).
    */
   shift: function (session, p) {
+    // a branch manager chooses one of their branches on the screen: never a shift (nor the shop's cash)
+    Util.require(session.role !== 'branch_manager', 'forbidden');
     return withLock(function () {
       var shop = String(p.shop || '');
       var party = Repo.find('Parties', 'party_id', shop);
