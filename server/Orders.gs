@@ -582,11 +582,16 @@ var Orders = {
    * at a time: it is taken until that cashier ends the shift (or the admin clears it in the users screen).
    */
   shift: function (session, p) {
-    Util.require(session.role !== 'shop_assistant', 'forbidden');
     return withLock(function () {
       var shop = String(p.shop || '');
       var party = Repo.find('Parties', 'party_id', shop);
       Util.require(party && party.kind === 'shop' && party.active === true, 'shop_invalid');
+      // a shop's assistant moves between shops too: the shop they work in now, beside its cashier (no shift, no cash)
+      if (session.role === 'shop_assistant') {
+        Repo.update('Users', 'user_id', session.user_id, { shop: shop });
+        Audit.log(session.user_id, 'shop_join', 'Users', session.user_id, null, { shop: shop });
+        return { shop: shop, version: Version.bump() };
+      }
       var taken = Repo.all('Users').filter(function (x) { return x.user_id !== session.user_id && x.active === true && x.role !== 'shop_assistant' && String(x.shop || '') === shop; })[0];
       Util.require(!taken || p.takeover === true, 'shop_taken', taken ? taken.display_name : '');
       var now = Util.nowIso();
@@ -612,9 +617,17 @@ var Orders = {
   /** The cashier ends the shift with the amount collected in it. p: {amount, note}. */
   shiftEnd: function (session, p) {
     p = p || {};
+    // a shop's assistant leaves the shop (no amount: they hold no cash)
+    if (session.role === 'shop_assistant') return withLock(function () {
+      var me = Repo.find('Users', 'user_id', session.user_id);
+      var was = me ? String(me.shop || '') : '';
+      if (!was) return { version: Version.get() };
+      Repo.update('Users', 'user_id', session.user_id, { shop: '' });
+      Audit.log(session.user_id, 'shop_leave', 'Users', session.user_id, { shop: was }, null);
+      return { version: Version.bump() };
+    });
     var amount = Util.num(p.amount);
     Util.require(amount !== null && amount >= 0, 'shift_amount_required');
-    Util.require(session.role !== 'shop_assistant', 'forbidden');
     return withLock(function () {
       var u = Repo.find('Users', 'user_id', session.user_id);
       var shop = u ? String(u.shop || '') : '';

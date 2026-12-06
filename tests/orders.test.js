@@ -1026,21 +1026,33 @@ test('orders: the day\'s orders of every shop added up item by item (dashboard),
   assert.equal(g.api('orders.daySum', { date: '2000-01-01' }, tok.dist).data.rows.length, 0);
 });
 
-test('a shop assistant: linked to a shop beside its cashier, sees its orders and saves drafts; sending needs the send tick; no shift', () => {
+test('a shop assistant: chooses the shop they work in (beside its cashier), sees its orders and saves drafts; sending needs the send tick', () => {
   const { g, tok, user } = env();
-  const id = user('helper', 'shop_assistant', { shop: 'P002' });       // the cashier is in P002 too: not taken by an assistant
+  const id = user('helper', 'shop_assistant');
   const perms = g.api('data.bootstrap', {}, tok.helper).data.user.perms || g.api('data.bootstrap', {}, tok.helper).data.perms;
-  assert.ok(perms.includes('orders.save') && perms.includes('orders.receive'));
-  assert.ok(!perms.includes('orders.send') && !perms.includes('orders.shiftEnd') && !perms.includes('orders.shift'));
-  assert.equal(g.api('orders.shift', { shop: 'P003' }, tok.helper).error.code, 'forbidden');
-  assert.equal(g.api('orders.shiftEnd', { amount: 0 }, tok.helper).error.code, 'forbidden');
+  assert.ok(perms.includes('orders.save') && perms.includes('orders.receive') && perms.includes('orders.shift'));
+  assert.ok(!perms.includes('orders.send'));
+  assert.equal(g.api('orders.save', { client_id: 'h0', lines: [{ item_id: 'I0001', qty: 1 }] }, tok.helper).error.code, 'cashier_no_shop');
+  // the cashier is in P002: an assistant joins it all the same, no shift is opened, the cashier keeps the shop
+  const shifts = g.rows('Shifts').length;
+  assert.equal(g.api('orders.shift', { shop: 'P002' }, tok.helper).ok, true);
+  assert.equal(g.rows('Shifts').length, shifts);
+  assert.equal(g.rows('Users').find((u) => u.username === 'cashier').shop, 'P002');
   assert.equal(g.api('orders.save', { client_id: 'h0', lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.helper).error.code, 'forbidden');
   const d = g.api('orders.save', { client_id: 'h1', lines: [{ item_id: 'I0001', qty: 2 }] }, tok.helper).data.order;
   assert.equal(d.status, 'draft');
-  // the cashier of the shop sees it and sends it; the assistant still sees it
+  // the cashier of the shop sends it; the assistant still sees it
   const s = g.api('orders.save', { order_id: d.order_id, lines: [{ item_id: 'I0001', qty: 2 }], send: true }, tok.cashier).data.order;
   assert.equal(s.status, 'sent');
   assert.ok(g.api('orders.list', {}, tok.helper).data.some((o) => o.order_id === d.order_id));
+  // the assistant leaves (no amount) and moves to another shop: that shop's orders, not the first one's
+  assert.equal(g.api('orders.shiftEnd', {}, tok.helper).ok, true);
+  assert.equal(g.rows('Users').find((u) => u.user_id === id).shop, '');
+  assert.equal(g.api('orders.shift', { shop: 'P003' }, tok.helper).ok, true);
+  assert.ok(!g.api('orders.list', {}, tok.helper).data.some((o) => o.order_id === d.order_id));
+  // a cashier may still open a shift in the shop where the assistant is
+  g.api('orders.shiftEnd', { amount: 0 }, tok.cashier);
+  assert.equal(g.api('orders.shift', { shop: 'P003' }, tok.cashier).ok, true);
   // the admin gives the send tick: the assistant sends
   const r = g.api('users.save', { user_id: id, caps: ['orders.create', 'orders.send', 'orders.receive'] }, tok.admin);
   assert.equal(r.ok, true, JSON.stringify(r));
