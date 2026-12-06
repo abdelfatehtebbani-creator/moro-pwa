@@ -156,6 +156,8 @@ var Orders = {
   save: function (session, p) {
     var shop = Orders.shopOf(session);
     Util.require(shop, 'cashier_no_shop');
+    // writing a draft is not sending it: sending needs its own tick (a shop's assistant saves drafts only)
+    Util.require(p.send !== true || Perm.has(session, 'orders.send'), 'forbidden');
     var lines = (p.lines || []).filter(function (l) { return Util.num(l.qty) > 0; });
     Util.require(lines.length, 'nothing_to_save');
     var special = p.kind === 'special';
@@ -580,11 +582,12 @@ var Orders = {
    * at a time: it is taken until that cashier ends the shift (or the admin clears it in the users screen).
    */
   shift: function (session, p) {
+    Util.require(session.role !== 'shop_assistant', 'forbidden');
     return withLock(function () {
       var shop = String(p.shop || '');
       var party = Repo.find('Parties', 'party_id', shop);
       Util.require(party && party.kind === 'shop' && party.active === true, 'shop_invalid');
-      var taken = Repo.all('Users').filter(function (x) { return x.user_id !== session.user_id && x.active === true && String(x.shop || '') === shop; })[0];
+      var taken = Repo.all('Users').filter(function (x) { return x.user_id !== session.user_id && x.active === true && x.role !== 'shop_assistant' && String(x.shop || '') === shop; })[0];
       Util.require(!taken || p.takeover === true, 'shop_taken', taken ? taken.display_name : '');
       var now = Util.nowIso();
       if (taken) {
@@ -611,6 +614,7 @@ var Orders = {
     p = p || {};
     var amount = Util.num(p.amount);
     Util.require(amount !== null && amount >= 0, 'shift_amount_required');
+    Util.require(session.role !== 'shop_assistant', 'forbidden');
     return withLock(function () {
       var u = Repo.find('Users', 'user_id', session.user_id);
       var shop = u ? String(u.shop || '') : '';

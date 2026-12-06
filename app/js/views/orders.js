@@ -68,6 +68,8 @@ export async function render(root, name) {
   const toBase = (it, v, ref) => { const b = r6(Number(v) * su(it).f); return ref !== undefined && Math.abs(b - ref) < 1e-3 ? ref : b; };
 
   // ---------- the cashier's shift: the shop they work in now
+  // a shop's assistant works in the shop the admin linked: no shift to open
+  if (!approveMode && !shop && !Data.can('orders.shift')) { root.replaceChildren(h('div.card', h('p', t('cashier_no_shop')))); return; }
   if (!approveMode && !shop) {
     const shops = [...Data.parties.values()].filter((p) => p.kind === 'shop' && p.active === true).sort((a, b) => a.name.localeCompare(b.name));
     const sel = h('select.input#o-shop', h('option', { value: '' }, '—'), shops.map((p) => h('option', { value: p.party_id }, p.name)));
@@ -94,7 +96,7 @@ export async function render(root, name) {
     document.body.classList.add('pos-focus');
     parts.push(h('div.shift-bar', h('a.pos-home', { href: '#/home', title: t('home'), 'aria-label': t('home') }, icon('home'), h('span', t('home'))),
       h('span.shift-shop', h('b', h('bdi', shopName(shop)))),
-      h('button.btn.secondary', { type: 'button', onclick: async () => { if (await endShift()) render(root, name); } }, t('shift_end'))));
+      Data.can('orders.shiftEnd') ? h('button.btn.secondary', { type: 'button', onclick: async () => { if (await endShift()) render(root, name); } }, t('shift_end')) : null));
   }
 
   // ---------- tabs
@@ -369,8 +371,8 @@ export async function render(root, name) {
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('qty')), h('th', ''), h('th', ''))), body)),
       h('div.form-actions',
         // send beside save as draft, away from "add to the order" (the bar below), so the two are not mixed up
-        h('button.btn.save-btn', { type: 'button', onclick: (e) => save(true, e.currentTarget) }, t('order_send')),
-        h('button.btn.secondary', { type: 'button', onclick: (e) => save(false, e.currentTarget) }, t('save_draft')),
+        Data.can('orders.send') ? h('button.btn.save-btn', { type: 'button', onclick: (e) => save(true, e.currentTarget) }, t('order_send')) : null,
+        h(Data.can('orders.send') ? 'button.btn.secondary' : 'button.btn.save-btn', { type: 'button', onclick: (e) => save(false, e.currentTarget) }, t('save_draft')),
         editing ? h('button.btn.secondary', { type: 'button', onclick: () => { editing = null; lines = []; sp = {}; kind = 'normal'; drawEditor(); } }, t('close')) : null),
       null));
     drawSrc(); drawCards(); drawBar();
