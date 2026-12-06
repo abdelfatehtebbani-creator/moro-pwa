@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.381', date: '2026-12-06',
+    ar: { news: ['زر المسودة صار بالعربية: «مراجعة وإرسال» لمن يرسل الطلبيات، و«تعديل» لغيره.'] },
+    en: { news: ['The draft’s button is translated: «Review and send» for who sends orders, «Edit» for the others.'] } },
   { v: '0.9.380', date: '2026-12-06',
     ar: { news: ['«مسوداتي» صارت «مسودة»: فيها كل مسودات المحل أيًا كان كاتبها. مسودة المساعد يراجعها الكاشير أو مسؤول المحل ويعدّلها ويرسلها.', 'مسؤول المحل يفتح «طلبيتي» ويختار أحد محلاته (دون نوبة) ليراجع مسوداته ويرسلها أو يكتب طلبية.'],
       admin: 'orders.list: المسودة لمحلها لا لكاتبها فقط. branch_manager: orders.create + orders.send، والمحل في p.shop من فروعه (لا Users.shop ولا نوبة). الترحيل 83: الصلاحيتان لمسؤولي المحلات ذوي الصلاحيات الخاصة.' },
