@@ -321,7 +321,7 @@ function handleRequest(body) {
 }
 
 /** Adds sheets/columns introduced by a newer version once, the first time a request reaches it. */
-var SCHEMA_VERSION = '82';
+var SCHEMA_VERSION = '83';
 function ensureSchema() {
   if (Settings.get('stores_list', '') !== STORES.join(',')) {
     withLock(function () { Stores.addDropdowns(); Settings.set('stores_list', STORES.join(',')); });
@@ -375,6 +375,8 @@ function ensureSchema() {
     if (Number(Settings.get('schema_version', '0')) < 81) Workers.helpersToSectionAssistant();
     // sending an order became its own tick (the shop's assistant writes drafts only): who writes orders with their own ticks keeps sending
     if (Number(Settings.get('schema_version', '0')) < 82) Perm.addLeafWith('orders.create', 'orders.send');
+    // the branch managers review, change and send their shops' drafts (the user's decision 2026-12-06)
+    if (Number(Settings.get('schema_version', '0')) < 83) Perm.addRoleLeaves({ branch_manager: ['orders.create', 'orders.send'] });
     // the accounts start the day they are installed: what came before is the opening balance the accountant writes (0 until then)
     if (!Settings.get('accounts_start', '')) Settings.set('accounts_start', Util.today());
     Settings.set('schema_version', SCHEMA_VERSION);

@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.380', date: '2026-12-06',
+    ar: { news: ['«مسوداتي» صارت «مسودة»: فيها كل مسودات المحل أيًا كان كاتبها. مسودة المساعد يراجعها الكاشير أو مسؤول المحل ويعدّلها ويرسلها.', 'مسؤول المحل يفتح «طلبيتي» ويختار أحد محلاته (دون نوبة) ليراجع مسوداته ويرسلها أو يكتب طلبية.'],
+      admin: 'orders.list: المسودة لمحلها لا لكاتبها فقط. branch_manager: orders.create + orders.send، والمحل في p.shop من فروعه (لا Users.shop ولا نوبة). الترحيل 83: الصلاحيتان لمسؤولي المحلات ذوي الصلاحيات الخاصة.' },
+    en: { news: ['«My drafts» is now «Drafts»: every draft of the shop, whoever wrote it. The cashier or the branch manager reviews an assistant’s draft, changes it and sends it.', 'A branch manager opens «My order» and chooses one of their shops (no shift) to review and send its drafts or write an order.'],
+      admin: 'orders.list: a draft belongs to its shop, not only its writer. branch_manager: orders.create + orders.send, the shop in p.shop from their branches (no Users.shop, no shift). Migration 83: both ticks for branch managers with custom ticks.' } },
   { v: '0.9.379', date: '2026-12-06',
     ar: { news: ['«مساعد محل» يتنقل بين المحلات: يختار المحل الذي يعمل فيه عند فتح «طلبيتي»، ويغادره بزر «مغادرة المحل» أو عند الخروج. لا مبلغ ولا نوبة، ولا يمنع كاشير المحل.'],
       admin: 'orders.shift لـ shop_assistant يضبط Users.shop فقط (بلا Shifts ولا فحص المحل المحجوز)، وorders.shiftEnd يفرغه بلا مبلغ. التدقيق: shop_join / shop_leave.' },

@@ -1060,6 +1060,32 @@ test('a shop assistant: chooses the shop they work in (beside its cashier), sees
   assert.equal(g.api('orders.save', { client_id: 'h2', lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.helper).data.order.status, 'sent');
 });
 
+test('a draft is the shop’s: the cashier and the branch manager review, change and send the assistant’s draft; distribution never sees it', () => {
+  const { g, tok, user } = env();
+  user('helper', 'shop_assistant');
+  g.api('orders.shift', { shop: 'P002' }, tok.helper);
+  user('mgr', 'branch_manager', { branches: ['P002'] });
+  user('mgr2', 'branch_manager', { branches: ['P003'] });
+  const d = g.api('orders.save', { client_id: 'd1', lines: [{ item_id: 'I0001', qty: 2 }] }, tok.helper).data.order;
+  const drafts = (t, p) => g.api('orders.list', p || {}, t).data.filter((o) => o.status === 'draft').map((o) => o.order_id);
+  assert.deepEqual(drafts(tok.cashier), [d.order_id]);
+  assert.deepEqual(drafts(tok.mgr, { shop: 'P002' }), [d.order_id]);
+  assert.deepEqual(drafts(tok.mgr2, { shop: 'P002' }), [], 'not their branch');
+  assert.deepEqual(drafts(tok.dist), []);
+  // the cashier changes it; the manager sends it (still written by the assistant)
+  g.api('orders.save', { order_id: d.order_id, lines: [{ item_id: 'I0001', qty: 3 }] }, tok.cashier);
+  assert.equal(g.api('orders.save', { order_id: d.order_id, lines: [{ item_id: 'I0001', qty: 3 }], send: true, shop: 'P002' }, tok.mgr2).error.code, 'cashier_no_shop');
+  const s = g.api('orders.save', { order_id: d.order_id, lines: [{ item_id: 'I0001', qty: 4 }], send: true, shop: 'P002' }, tok.mgr).data.order;
+  assert.equal(s.status, 'sent');
+  assert.equal(Number(s.lines[0].qty), 4);
+  assert.equal(g.rows('Orders').find((o) => o.order_id === d.order_id).created_by, g.rows('Users').find((u) => u.username === 'helper').user_id);
+  // a manager never opens a shift (nor takes the shop's cash)
+  assert.equal(g.api('orders.shift', { shop: 'P002' }, tok.mgr).error.code, 'forbidden');
+  // a manager cancels a draft of their branch
+  const d2 = g.api('orders.save', { client_id: 'd2', lines: [{ item_id: 'I0001', qty: 1 }] }, tok.helper).data.order;
+  assert.equal(g.api('orders.cancel', { order_id: d2.order_id, shop: 'P002' }, tok.mgr).ok, true);
+});
+
 test('migration 82: who writes orders with their own ticks keeps sending them', () => {
   const g = createGas();
   g.seed('Users', [{ user_id: 'U1', username: 'c1', role: 'cashier', caps: 'orders.create,orders.receive', active: true },

@@ -287,7 +287,8 @@ var ROLE_CAPS = {
   // the general manager: their screen only, nothing to change
   pdg:         ['exec.view', 'maint.view'],
   // a manager of one or more branches (Users.branches): follows them, approves nothing
-  branch_manager: ['branches.view', 'branches.note', 'online.decide', 'maint.report'],
+  // …and reviews, changes and sends the drafts of their shops (written by an assistant), or writes one
+  branch_manager: ['branches.view', 'branches.note', 'online.decide', 'maint.report', 'orders.create', 'orders.send'],
   // the food safety officer: follows production and the expiry of the materials, changes nothing in the stock
   food_safety: ['hr.penalty_propose', 'batches.view', 'batches.edit', 'dash.view', 'production.view', 'receive.view', 'issue.view', 'reports.view',
                 'report.expiry', 'report.near', 'report.trace', 'report.production', 'report.changes', 'report.ledger', 'report.losses', 'report.dispatch', 'dispatch.review'],
