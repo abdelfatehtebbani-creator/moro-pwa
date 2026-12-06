@@ -1481,3 +1481,10 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 .req-cards { max-height: 42vh; }
 /* the cards' rows take their content's height (in a box of limited height they were squeezed to the smallest card: a name under a picture, or the unit under a long name, was cut) */
 .pos-cards { grid-auto-rows: max-content; }
+
+/* approving orders, the «all» tab: one group per delivery day; today open, the other days folded */
+.day-group, .day-fold { margin: 0 0 10px; }
+.day-head { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 15px; font-weight: 700; }
+.day-fold > summary.day-head { cursor: pointer; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); list-style: revert; }
+.day-fold[open] > summary.day-head { margin-bottom: 8px; }
+.day-head .tab-count { position: static; }

@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.376', date: '2026-12-06',
+    ar: { news: ['اعتماد الطلبيات، تبويب «الكل»: الطلبيات مجمّعة حسب يوم التسليم؛ طلبيات اليوم مفتوحة، وباقي الأيام مطوية تُفتح باللمس.'] },
+    en: { news: ['Approving orders, the «All» tab: orders are grouped by delivery day; today’s are open, the other days are folded and open with a tap.'] } },
   { v: '0.9.375', date: '2026-12-06',
     ar: { news: ['الجداول في الواجهة العربية: الأرقام تظهر تحت عناوين أعمدتها (من اليمين)، لا في أقصى اليسار.'] },
     en: { news: ['Tables in Arabic: numbers now sit under their column headings (from the right), not at the far left.'] } },
