@@ -39,6 +39,11 @@ const mk = (l, q, sq) => {
 };
 
 export async function endShift() {
+  // a shop's assistant leaves the shop: nothing to declare
+  if ((Data.user || {}).role === 'shop_assistant') {
+    if (!(await confirm(t('shop_leave_confirm')))) return false;
+    try { await call('orders.shiftEnd', {}); await Data.refresh(); window.dispatchEvent(new Event('moro-shift')); return true; } catch (e) { toast(errText(e), 'err'); return false; }
+  }
   const res = await dialog((close) => {
     const amount = trackFilled(h('input.input.num#sh-amount', { type: 'number', step: 'any', min: 0, inputmode: 'decimal' }));
     const note = trackFilled(h('input.input#sh-note'));
@@ -68,12 +73,11 @@ export async function render(root, name) {
   const toBase = (it, v, ref) => { const b = r6(Number(v) * su(it).f); return ref !== undefined && Math.abs(b - ref) < 1e-3 ? ref : b; };
 
   // ---------- the cashier's shift: the shop they work in now
-  // a shop's assistant works in the shop the admin linked: no shift to open
-  if (!approveMode && !shop && !Data.can('orders.shift')) { root.replaceChildren(h('div.card', h('p', t('cashier_no_shop')))); return; }
+  const asst = (Data.user || {}).role === 'shop_assistant';
   if (!approveMode && !shop) {
     const shops = [...Data.parties.values()].filter((p) => p.kind === 'shop' && p.active === true).sort((a, b) => a.name.localeCompare(b.name));
     const sel = h('select.input#o-shop', h('option', { value: '' }, '—'), shops.map((p) => h('option', { value: p.party_id }, p.name)));
-    root.replaceChildren(h('div.card.form-card', h('h2', t('shift_open')), h('small.muted', t('shift_open_help')), field(t('shop'), sel),
+    root.replaceChildren(h('div.card.form-card', h('h2', t(asst ? 'shop_join' : 'shift_open')), h('small.muted', t(asst ? 'shop_join_help' : 'shift_open_help')), field(t('shop'), sel),
       h('div.form-actions', h('button.btn.save-btn', { type: 'button', onclick: async (e) => {
         if (!sel.value) return flash(sel);
         const btn = e.currentTarget; btn.disabled = true;
@@ -86,7 +90,7 @@ export async function render(root, name) {
           try { await call('orders.shift', { shop: sel.value, takeover: true }); await Data.refresh(); window.dispatchEvent(new Event('moro-shift')); render(root, name); }
           catch (e2) { toast(errText(e2), 'err'); }
         }
-      } }, t('shift_start')))));
+      } }, t(asst ? 'shop_join' : 'shift_start')))));
     return;
   }
   const parts = [];
@@ -96,7 +100,7 @@ export async function render(root, name) {
     document.body.classList.add('pos-focus');
     parts.push(h('div.shift-bar', h('a.pos-home', { href: '#/home', title: t('home'), 'aria-label': t('home') }, icon('home'), h('span', t('home'))),
       h('span.shift-shop', h('b', h('bdi', shopName(shop)))),
-      Data.can('orders.shiftEnd') ? h('button.btn.secondary', { type: 'button', onclick: async () => { if (await endShift()) render(root, name); } }, t('shift_end')) : null));
+      Data.can('orders.shiftEnd') ? h('button.btn.secondary', { type: 'button', onclick: async () => { if (await endShift()) render(root, name); } }, t(asst ? 'shop_leave' : 'shift_end')) : null));
   }
 
   // ---------- tabs

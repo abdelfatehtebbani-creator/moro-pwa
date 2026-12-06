@@ -265,7 +265,7 @@ var ROLE_CAPS = {
   // the shop's cashier writes and sends its orders; distribution approves them; a department head prepares
   // the lines of their department (Users.depts) and records what they make
   cashier:     ['orders.create', 'orders.send', 'orders.receive', 'returns.create', 'online.decide', 'maint.report'],
-  // a shop's assistant (Users.shop, set by the admin, no shift): sees and receives the shop's orders, writes drafts;
+  // a shop's assistant (moves between shops: chooses the one they work in, Users.shop; no cash, no shift): sees and receives the shop's orders, writes drafts;
   // sending needs the orders.send tick
   shop_assistant: ['orders.create', 'orders.receive'],
   distribution: ['dash.dayorders', 'orders.approve', 'shop.view', 'loading.view', 'loading.reply', 'trips.manage', 'invoices.manage', 'reports.view', 'report.orderTimes', 'report.receiptShort',
@@ -314,8 +314,6 @@ var Perm = {
     Perm.capsOf(u).forEach(function (c) { CAPS[c].forEach(function (p) { set[p] = true; }); });
     // the cashier of a shop where a department works (Salwa): hands that department's lines to the driver
     if (u.role === 'cashier' && Shop.hostsDept(u.shop)) CAPS['shop.hand'].forEach(function (p) { set[p] = true; });
-    // a shop's assistant works in one shop (set by the admin): no shift to open or end
-    if (u.role === 'shop_assistant') { delete set['orders.shift']; delete set['orders.shiftEnd']; }
     // the manager of a branch where a department works (Salwa) decides the returns sent to that branch
     if (u.role === 'branch_manager' && Branches.ofUser(u).some(Shop.hostsDept)) CAPS['returns.decide'].forEach(function (p) { set[p] = true; });
     return Object.keys(set);

@@ -610,7 +610,7 @@ let shiftBtn = null, driverBtn = null, checkBar = null;
 window.addEventListener('moro-shift', () => updateShiftBtn());
 /** The cashier's "end the shift" in the top bar: shown while their shift is open. */
 function updateShiftBtn() {
-  if (shiftBtn) shiftBtn.hidden = !(Data.user && Data.user.shop && Data.can('orders.shiftEnd'));
+  if (shiftBtn) { shiftBtn.hidden = !(Data.user && Data.user.shop && Data.can('orders.shiftEnd')); shiftBtn.textContent = t(Data.user && Data.user.role === 'shop_assistant' ? 'shop_leave' : 'shift_end'); }
   if (checkBar) checkBar.hidden = !(Data.boot || {}).check_due;
   // the driver's shift: "start" while off shift, "end" while on it
   if (driverBtn) {
@@ -643,8 +643,10 @@ function toggleLang() {
 }
 
 async function logout() {
+  // a shop's assistant signing out leaves the shop (nothing to declare)
+  if (Data.user && Data.user.shop && Data.user.role === 'shop_assistant') { try { await call('orders.shiftEnd', {}); } catch (e) { /* signing out still */ } }
   // a cashier still on shift: the shift is ended with its amount first (or kept open on purpose)
-  if (Data.user && Data.user.shop && Data.can('orders.shiftEnd')) {
+  else if (Data.user && Data.user.shop && Data.can('orders.shiftEnd')) {
     const res = await dialog((close) => {
       const amount = h('input.input.num#lo-amount', { type: 'number', step: 'any', min: 0, inputmode: 'decimal' });
       const note = h('input.input#lo-note');

@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.379', date: '2026-12-06',
+    ar: { news: ['«مساعد محل» يتنقل بين المحلات: يختار المحل الذي يعمل فيه عند فتح «طلبيتي»، ويغادره بزر «مغادرة المحل» أو عند الخروج. لا مبلغ ولا نوبة، ولا يمنع كاشير المحل.'],
+      admin: 'orders.shift لـ shop_assistant يضبط Users.shop فقط (بلا Shifts ولا فحص المحل المحجوز)، وorders.shiftEnd يفرغه بلا مبلغ. التدقيق: shop_join / shop_leave.' },
+    en: { news: ['«Shop assistant» moves between shops: chooses the shop they work in when opening «My order», and leaves it with «Leave the shop» or on signing out. No amount, no shift, and the shop’s cashier is not blocked.'],
+      admin: 'orders.shift for shop_assistant sets Users.shop only (no Shifts row, no taken check); orders.shiftEnd clears it without an amount. Audit: shop_join / shop_leave.' } },
   { v: '0.9.378', date: '2026-12-06',
     ar: { news: ['دور جديد «مساعد محل»: يُربط بمحل، يرى طلبيات محله ويستلمها، ويكتب الطلبية ويحفظها مسودة. إرسالها إلى التوزيع صلاحية مستقلة «إرسال طلبية المحل» لا تُعطى له إلا من المدير.'],
       admin: 'shop_assistant (orders.create + orders.receive، مع Users.shop، بلا نوبة ولا يحجز المحل عن الكاشير). ورقة جديدة orders.send مطلوبة عند send:true. الترحيل 82: من له orders.create بصلاحيات خاصة يأخذ orders.send.' },
