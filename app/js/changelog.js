@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.377', date: '2026-12-06',
+    ar: { news: ['دور جديد «مساعد قسم»: يطلب من المخازن لقسمه. مساعدو الأقسام الذين كانت حساباتهم بدور «مسؤول قسم» صاروا «مساعد قسم» بالصلاحيات نفسها.'],
+      admin: 'section_assistant (requests.view/create، مع الأقسام). الترحيل 81: حسابات العمال المساعدين بدور section_head → section_assistant، والصلاحيات كما هي.' },
+    en: { news: ['A new role «Department assistant»: asks the stores for their department. Department helpers whose accounts had the department head role are now department assistants, with the same permissions.'],
+      admin: 'section_assistant (requests.view/create, with departments). Migration 81: helper workers’ accounts with role section_head → section_assistant, ticks unchanged.' } },
   { v: '0.9.376', date: '2026-12-06',
     ar: { news: ['اعتماد الطلبيات، تبويب «الكل»: الطلبيات مجمّعة حسب يوم التسليم؛ طلبيات اليوم مفتوحة، وباقي الأيام مطوية تُفتح باللمس.'] },
     en: { news: ['Approving orders, the «All» tab: orders are grouped by delivery day; today’s are open, the other days are folded and open with a tap.'] } },

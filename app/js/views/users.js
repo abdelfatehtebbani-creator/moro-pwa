@@ -8,7 +8,7 @@ import { h, toast, flash, fmtDate, trackFilled, dialog } from '../ui.js';
 import { field, storePill } from '../components.js';
 import { readXlsx } from '../xlsx-read.js';
 
-const ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'dist_helper', 'section_head', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
+const ROLES = ['admin', 'pdg', 'branch_manager', 'food_safety', 'storekeeper', 'purchasing', 'production', 'accountant', 'cashier', 'distribution', 'dist_helper', 'section_head', 'section_assistant', 'driver', 'fleet', 'hr', 'maintenance', 'assistant'];
 
 export async function render(root) {
   const tb = h('tbody', h('tr', h('td.empty', { colspan: 6 }, '…')));
@@ -288,7 +288,7 @@ export async function render(root) {
       all = await call('users.list');
       const keep = roleSel.value;
       // the workers' jobs (chef, assistant) are listed like roles
-      const keys = ROLES.flatMap((r) => (r === 'section_head' ? [r, 'job:chef', 'job:assistant'] : [r]));
+      const keys = ROLES.flatMap((r) => (r === 'section_head' ? [r, 'job:chef'] : [r]));
       roleSel.replaceChildren(h('option', { value: '' }, t('all_roles') + ' (' + all.length + ')'),
         ...keys.filter((r) => all.some((u) => roleKey(u) === r)).map((r) => h('option', { value: r }, roleName(r) + ' (' + all.filter((u) => roleKey(u) === r).length + ')')));
       roleSel.value = keep;
@@ -352,7 +352,7 @@ export async function render(root) {
       const mfField = h('div', field(t('myfiles_email'), mfMail), h('small.muted', t('myfiles_email_help')));
       const dev = h('input', { type: 'checkbox', checked: !!(u && u.developer) });
       const devField = h('div', h('label.check', dev, ' ', t('developer_account')), h('small.muted', t('developer_help')));
-      const showRoleFields = () => { shopField.hidden = role.value !== 'cashier'; deptField.hidden = role.value !== 'section_head' && role.value !== 'branch_manager'; branchField.hidden = role.value !== 'branch_manager'; devField.hidden = role.value !== 'admin'; vehicleField.hidden = role.value !== 'driver'; };
+      const showRoleFields = () => { shopField.hidden = role.value !== 'cashier'; deptField.hidden = !['section_head', 'section_assistant', 'branch_manager'].includes(role.value); branchField.hidden = role.value !== 'branch_manager'; devField.hidden = role.value !== 'admin'; vehicleField.hidden = role.value !== 'driver'; };
       role.addEventListener('change', showRoleFields);
       showRoleFields();
 
@@ -433,7 +433,7 @@ export async function render(root) {
         if (!u && !user.value.trim()) return flash(user);
         if (!u && !pin.value) return flash(pin);
         const p = { display_name: name.value, role: role.value, caps: [...chosen], stores: STORES.filter((s) => stores.has(s)), store_ops: storeOps(),
-          shop: role.value === 'cashier' ? shopSel.value : '', depts: role.value === 'section_head' || role.value === 'branch_manager' ? [...depts] : [], branches: role.value === 'branch_manager' ? [...branches] : [], developer: dev.checked, vehicle: role.value === 'driver' ? vehicle.value.trim() : '', myfiles_email: mfMail.value.trim() };
+          shop: role.value === 'cashier' ? shopSel.value : '', depts: ['section_head', 'section_assistant', 'branch_manager'].includes(role.value) ? [...depts] : [], branches: role.value === 'branch_manager' ? [...branches] : [], developer: dev.checked, vehicle: role.value === 'driver' ? vehicle.value.trim() : '', myfiles_email: mfMail.value.trim() };
         if (u) { p.user_id = u.user_id; p.active = active.checked; } else p.username = user.value;
         if (pin.value) p.pin = pin.value;
         try {
