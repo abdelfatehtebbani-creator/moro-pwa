@@ -419,8 +419,26 @@ export async function render(root, name) {
       else { const all = await call('orders.list', {}); drawCounts(all); const want = CASHIER_TABS[tab] || []; list = all.filter((o) => want.includes(o.status)); }
       // orders saved on this device and still on their way to the server
       const going = approveMode ? 0 : Outbox.queued('orders.save').length;
-      listBox.replaceChildren(...(going ? [h('p.pill.soon', t('orders_sending', { n: going }))] : []), ...(list.length ? list.map(card) : [h('p.empty', t('no_rows'))]));
+      // the «all» tab: the orders delivered today stay open, every other day is folded (opened by a tap, kept open on refresh)
+      const body = !list.length ? [h('p.empty', t('no_rows'))] : approveMode && !tab ? byDay(list) : list.map(card);
+      listBox.replaceChildren(...(going ? [h('p.pill.soon', t('orders_sending', { n: going }))] : []), ...body);
     } catch (e) { listBox.replaceChildren(h('p.empty', errText(e))); }
+  }
+
+  const openDays = new Set();
+  function byDay(list) {
+    const today = Data.todayIso(), groups = {};
+    list.forEach((o) => { const d = String(o.delivery_date || '').slice(0, 10); (groups[d] = groups[d] || []).push(o); });
+    // today first, then the coming days (nearest first), then the past days (latest first)
+    const rank = (d) => (d === today ? [0, ''] : d > today ? [1, d] : [2, d]);
+    const days = Object.keys(groups).sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || (x[0] === 2 ? y[1].localeCompare(x[1]) : x[1].localeCompare(y[1])); });
+    return days.map((d) => {
+      const head = [h('b', d === today ? t('today') + ' · ' : ''), h('span.num', d ? fmtDate(d) : '—'), h('span.tab-count', String(groups[d].length))];
+      if (d === today) return h('section.day-group', h('h3.day-head', ...head), ...groups[d].map(card));
+      const box = h('details.day-fold', { open: openDays.has(d) }, h('summary.day-head', ...head), ...groups[d].map(card));
+      box.addEventListener('toggle', () => { if (box.open) openDays.add(d); else openDays.delete(d); });
+      return box;
+    });
   }
 
   // a decision on its way: the list is not refreshed under it (a fresh card would offer the button again)
