@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.384', date: '2026-12-07',
+    ar: { news: ['«طلبيتي»: الطلبية لا تضيع بعد الآن. كل تعديل يُحفظ في الجهاز ويعود عند فتح الشاشة، وعند الخروج من الشاشة أو من التطبيق أو إنهاء النوبة تُحفظ مسودة تلقائيًا (المسودة نفسها في كل مرة). الإرسال يبقى بالضغط.', 'الكمية تُعدّل مباشرة في سطر الطلبية، و0 يحذف السطر.', 'أزرار «إرسال» و«حفظ كمسودة» وعدد السطور ثابتة أسفل الشاشة.'] },
+    en: { news: ['«My order»: the order is no longer lost. Every change is kept on the device and comes back when the screen opens; leaving the screen or the app, or ending the shift, saves it as a draft by itself (the same draft each time). Sending stays a press.', 'The quantity is changed in the order’s line; 0 removes the line.', '«Send», «Save as draft» and the number of lines stay at the bottom of the screen.'] } },
   { v: '0.9.383', date: '2026-12-07',
     ar: { news: ['«تتبّع المواد ودفعاتها»: صار يفلتر بالمادة أيضًا. اختر مادة أو أكثر دون أقسام لترى كل ما صُرف منها لكل الأقسام، مع دفعته ومورده وفاتورته.'] },
     en: { news: ['«Traceability»: it now filters by item too. Choose one or more items without departments to see everything issued of them to every department, with its batch, supplier and invoice.'] } },
