@@ -72,8 +72,9 @@ function items(body, isAdmin) {
   // by department, or by store (the four material stores)
   const deptFilter = h('select.input#m-dept', h('option', { value: '' }, t('all_depts')),
     h('optgroup', { label: t('departments') }, Data.producingDepts().map((p) => h('option', { value: p.party_id }, p.name))),
-    h('optgroup', { label: t('m_stores') }, ['CHILLED', 'DRY', 'PACK', 'CLEAN', 'EQUIP'].map((s) => h('option', { value: 'st:' + s }, t('store_' + s)))));
-  const byFilter = (i) => !deptFilter.value || (deptFilter.value.startsWith('st:') ? Data.storeOf(i) === deptFilter.value.slice(3) : String(i.dept || '') === deptFilter.value);
+    h('optgroup', { label: t('m_stores') }, ['CHILLED', 'DRY', 'PACK', 'CLEAN', 'EQUIP', 'FINAL'].map((s) => h('option', { value: 'st:' + s }, t('store_' + s)))));
+  // the finished products store: only those received into it (Receive goods), not those made and sent out at once
+  const byFilter = (i) => !deptFilter.value || (deptFilter.value.startsWith('st:') ? Data.storeOf(i) === deptFilter.value.slice(3) && Data.inStoreRecord(i) : String(i.dept || '') === deptFilter.value);
   // by generic material (the brands classed under it), or the raw materials not classed yet
   const famCount = {};
   Data.items.forEach((i) => { if (i.family_id) famCount[i.family_id] = (famCount[i.family_id] || 0) + 1; });

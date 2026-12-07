@@ -72,3 +72,19 @@ test('the stock is the latest receipts: an older receipt with a later expiry and
   // 14 bags from the three latest receipts, the 3 left from the receipt before them
   assert.deepEqual(g.api('data.bootstrap', {}, tok).data.batches.I0001, [['2028-03-31', 14], ['2028-11-22', 3]]);
 });
+
+test('the final products store keeps a record only of the products received into it (Receive goods)', () => {
+  const g = createGas();
+  g.seed('Items', [{ item_id: 'I0001', name: 'CAKE BOUGHT', unit: 'PC', active: true, store: 'FINAL' },
+                   { item_id: 'I0002', name: 'BAKLAVA MADE', unit: 'PC', active: true, store: 'FINAL' },
+                   { item_id: 'I0003', name: 'MILK', unit: 'TIN', active: true, store: 'CHILLED' },
+                   { item_id: 'I0004', name: 'CAKE DELETED', unit: 'PC', active: true, store: 'FINAL' }]);
+  g.seed('Movements', [
+    { movement_id: 'M1', date: '2026-12-01', kind: 'RECEIPT', item_id: 'I0001', qty: 5, status: '' },
+    { movement_id: 'M2', date: '2026-12-01', kind: 'PROD_OUTPUT', item_id: 'I0002', qty: 9, status: '' },
+    { movement_id: 'M3', date: '2026-12-01', kind: 'RECEIPT', item_id: 'I0003', qty: 2, status: '' },
+    { movement_id: 'M4', date: '2026-12-01', kind: 'RECEIPT', item_id: 'I0004', qty: 1, status: 'deleted' }]);
+  g.api('auth.setup', { username: 'admin', display_name: 'Admin', pin: '1234' });
+  const tok = g.api('auth.login', { username: 'admin', pin: '1234' }).data.token;
+  assert.deepEqual(g.api('data.bootstrap', {}, tok).data.received_final, ['I0001']);
+});

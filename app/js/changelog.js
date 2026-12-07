@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.382', date: '2026-12-07',
+    ar: { news: ['«المواد والموردون - المواد»: «منتجات نهائية» صار في فلتر المخازن، ويعرض فقط المنتجات النهائية التي دخلت المخزن من «استلام البضاعة». وبطاقة «مواد متوفرة في المخزن» في لوحة التحكم تعدّ المنتجات النهائية بالشرط نفسه.'],
+      admin: 'bootstrap.received_final: المنتجات FINAL التي لها حركة RECEIPT غير محذوفة؛ Data.inStoreRecord.' },
+    en: { news: ['«Materials and suppliers - Materials»: «Final products» is in the stores filter, showing only the final products received into the store through «Receive goods». The dashboard card «Items in stock» counts final products the same way.'],
+      admin: 'bootstrap.received_final: FINAL items with a RECEIPT movement not deleted; Data.inStoreRecord.' } },
   { v: '0.9.381', date: '2026-12-06',
     ar: { news: ['زر المسودة صار بالعربية: «مراجعة وإرسال» لمن يرسل الطلبيات، و«تعديل» لغيره.'] },
     en: { news: ['The draft’s button is translated: «Review and send» for who sends orders, «Edit» for the others.'] } },
