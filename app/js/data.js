@@ -55,6 +55,8 @@ export const Data = {
     this.families = new Map(objects(b.families || { columns: [], rows: [] }).map((f) => [f.family_id, named(f)]));
     this.locations = objects(b.locations);
     this.reservedQty = b.reserved || {};
+    // the final products received into the store (Receive goods): the only ones the store keeps a record of
+    this.receivedFinal = new Set(b.received_final || []);
     this.units = objects(b.units || { columns: [], rows: [] });
     this.purposes = objects(b.purposes);
     this.today = b.today;
@@ -227,6 +229,8 @@ export const Data = {
   todayIso() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar' }).format(new Date()); },
 
   activeItems() { return [...this.items.values()].filter((i) => i.active === true); },
+  /** Kept in a store: a final product only once received there (Receive goods); every other material. */
+  inStoreRecord(i) { return this.storeOf(i) !== 'FINAL' || this.receivedFinal.has(i.item_id); },
   isFamily(id) { return /^F\d+$/.test(String(id || '')); },
   /** The brands of a family: [{it, factor}]. */
   familyBrands(fid) { return this.activeItems().filter((i) => String(i.family_id || '') === fid && Number(i.family_factor) > 0).map((it) => ({ it, factor: Number(it.family_factor) })); },

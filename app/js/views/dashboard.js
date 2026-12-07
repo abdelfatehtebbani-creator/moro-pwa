@@ -44,7 +44,8 @@ export async function render(root) {
     card('k4', 'today', kToday, t('kpi_today')));
   let todays = null;       // today's movements (from the server), counted per store on the card
   function updateCards() {
-    kItems.textContent = fmtNum(Data.activeItems().filter((i) => inStore(i) && Data.qty(i.item_id) > 0).length);
+    // a final product counts once received into the store (Receive goods), not when made and sent out at once
+    kItems.textContent = fmtNum(Data.activeItems().filter((i) => inStore(i) && Data.inStoreRecord(i) && Data.qty(i.item_id) > 0).length);
     kLow.textContent = fmtNum(Data.lowStock().filter((r) => inStore(r.item)).length);
     const exp = Data.expiring(30).filter((r) => inStore(r.item));
     kExp.textContent = fmtNum(exp.length);
@@ -66,7 +67,7 @@ export async function render(root) {
   const lookBody = h('tbody');
   const fillLookup = () => {
     const q = search.value.trim().toLowerCase();
-    const rows = Data.activeItems().filter((i) => (!q || (i.name + ' ' + (i.name_ar || '')).toLowerCase().includes(q)) && inStore(i))
+    const rows = Data.activeItems().filter((i) => (!q || (i.name + ' ' + (i.name_ar || '')).toLowerCase().includes(q)) && inStore(i) && Data.inStoreRecord(i))
       .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
     count.textContent = t('items_count', { n: rows.length });
     lookBody.replaceChildren(...rows.map((i) => {

@@ -480,6 +480,16 @@ var Masters = {
         Object.keys(batches).forEach(function (id) { o[id] = batches[id].map(function (x) { return [x.expiry, x.qty]; }); });
         return o;
       })(),
+      // the final products received into the store (Receive goods): they have a record of in and out, unlike
+      // the products made and sent out at once; the store's filter and the dashboard count only these
+      received_final: (function () {
+        var seen = {};
+        Repo.all('Movements').forEach(function (m) {
+          if (m.kind !== 'RECEIPT' || m.status === 'deleted' || seen[m.item_id]) return;
+          if (Stores.of(Repo.find('Items', 'item_id', m.item_id)) === 'FINAL') seen[m.item_id] = true;
+        });
+        return Object.keys(seen);
+      })(),
       reserved: Shop.reservedMap(),
       requests_todo: Perm.has(session, 'nav.requests') ? Requests.todo(session) : 0,
       hr_todo: Hr.todo(session) + Penalties.todo(session),
