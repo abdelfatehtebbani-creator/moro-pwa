@@ -643,6 +643,8 @@ function toggleLang() {
 }
 
 async function logout() {
+  // the order being written: a draft on the server before the shift ends or the device forgets it
+  try { await orders.saveOpenOrder(); } catch { /* kept on the device */ }
   // a shop's assistant signing out leaves the shop (nothing to declare)
   if (Data.user && Data.user.shop && Data.user.role === 'shop_assistant') { try { await call('orders.shiftEnd', {}); } catch (e) { /* signing out still */ } }
   // a cashier still on shift: the shift is ended with its amount first (or kept open on purpose)

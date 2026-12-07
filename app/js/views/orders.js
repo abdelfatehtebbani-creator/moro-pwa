@@ -28,6 +28,9 @@ const APPROVE_TABS = ['follow', 'sent', 'approved', 'ready', 'diff', 'rejected',
 const STAGES = ['sent', 'approved', 'ready', 'in_trip', 'loaded', 'delivered', 'received', 'invoiced'];
 const tabs = { orders: 'new', orderapprove: 'sent' };
 let cleanup = null;
+// the order being written, saved as a draft on the server at once (before a shift ends or the user signs out)
+let openOrderSave = null;
+export async function saveOpenOrder() { if (openOrderSave) await openOrderSave(); }
 
 /** The cashier ends the shift with the amount collected in it (before the shop is free for another cashier).
  *  Also from the button in the top bar, on every screen. True when the shift was ended. */
@@ -39,6 +42,7 @@ const mk = (l, q, sq) => {
 };
 
 export async function endShift() {
+  await saveOpenOrder();
   // a shop's assistant leaves the shop: nothing to declare
   if ((Data.user || {}).role === 'shop_assistant') {
     if (!(await confirm(t('shop_leave_confirm')))) return false;
@@ -183,6 +187,39 @@ export async function render(root, name) {
   // a special order: the customer's date, time and place, and products described by the cashier
   let kind = 'normal';
   let sp = {};
+  // the order being written is never lost: kept on the device at every change (and brought back when the screen
+  // opens again), and saved as a draft on the server when the user leaves the screen or the app (the same draft
+  // each time: one client id until it is saved or sent by hand)
+  const WIP = 'moro.orders.wip.' + ((Data.user || {}).user_id || '');
+  let wipClient = null, dirty = false, noteText = '';
+  const wipKeep = () => {
+    try {
+      if (!lines.length) { localStorage.removeItem(WIP); return; }
+      localStorage.setItem(WIP, JSON.stringify({ shop, order_id: editing ? editing.order_id : '', order_no: editing ? editing.order_no : '', client_id: wipClient,
+        kind, sp, note: noteText, lines: lines.map((l) => Object.assign({}, l, { photos: [] })) }));
+    } catch { /* storage blocked or full */ }
+  };
+  const wipClear = () => { try { localStorage.removeItem(WIP); } catch { /* storage blocked */ } wipClient = null; dirty = false; };
+  const changed = () => { dirty = true; if (!wipClient && !editing) wipClient = newId(); wipKeep(); };
+  if (!approveMode && shop) {
+    try {
+      const w = JSON.parse(localStorage.getItem(WIP) || 'null');
+      if (w && w.shop === shop && Array.isArray(w.lines) && w.lines.length) {
+        lines = w.lines; kind = w.kind === 'special' ? 'special' : 'normal'; sp = w.sp || {}; noteText = w.note || ''; wipClient = w.client_id || null;
+        editing = w.order_id ? { order_id: w.order_id, order_no: w.order_no, note: w.note } : null;
+        dirty = true;
+      }
+    } catch { /* nothing kept */ }
+  }
+  // a normal order only: a special one is saved by hand (its customer and photos)
+  async function autoSave(direct) {
+    if (approveMode || !dirty || !lines.length || kind === 'special') return;
+    const payload = Object.assign({ order_id: editing ? editing.order_id : undefined, client_id: wipClient || newId(), note: noteText, lines, send: false }, shopArg);
+    dirty = false;
+    try { if (direct) await call('orders.save', payload); else await Outbox.add('orders.save', payload, t('orders')); }
+    catch { dirty = true; }
+  }
+  openOrderSave = () => autoSave(true);
   let source = 'all';        // the item picker: all, a store, or a department
   let orderFreq = {};        // item → how many of this shop's recent orders had it
   let redrawCatalog = null;
@@ -250,18 +287,23 @@ export async function render(root, name) {
     const qtyBox = h('div.pos-qty', { onclick: (e) => e.stopPropagation() },
       h('button.btn.secondary.pos-step', { type: 'button', 'aria-label': '-', onclick: () => step(-1) }, '－'), qty,
       h('button.btn.secondary.pos-step', { type: 'button', 'aria-label': '+', onclick: () => step(1) }, '＋'));
-    const note = trackFilled(h('input.input#o-note', { value: editing ? editing.note || '' : '' }));
+    const note = trackFilled(h('input.input#o-note', { value: noteText }));
+    note.addEventListener('input', () => { noteText = note.value; changed(); });
     const body = h('tbody');
     const draw = () => body.replaceChildren(...(lines.length ? lines.map((l, i) => {
       if (!l.item_id) {
         return h('tr', h('td.wrap', h('span.pill.soon', t('special')), ' ', h('bdi', l.description), ' ', photoButton(l.photo_ids, l.photos) || ''),
           h('td.num', fmtNum(l.qty) + ' ' + (l.unit || '')), h('td.num', money(l.price) + ' QR'),
-          h('td', h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); draw(); } }, t('delete'))));
+          h('td', h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); changed(); draw(); } }, t('delete'))));
       }
       const it = Data.items.get(l.item_id) || { name: l.item_id, unit: '' };
-      return h('tr', h('td.wrap', h('bdi', Data.nameOf(it))), h('td.num', inSu(it, l.qty)),
+      // the quantity is changed in its line (in the store unit); 0 or empty takes the line out
+      const lq = h('input.input.num.line-qty', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: String(r6(Number(l.qty) / su(it).f)),
+        onchange: (e) => { const v = Number(e.target.value); if (!(v > 0)) lines.splice(i, 1); else l.qty = toBase(it, v, l.qty); changed(); draw(); drawCards(); },
+        onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } });
+      return h('tr', h('td.wrap', h('bdi', Data.nameOf(it))), h('td.num.nowrap', lq, ' ', h('small.muted', su(it).u)),
         h('td', Data.qty(l.item_id) > 0 ? h('span.pill.in', t('ord_available')) : ''),
-        h('td', h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); draw(); } }, t('delete'))));
+        h('td', h('button.link', { type: 'button', onclick: () => { lines.splice(i, 1); changed(); draw(); drawCards(); } }, t('delete'))));
     }) : [h('tr', h('td.empty', { colspan: 4 }, t('no_lines')))])) || (typeof drawBar === 'function' && drawBar());
     const add = () => {
       if (!item.value) { flash(cards); toast(t('pos_pick'), 'err'); return; }
@@ -269,6 +311,7 @@ export async function render(root, name) {
       const same = lines.find((l) => l.item_id === item.value);
       const base = toBase(item.value, qty.value);
       if (same) same.qty = r6(same.qty + base); else lines.push({ item_id: item.value, qty: base });
+      changed();
       item.value = ''; qty.value = ''; qty.dispatchEvent(new Event('change')); draw(); drawCards(); drawBar();
     };
     qty.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
@@ -276,7 +319,7 @@ export async function render(root, name) {
     const special = kind === 'special';
     // normal / special: one button that says which it is, a press switches to the other
     const kindBtn = h('button.pos-src-head.pos-kind' + (kind === 'special' ? '.special' : ''), { type: 'button', title: t('order_kind_' + (kind === 'special' ? 'normal' : 'special')),
-      onclick: () => { kind = kind === 'special' ? 'normal' : 'special'; if (kind === 'normal') lines = lines.filter((l) => l.item_id); drawEditor(); } }, '⇄ ' + t('order_kind_' + kind));
+      onclick: () => { kind = kind === 'special' ? 'normal' : 'special'; if (kind === 'normal') lines = lines.filter((l) => l.item_id); changed(); drawEditor(); } }, '⇄ ' + t('order_kind_' + kind));
     const inp = (id, type, v) => trackFilled(h('input.input#' + id, { type, value: v || '' }));
     const cName = inp('o-cname', 'text', sp.customer_name), cPhone = inp('o-cphone', 'tel', sp.customer_phone);
     const dDate = inp('o-ddate', 'date', sp.delivery_date), dTime = inp('o-dtime', 'time', sp.delivery_time);
@@ -286,7 +329,7 @@ export async function render(root, name) {
     const syncPlace = () => { addrField.hidden = place.value !== 'customer'; };
     place.addEventListener('change', syncPlace); syncPlace();
     const keep = () => { sp = { customer_name: cName.value.trim(), customer_phone: cPhone.value.trim(), delivery_date: dDate.value, delivery_time: dTime.value,
-      place: place.value, address: addr.value.trim() }; };
+      place: place.value, address: addr.value.trim() }; changed(); };
     [cName, cPhone, dDate, dTime, place, addr].forEach((x) => x.addEventListener('change', keep));
     const desc = inp('o-desc', 'text'), sQty = trackFilled(h('input.input.num#o-sqty', { type: 'number', step: 'any', min: 0 }));
     const sUnit = inp('o-sunit', 'text', 'PC'), price = trackFilled(h('input.input.num#o-price', { type: 'number', step: 'any', min: 0 }));
@@ -300,6 +343,7 @@ export async function render(root, name) {
       try {
         const photos = await Promise.all(picked.map(shrink));
         lines.push({ description: desc.value.trim(), qty: Number(sQty.value), unit: sUnit.value.trim() || 'PC', price: Number(price.value), photos, photo_ids: [] });
+        changed();
         desc.value = ''; sQty.value = ''; price.value = ''; files.value = ''; draw();
       } catch { toast(t('err.photo_invalid'), 'err'); }
       btn.disabled = false;
@@ -361,16 +405,19 @@ export async function render(root, name) {
       // queued on the device and sent in the background: the cashier does not wait for the server (a refusal
       // shows in the list of refused saves; the client id keeps a resend from making a second order)
       try {
-        await Outbox.add('orders.save', Object.assign({ order_id: editing ? editing.order_id : undefined, client_id: newId(), note: note.value, lines, send }, shopArg,
+        await Outbox.add('orders.save', Object.assign({ order_id: editing ? editing.order_id : undefined, client_id: wipClient || newId(), note: note.value, lines, send }, shopArg,
           special ? Object.assign({ kind: 'special' }, sp) : {}), t(special ? 'order_kind_special' : 'orders'));
         toast(t(send ? 'order_sent' : 'saved'), 'ok');
+        wipClear(); noteText = '';
         editing = null; lines = []; sp = {}; drawEditor();
       } catch (e) { toast(errText(e), 'err'); btn.disabled = false; }
     };
     // the items of the list: always shown in a normal order; in a special order they open on demand
     const catalogBox = h('div', srcBar, cards);
     const barItem = h('div.pos-bar-item');
+    const kept = h('small.muted.pos-kept');
     const drawBar = () => {
+      kept.textContent = t('pos_lines', { n: lines.length }) + (lines.length && kind !== 'special' ? ' · ' + t('order_autosave') : '');
       const it = item.value ? Data.items.get(item.value) : null;
       barItem.replaceChildren(it ? h('bdi', Data.nameOf(it)) : h('span.muted', t('pos_pick_short')), it ? h('small.muted', ' ' + su(it).u) : '',
         h('small.pos-count', ' · ' + t('pos_lines', { n: lines.length })));
@@ -389,11 +436,12 @@ export async function render(root, name) {
       special ? h('small.muted', t('order_special_help')) : null, specialBox, catalogToggle, catalogBox,
       h('div.form-grid', field(t('note'), note, { wide: true })),
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('qty')), h('th', ''), h('th', ''))), body)),
-      h('div.form-actions',
-        // send beside save as draft, away from "add to the order" (the bar below), so the two are not mixed up
+      h('div.form-actions.pos-actions',
+        // always at hand at the bottom of the screen: how many lines, that they are kept, send and save as draft
+        kept,
         Data.can('orders.send') ? h('button.btn.save-btn', { type: 'button', onclick: (e) => save(true, e.currentTarget) }, t('order_send')) : null,
         h(Data.can('orders.send') ? 'button.btn.secondary' : 'button.btn.save-btn', { type: 'button', onclick: (e) => save(false, e.currentTarget) }, t('save_draft')),
-        editing ? h('button.btn.secondary', { type: 'button', onclick: () => { editing = null; lines = []; sp = {}; kind = 'normal'; drawEditor(); } }, t('close')) : null),
+        editing ? h('button.btn.secondary', { type: 'button', onclick: async () => { await autoSave(false); wipClear(); noteText = ''; editing = null; lines = []; sp = {}; kind = 'normal'; drawEditor(); } }, t('close')) : null),
       null));
     drawSrc(); drawCards(); drawBar();
     draw();
@@ -715,8 +763,9 @@ export async function render(root, name) {
     // a draft of the shop, whoever wrote it (an assistant's: the cashier or the manager reviews it, changes it and sends it)
     if (!going && !approveMode && o.status === 'draft' && o.shop_party_id === shop) {
       actions.append(
-        h('button.btn', { type: 'button', onclick: () => {
-          editing = o;
+        h('button.btn', { type: 'button', onclick: async () => {
+          await autoSave(false); wipClear();
+          editing = o; noteText = o.note || '';
           lines = o.lines.map((l) => (l.item_id ? { item_id: l.item_id, qty: l.qty }
             : { description: l.description, qty: l.qty, unit: l.unit, price: l.price, photo_ids: l.photos, photos: [] }));
           kind = o.kind === 'special' ? 'special' : 'normal';
@@ -776,7 +825,11 @@ export async function render(root, name) {
   };
   const timer = setInterval(() => { if (document.visibilityState === 'visible') onData(); }, 20000);
   window.addEventListener('moro:data', onData);
-  cleanup = () => { clearInterval(timer); window.removeEventListener('moro:data', onData); window.removeEventListener('moro:outbox', onOutbox); cleanup = null; };
+  // leaving the screen (cleanup, when another screen opens) or the app: the order being written becomes a draft on the server
+  const onHide = () => { if (document.visibilityState === 'hidden') autoSave(false); };
+  document.addEventListener('visibilitychange', onHide);
+  cleanup = () => { autoSave(false); clearInterval(timer); window.removeEventListener('moro:data', onData); window.removeEventListener('moro:outbox', onOutbox);
+    document.removeEventListener('visibilitychange', onHide); openOrderSave = null; cleanup = null; };
 }
 
 export function dispose() { if (cleanup) cleanup(); }

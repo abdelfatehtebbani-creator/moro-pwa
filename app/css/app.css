@@ -1488,3 +1488,9 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 .day-fold > summary.day-head { cursor: pointer; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); list-style: revert; }
 .day-fold[open] > summary.day-head { margin-bottom: 8px; }
 .day-head .tab-count { position: static; }
+
+/* My order: the actions always at hand at the bottom (lines, kept, send, save as draft); a line's quantity changed in place */
+.pos-actions { position: sticky; bottom: 0; z-index: 4; align-items: center; padding: 10px 0; margin-top: 8px; background: var(--surface); border-top: 2px solid var(--brand); }
+.pos-actions .pos-kept { flex: 1 1 100%; }
+@media (max-width: 860px) { .pos-actions { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); } body.pos-focus .pos-actions { bottom: env(safe-area-inset-bottom, 0px); } }
+.line-qty { width: 84px; display: inline-block; padding: 6px 8px; }
