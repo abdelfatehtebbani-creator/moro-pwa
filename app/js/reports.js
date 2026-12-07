@@ -35,7 +35,7 @@ export const REPORTS = [
   { id: 'multiMonth', group: 'move', opts: ['year', 'items'], build: multiMonth },
   { id: 'prices', group: 'other', opts: ['items'], build: prices, prices: true },
   { id: 'production', group: 'other', opts: ['period'], build: productionSummary },
-  { id: 'trace', group: 'move', opts: ['dates', 'sections'], build: trace },
+  { id: 'trace', group: 'move', opts: ['dates', 'sections', 'items?'], build: trace },
   { id: 'slow', group: 'stock', opts: ['days', 'stores'], build: slowMoving },
   { id: 'cover', group: 'stock', opts: ['days', 'stores'], build: daysOfCover },
   { id: 'losses', group: 'move', opts: ['dates', 'stores'], needs: 'losses', build: losses },
@@ -621,9 +621,10 @@ function batchesTaken(movs, itemIds) {
 
 function trace(p, movs) {
   const isSection = (id) => ['section', 'shop', 'affiliate'].includes((Data.parties.get(id) || {}).kind);
-  // what the chosen departments received in the period
+  // what the chosen departments received in the period (no department chosen with items chosen: every department),
+  // of the chosen items only when some are chosen (a health inquiry about one material)
   const out = movs.filter((m) => inRange(m, p) && Number(m.qty) < 0
-    && m.kind === 'ISSUE' && isSection(m.party_id) && p.sections.has(m.party_id));
+    && m.kind === 'ISSUE' && isSection(m.party_id) && (!p.sections.size || p.sections.has(m.party_id)) && (!p.items.size || p.items.has(m.item_id)));
   const taken = batchesTaken(movs, new Set(out.map((m) => m.item_id)));
   const rows = [];
   out.sort((a, b) => (a.date === b.date ? byName(itemName(a.item_id), itemName(b.item_id)) : a.date < b.date ? -1 : 1)).forEach((m) => {
@@ -636,7 +637,7 @@ function trace(p, movs) {
     });
   });
   return { title: 'Traceability: materials issued and their batches', subtitle: periodText(p)
-      + '  ·  Batch worked out by "first received, first out"',
+      + (p.items.size ? '  ·  ' + [...p.items].map(itemName).join(', ') : '') + '  ·  Batch worked out by "first received, first out"',
     columns: cols(['Date issued', 'd'], ['Department', 't'], ['Item', 't'], ['Quantity', 'n'], ['Unit', 't'], ['Issue slip', 't'],
       ['Expiry', 'd'], ['Batch source', 't'], ['Received on', 'd'], ['Supplier', 't'], ['Invoice no.', 't']), rows };
 }
