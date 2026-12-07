@@ -182,7 +182,7 @@ function renderTables(root) {
       }));
       folds.push(fold(t('stores'), () => (p.stores.size === STORES.length ? t('rep_all') : p.stores.size ? [...p.stores].map((x) => t('store_' + x)).join('، ') : t('rep_none')), boxes));
     }
-    if (o.includes('sections')) folds.push(fold(t('departments'), () => (p.sections.size ? t('rep_n_chosen', { n: p.sections.size }) : t('rep_none')), multiSelect('rp-sec', sectionOpts, p.sections, 'dept_hint')));
+    if (o.includes('sections')) folds.push(fold(t('departments'), () => (p.sections.size ? t('rep_n_chosen', { n: p.sections.size }) : o.includes('items?') && p.items.size ? t('rep_all') : t('rep_none')), multiSelect('rp-sec', sectionOpts, p.sections, 'dept_hint')));
     if (o.includes('zoneItems')) {
       line.push(seg(STORES, p.zone, (z) => { p.zone = z; p.items.clear(); }, 'store_'));
       folds.push(fold(t('items'), () => (p.items.size ? t('rep_n_chosen', { n: p.items.size }) : t('rep_none')), multiSelect('rp-items', itemOpts(p.zone), p.items)));
@@ -214,7 +214,7 @@ function renderTables(root) {
     if (rep.opts.includes('item1') && !p.item) { status.textContent = t('choose_item_one'); status.className = 'form-status warn'; return; }
     if (rep.opts.includes('since') && (!p.to || (p.lfrom && p.lfrom > p.to))) { status.textContent = t('dates_invalid'); status.className = 'form-status err'; return; }
     if (rep.opts.includes('stores') && !p.stores.size) { status.textContent = t('choose_stores'); status.className = 'form-status warn'; return; }
-    if (rep.opts.includes('sections') && !p.sections.size) { status.textContent = t('choose_departments'); status.className = 'form-status warn'; return; }
+    if (rep.opts.includes('sections') && !p.sections.size && !(rep.opts.includes('items?') && p.items.size)) { status.textContent = t('choose_departments'); status.className = 'form-status warn'; return; }
     if (rep.opts.includes('dates') && (!p.from || !p.to || p.from > p.to)) { status.textContent = t('dates_invalid'); status.className = 'form-status err'; return; }
     status.textContent = t('loading'); status.className = 'form-status';
     let movs = [];
