@@ -8,6 +8,7 @@ import { t, errText } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { combo, field, storePill, newId } from '../components.js';
 import { photoButton } from '../photos.js';
+import { awake } from '../activity.js';
 
 let tab = 'open';
 let group = '';            // the department or store tab
@@ -318,7 +319,7 @@ export async function render(root) {
   }
 
   const onData = () => { if (!(document.activeElement && document.activeElement.tagName === 'INPUT' && body.contains(document.activeElement))) reloadSoon(); };
-  const timer = setInterval(() => { if (document.visibilityState === 'visible') onData(); }, 15000);
+  const timer = setInterval(() => { if (awake()) onData(); }, 15000);
   // the server answered: the list shows the new state; a refusal (e.g. not enough final products) is said
   const onSent = (e) => { if (e.detail && (e.detail.action === 'shop.hand' || e.detail.action === 'shop.return')) reloadSoon(); };
   const onRejected = (e) => {

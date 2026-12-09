@@ -7,6 +7,7 @@ import { t, errText } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { combo, field, newId, storePill } from '../components.js';
 import { paintPics } from '../itempics.js';
+import { awake } from '../activity.js';
 
 let cleanup = null;
 
@@ -240,7 +241,7 @@ export async function render(root) {
   // not while a quantity is being typed (what was typed is kept through the refresh)
   const onData = () => { if (!(document.activeElement && document.activeElement.tagName === 'INPUT' && listBox.contains(document.activeElement))) loadList(true); };
   // new requests show quickly: the list is read again every 15 s while this screen is open and on show
-  const timer = setInterval(() => { if (document.visibilityState === 'visible') onData(); }, 15000);
+  const timer = setInterval(() => { if (awake()) onData(); }, 15000);
   // the server answered an issue or a cancel: the list shows the new state (the buttons come back only then)
   const onSent = (e) => { if (String(e.detail && e.detail.action).startsWith('requests.')) loadList(true); };
   window.addEventListener('moro:data', onData);

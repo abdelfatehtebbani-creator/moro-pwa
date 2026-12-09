@@ -11,6 +11,7 @@ import { h, toast, dialog, fmtNum } from '../ui.js';
 import { shrink } from '../photos.js';
 import { Gps } from '../gps.js';
 import { shiftBanner } from '../components.js';
+import { awake } from '../activity.js';
 
 let tab = '';
 const trayIco = () => h('img.tray-ico', { src: 'icons/tray.svg', alt: '' });
@@ -91,7 +92,7 @@ function orders(box) {
   if (cached) show(cached); else list.replaceChildren(h('p.empty', t('refreshing')));
   onPush = reload;
   reload();
-  timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); timer = null; return; } if (document.visibilityState === 'visible') reload(); }, 30000);
+  timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); timer = null; return; } if (awake(60 * 60000)) reload(); }, 30000);
 }
 
 function card(o, d, late, reload, redraw) {
@@ -237,7 +238,7 @@ function driverOrders(box) {
   onPush = reload;
   reload();
   // the driver's list follows closely (every 15 s while open, and at once on a notification)
-  timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); timer = null; return; } if (document.visibilityState === 'visible') reload(); }, 15000);
+  timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); timer = null; return; } if (awake(60 * 60000)) reload(); }, 15000);
 }
 
 // ---------- any shop's cashier: orders paid in cash at the shop
@@ -273,7 +274,7 @@ function payOrders(box) {
   onPush = () => reload();
   if (payCache) show(payCache); else list.replaceChildren(h('p.empty', t('refreshing')));
   reload();
-  timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); timer = null; return; } if (document.visibilityState === 'visible') reload(); }, 30000);
+  timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); timer = null; return; } if (awake(60 * 60000)) reload(); }, 30000);
 }
 
 // ---------- any shop's cashier: the trays at the customers, taken back and their deposit paid

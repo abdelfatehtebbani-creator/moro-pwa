@@ -3,6 +3,7 @@
 import { call } from './api.js';
 import { t, errText } from './i18n.js';
 import { h } from './ui.js';
+import { awake } from './activity.js';
 
 const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
 let loading = null;
@@ -76,5 +77,5 @@ export function driverMap(box, opts = {}) {
   const load = () => call('trips.map').then((d) => { if (box.isConnected) draw(d); }).catch((e) => { if (box.isConnected && !list.children.length) list.replaceChildren(h('p.empty', errText(e))); });
   list.replaceChildren(h('p.empty', '…'));
   load();
-  const timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } if (document.visibilityState === 'visible') load(); }, 20000);
+  const timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } if (awake(60 * 60000)) load(); }, 20000);
 }

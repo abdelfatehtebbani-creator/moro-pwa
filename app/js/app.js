@@ -41,6 +41,7 @@ import * as hrView from './views/hr.js';
 import * as maint from './views/maint.js';
 import * as loadlist from './views/loading.js';
 import * as itemguide from './views/itemguide.js';
+import { awake, onWake } from './activity.js';
 
 const ROUTES = {
   home:      { view: home, perm: 'data.bootstrap', group: 'nav_main' },
@@ -170,7 +171,9 @@ async function start() {
   whatsNew(false);
   Push.refresh();
   if (cached) sync(true);
-  setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, AUTO_REFRESH_MS);
+  // nobody at the device for a while: no more asking (the database sleeps); a touch brings it up to date
+  setInterval(() => { if (awake()) sync(false); }, AUTO_REFRESH_MS);
+  onWake(() => sync(false));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(false); });
 }
 

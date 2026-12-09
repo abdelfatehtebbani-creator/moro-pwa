@@ -10,6 +10,7 @@ import { getLang, setLang, applyLang, errText } from './i18n.js';
 import { h } from './ui.js';
 import { newId } from './components.js';
 import { paintPics } from './itempics.js';
+import { awake, onWake } from './activity.js';
 
 const KEY = 'moro.kiosk_key';
 const IDLE_MS = 60000;
@@ -452,7 +453,11 @@ async function start() {
   }
   if (!me && (!kept || root.querySelector('.k-name') || root.querySelector('.k-empty'))) names();
   // the list of names is read again now and then (new people, people switched off)
-  setInterval(async () => { if (me) return; try { people = await call('kiosk.users', { key: getKey() }); if (!me && root.querySelector('.k-name')) names(); } catch { /* next time */ } }, 3 * 60000);
+  // only while someone is at the device: a factory screen left alone (at night) lets the database sleep; the
+  // first touch after a pause reads the names again
+  const reread = async () => { if (me) return; try { people = await call('kiosk.users', { key: getKey() }); if (!me && root.querySelector('.k-name')) names(); } catch { /* next time */ } };
+  setInterval(() => { if (awake()) reread(); }, 3 * 60000);
+  onWake(reread);
 }
 
 // a button pressed shows it and takes no second press for a moment (no double entries); keypad keys only show it
