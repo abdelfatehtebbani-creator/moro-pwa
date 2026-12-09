@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.385', date: '2026-12-09',
+    ar: { news: ['الجهاز الذي لم يلمسه أحد منذ 15 دقيقة يتوقف عن سؤال الخادم، ويتحدّث فور لمسه. جهاز المصنع كذلك. شاشة طلبيات الزبائن وخريطة السائقين تبقى تتحدّث ساعة بلا لمس. هذا يترك قاعدة البيانات تنام حين لا يعمل أحد.'] },
+    en: { news: ['A device nobody has touched for 15 minutes stops asking the server, and updates as soon as it is touched; the factory device too. The customer orders screen and the drivers map keep updating for an hour without a touch. The database can sleep when nobody works.'] } },
   { v: '0.9.384', date: '2026-12-07',
     ar: { news: ['«طلبيتي»: الطلبية لا تضيع بعد الآن. كل تعديل يُحفظ في الجهاز ويعود عند فتح الشاشة، وعند الخروج من الشاشة أو من التطبيق أو إنهاء النوبة تُحفظ مسودة تلقائيًا (المسودة نفسها في كل مرة). الإرسال يبقى بالضغط.', 'الكمية تُعدّل مباشرة في سطر الطلبية، و0 يحذف السطر.', 'أزرار «إرسال» و«حفظ كمسودة» وعدد السطور ثابتة أسفل الشاشة.'] },
     en: { news: ['«My order»: the order is no longer lost. Every change is kept on the device and comes back when the screen opens; leaving the screen or the app, or ending the shift, saves it as a draft by itself (the same draft each time). Sending stays a press.', 'The quantity is changed in the order’s line; 0 removes the line.', '«Send», «Save as draft» and the number of lines stay at the bottom of the screen.'] } },

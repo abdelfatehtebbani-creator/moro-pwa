@@ -13,6 +13,7 @@ import { field, newId, combo } from '../components.js';
 import { shrink, photoButton } from '../photos.js';
 import { Outbox } from '../outbox.js';
 import { paintPics } from '../itempics.js';
+import { awake } from '../activity.js';
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const PURCHASE = 'PURCHASE';
@@ -823,7 +824,7 @@ export async function render(root, name) {
     if (listBox.hidden) { refreshCounts(); return; }
     if (!(document.activeElement && document.activeElement.tagName === 'INPUT' && listBox.contains(document.activeElement))) loadList(true);
   };
-  const timer = setInterval(() => { if (document.visibilityState === 'visible') onData(); }, 20000);
+  const timer = setInterval(() => { if (awake()) onData(); }, 20000);
   window.addEventListener('moro:data', onData);
   // leaving the screen (cleanup, when another screen opens) or the app: the order being written becomes a draft on the server
   const onHide = () => { if (document.visibilityState === 'hidden') autoSave(false); };

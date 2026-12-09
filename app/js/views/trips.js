@@ -9,6 +9,7 @@ import { h, toast, flash, fmtDate, fmtNum, trackFilled, dialog } from '../ui.js'
 import { field, newId, combo, shiftBanner } from '../components.js';
 import { Gps } from '../gps.js';
 import { driverMap } from '../drivermap.js';
+import { awake } from '../activity.js';
 
 const PILL = { preparing: 'soon', loaded: 'soon', in_transit: 'soon', completed: 'in', cancelled: 'out' };
 
@@ -359,7 +360,7 @@ export async function render(root) {
 
   root.replaceChildren(...parts);
   show();
-  const timer = setInterval(() => { if (!busy && document.visibilityState === 'visible') loadList(true); }, 20000);
+  const timer = setInterval(() => { if (!busy && awake()) loadList(true); }, 20000);
   // a step or a trip sent (or refused): the lists follow
   const onOutbox = () => { if (tab === 'new') drawNew(true); else loadList(true); };
   window.addEventListener('moro:outbox', onOutbox);
