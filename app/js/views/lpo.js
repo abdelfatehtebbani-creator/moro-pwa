@@ -123,6 +123,20 @@ async function renderLpo(root) {
       viewer(l, lines);
     };
     const going = Outbox.queued('lpo.decide').some((j) => j.payload.lpo_id === l.lpo_id);
+    // the order as it will print, before the decision (approve or reject from there)
+    const preview = async () => {
+      const ask = !going && canDecide && l.status === 'submitted';
+      const total = lines.reduce((s, x) => s + Number(x.total || 0), 0);
+      const pick = await dialog((close) => [
+        h('h3', t('lpo_preview')),
+        h('p.muted', t(ask ? 'lpo_preview_decide' : 'lpo_preview_view', { total: money(total) })),
+        h('div.lpo-preview-wrap', lpoSheet(l, lines, l.status !== 'approved')),
+        h('div.actions',
+          h('button.btn.secondary', { type: 'button', onclick: () => close('') }, t('close')),
+          ask ? h('button.btn.danger', { type: 'button', onclick: () => close('reject') }, t('lpo_reject')) : null,
+          ask ? h('button.btn', { type: 'button', onclick: () => close('approve') }, t('lpo_approve')) : null)]);
+      if (pick) decide(pick === 'approve');
+    };
     detail.replaceChildren(h('div.card',
       h('h2', 'LPO ', l.lpo_no, ' ', h('span', { class: 'pill ' + PILL[l.status] }, t('lpo_st_' + l.status))),
       h('div.lpo-facts',
@@ -136,6 +150,7 @@ async function renderLpo(root) {
       linesTable(lines),
       h('div.form-actions',
         going ? h('span.pill.soon', t('sending')) : null,
+        l.status !== 'approved' ? h('button.btn.secondary', { type: 'button', onclick: preview }, t('lpo_preview')) : null,
         !going && canDecide && l.status === 'submitted' ? h('button.btn', { type: 'button', onclick: () => decide(true) }, t('lpo_approve')) : null,
         !going && canDecide && l.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
         l.status === 'approved' ? h('button.btn', { type: 'button', onclick: () => printLpo(l, lines) }, t('lpo_print')) : null,
