@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.387', date: '2026-12-10',
+    ar: { news: ['أوامر الشراء LPO: زر «معاينة LPO» يعرض أمر الشراء كما سيُطبع قبل إرساله للاعتماد، ومنه ترسله أو ترجع للتعديل.'] },
+    en: { news: ['LPO: a «Preview LPO» button shows the purchase order as it will print before sending it for approval; send it or go back to edit from there.'] } },
   { v: '0.9.386', date: '2026-12-10',
     ar: { news: ['قائمة البحث عن المادة داخل الجداول (مثل سطور أمر الشراء LPO) تظهر الآن كاملة فوق الصفحة، لا مخفية داخل الجدول.'] },
     en: { news: ['The item search list inside tables (such as LPO lines) now opens in full over the page instead of hidden inside the table.'] } },

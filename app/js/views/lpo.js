@@ -245,22 +245,41 @@ async function renderLpo(root) {
       pr_no: pr.value, requisitioner: req.value, tender: tender.value, non_tender_reason: nonTender.value, note: note.value, submit,
       lines: rows.map((r) => ({ item_id: r.it.value, description: r.desc.value, qty: r.qty.value, unit: r.unit.value, price: r.price.value })),
     });
-    const save = async (submit) => {
-      if (!no.value) return flash(no);
-      if (!date.value) return flash(date);
-      if (!sup.value) return flash(sup.input);
+    const complete = () => {
+      if (!no.value) { flash(no); return false; }
+      if (!date.value) { flash(date); return false; }
+      if (!sup.value) { flash(sup.input); return false; }
       for (const r of rows) {
-        if (!r.desc.value.trim()) return flash(r.desc);
-        if (!(Number(r.qty.value) > 0)) return flash(r.qty);
-        if (r.price.value === '') return flash(r.price);
+        if (!r.desc.value.trim()) { flash(r.desc); return false; }
+        if (!(Number(r.qty.value) > 0)) { flash(r.qty); return false; }
+        if (r.price.value === '') { flash(r.price); return false; }
       }
-      if (!rows.length) { toast(t('err.nothing_to_save'), 'err'); return; }
-      if (submit && !(await confirmBox(t('lpo_send_confirm', { n: no.value, total: totalEl.textContent })))) return;
+      if (!rows.length) { toast(t('err.nothing_to_save'), 'err'); return false; }
+      return true;
+    };
+    const save = async (submit, seen) => {
+      if (!complete()) return;
+      if (submit && !seen && !(await confirmBox(t('lpo_send_confirm', { n: no.value, total: totalEl.textContent })))) return;
       try {
         const r = await call('lpo.save', payload(submit));
         toast(t(submit ? 'lpo_sent_msg' : 'saved'), 'ok');
         loadList(r.lpo_id);
       } catch (e) { toast(errText(e), 'err'); }
+    };
+    // the LPO as it will print, before it is sent (marked as not approved yet); send from there
+    const preview = async () => {
+      if (!complete()) return;
+      const p = payload(true);
+      const draft = { ...p, lpo_no: p.lpo_no, status: 'draft' };
+      const lines = p.lines.map((x) => ({ ...x, total: r2((Number(x.qty) || 0) * (Number(x.price) || 0)) }));
+      const go = await dialog((close) => [
+        h('h3', t('lpo_preview')),
+        h('p.muted', t('lpo_preview_help', { total: totalEl.textContent })),
+        h('div.lpo-preview-wrap', lpoSheet(draft, lines, true)),
+        h('div.actions',
+          h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('lpo_back_edit')),
+          h('button.btn', { type: 'button', onclick: () => close(true) }, t('lpo_send')))]);
+      if (go) save(true, true);
     };
     const remove = async () => {
       if (!(await confirmBox(t('lpo_delete_confirm')))) return;
@@ -284,6 +303,7 @@ async function renderLpo(root) {
       units,
       h('div.form-actions',
         h('button.btn.secondary', { type: 'button', onclick: () => save(false) }, t('lpo_save_draft')),
+        h('button.btn.secondary', { type: 'button', onclick: preview }, t('lpo_preview')),
         h('button.btn', { type: 'button', onclick: () => save(true) }, t('lpo_send')),
         l ? h('button.btn.danger', { type: 'button', onclick: remove }, t('delete')) : null,
         h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
@@ -343,15 +363,29 @@ function confirmBox(text) {
     h('button.btn', { type: 'button', onclick: () => close(true) }, t('ok')))]);
 }
 
-/** The LPO on one A4 page, laid out like the company's paper form. */
+/** Prints the LPO on one A4 page. */
 function printLpo(l, lines) {
+  const area = lpoSheet(l, lines, false);
+  area.id = 'print-area';
+  document.body.append(area);
+  const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  // the logo must be loaded before the print dialog opens
+  const img = area.querySelector('img');
+  const go = () => window.print();
+  if (img.complete) go(); else { img.onload = go; img.onerror = go; }
+}
+
+/** The LPO laid out like the company's paper form (a preview carries a "not approved" mark). */
+function lpoSheet(l, lines, draft) {
   const p = Data.parties.get(l.party_id) || {};
   const b = Data.boot || {};
   const total = lines.reduce((s, x) => s + Number(x.total || 0), 0);
   const company = String(b.lpo_company || '').split('\n').filter((x) => x.trim());
   const terms = String(b.lpo_terms || '').split('\n').map((x) => x.trim()).filter(String);
   const by = (Data.userNames || {})[l.decided_by] || '';
-  const area = h('div#print-area.lpo-print', { dir: 'ltr' },
+  return h('div.lpo-print', { dir: 'ltr', class: draft ? 'lpo-draft' : '' },
+    draft ? h('div.lp-mark', 'DRAFT – NOT APPROVED') : null,
     h('div.lp-head',
       h('div.lp-left',
         h('div.lp-u', 'The following number must appear on all related', h('br'), 'correspondence, shipping papers and invoices:'),
@@ -381,11 +415,4 @@ function printLpo(l, lines) {
         h('tr', h('td.lp-b', 'Total (QR)'), h('td.lp-box', money(total)))))),
     h('ol.lp-terms', terms.map((x) => h('li', x.replace(/^\d+[.)]\s*/, '')))),
     h('div.lp-sign', h('div', h('span'), 'Purchasing Manager'), h('div', h('span'), 'Finance Manager')));
-  document.body.append(area);
-  const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  // the logo must be loaded before the print dialog opens
-  const img = area.querySelector('img');
-  const go = () => window.print();
-  if (img.complete) go(); else { img.onload = go; img.onerror = go; }
 }
