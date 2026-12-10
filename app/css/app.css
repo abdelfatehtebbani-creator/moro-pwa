@@ -341,6 +341,7 @@ select.input { appearance: auto; }
 .combo { position: relative; }
 .combo-list { position: absolute; inset-inline: 0; top: calc(100% + 2px); z-index: 30; background: #fff; border: 1px solid #c9d1da; border-radius: 6px;
   margin: 0; padding: 4px 0; list-style: none; max-height: 280px; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.combo-list.float { position: fixed; inset-inline: auto; right: auto; z-index: 1000; }
 .combo-list li { padding: 7px 11px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
 .combo-list li small { color: var(--muted); white-space: nowrap; }
 .combo-list li.hi, .combo-list li:hover { background: var(--teal-soft); }

@@ -33,9 +33,39 @@ export function combo({ id, options, placeholder = '', onPick }) {
       onmousedown: (e) => { e.preventDefault(); pick(o); } }, h('bdi', o.label), o.hint ? h('small.num', o.hint) : null)));
     list.hidden = !shown.length || document.activeElement !== input;
     input.setAttribute('aria-expanded', String(!list.hidden));
+    follow(!list.hidden);
     if (!list.hidden && hi > 0) list.children[hi].scrollIntoView({ block: 'nearest' });
   };
-  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  // a list inside a box that cuts what overflows it (a table that scrolls sideways): it floats over the page
+  // under the field (or above it, where there is more room), and follows the field while the page scrolls
+  const clipped = () => {
+    for (let p = wrap.parentElement; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (/(auto|scroll|hidden|clip)/.test(s.overflowX + ' ' + s.overflowY)) return true;
+    }
+    return false;
+  };
+  const place = () => {
+    if (list.hidden) return;
+    if (!clipped()) { list.classList.remove('float'); list.removeAttribute('style'); return; }
+    const r = wrap.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    const below = vh - r.bottom - 10, above = r.top - 10, up = below < 220 && above > below;
+    const w = Math.min(Math.max(r.width, 300), vw - 16);
+    const rtl = getComputedStyle(wrap).direction === 'rtl';
+    const left = Math.min(Math.max(8, rtl ? r.right - w : r.left), vw - w - 8);
+    list.classList.add('float');
+    list.style.cssText = 'width:' + w + 'px;left:' + left + 'px;max-height:' + Math.max(140, Math.min(320, up ? above : below)) + 'px;'
+      + (up ? 'top:auto;bottom:' + (vh - r.top + 2) + 'px' : 'bottom:auto;top:' + (r.bottom + 2) + 'px');
+  };
+  let following = false;
+  const follow = (on) => {
+    if (on) place();
+    if (on === following) return;
+    following = on;
+    window[on ? 'addEventListener' : 'removeEventListener']('scroll', place, true);
+    window[on ? 'addEventListener' : 'removeEventListener']('resize', place);
+  };
+  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); follow(false); };
   const move = (d) => {
     if (list.hidden || !shown.length) return;
     hi = (hi + d + shown.length) % shown.length;
