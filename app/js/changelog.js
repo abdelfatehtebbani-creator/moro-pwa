@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.386', date: '2026-12-10',
+    ar: { news: ['قائمة البحث عن المادة داخل الجداول (مثل سطور أمر الشراء LPO) تظهر الآن كاملة فوق الصفحة، لا مخفية داخل الجدول.'] },
+    en: { news: ['The item search list inside tables (such as LPO lines) now opens in full over the page instead of hidden inside the table.'] } },
   { v: '0.9.385', date: '2026-12-09',
     ar: { news: ['الجهاز الذي لم يلمسه أحد منذ 15 دقيقة يتوقف عن سؤال الخادم، ويتحدّث فور لمسه. جهاز المصنع كذلك. شاشة طلبيات الزبائن وخريطة السائقين تبقى تتحدّث ساعة بلا لمس. هذا يترك قاعدة البيانات تنام حين لا يعمل أحد.'] },
     en: { news: ['A device nobody has touched for 15 minutes stops asking the server, and updates as soon as it is touched; the factory device too. The customer orders screen and the drivers map keep updating for an hour without a touch. The database can sleep when nobody works.'] } },
