@@ -80,10 +80,18 @@ export async function render(root, name) {
     const f = it && it.store_unit ? Data.factorOf(it, it.store_unit) : null;
     return f && f !== 1 ? { f, u: String(it.store_unit).toUpperCase() } : { f: 1, u: (it && it.unit) || '' };
   };
+  // a line of an order: the unit distribution picked for it (show_unit) when it is still one of the item's units
+  const suL = (l, it) => {
+    const item = it || (l.item_id ? Data.items.get(l.item_id) : null);
+    const f = l.show_unit && item ? Data.factorOf(item, l.show_unit) : null;
+    return f ? { f, u: String(l.show_unit).toUpperCase() } : su(item || l.item_id);
+  };
   const r6 = (n) => Math.round(n * 1e6) / 1e6;
   const inSu = (it, q) => { const x = su(it); return fmtNum(r6(Number(q) / x.f)) + ' ' + x.u; };
   // a quantity typed in the store unit, back in the base unit (ref: the base quantity it should match when unchanged)
   const toBase = (it, v, ref) => { const b = r6(Number(v) * su(it).f); return ref !== undefined && Math.abs(b - ref) < 1e-3 ? ref : b; };
+  // the same for a line of an order, typed in the line's unit
+  const lineBase = (l, v, ref) => { const b = r6(Number(v) * (l.item_id ? suL(l).f : 1)); return ref !== undefined && Math.abs(b - ref) < 1e-3 ? ref : b; };
 
   // ---------- the cashier's shift: the shop they work in now
   const asst = (Data.user || {}).role === 'shop_assistant';
@@ -569,10 +577,11 @@ export async function render(root, name) {
     const rows = o.lines.filter((l) => l.item_id).map((l) => {
       const it = Data.items.get(l.item_id) || { name: l.item_id, unit: l.unit };
       const was = l.target_qty !== '' && l.target_qty !== undefined ? l.target_qty : l.approved_qty === '' ? l.qty : l.approved_qty;
-      const inp = trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: r6(Number(was) / su(it).f) }));
-      // another unit of the item may be picked (the box converts)
-      const sw = unitSwitch(Data.items.get(l.item_id), inp, su(it).u);
-      return { l, it, was: Number(was), inp, sw };
+      const lu = suL(l, Data.items.get(l.item_id));
+      const inp = trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: r6(Number(was) / lu.f) }));
+      // another unit of the item may be picked (the box converts); the unit picked is kept for the line
+      const sw = unitSwitch(Data.items.get(l.item_id), inp, lu.u);
+      return { l, it, was: Number(was), inp, sw, u: lu.u };
     });
     const added = [];
     const addList = h('div.amend-added');
@@ -589,13 +598,13 @@ export async function render(root, name) {
       if (!pick.value) return flash(pick.input);
       if (!(Number(aq.value) > 0)) return flash(aq);
       // kept in the store unit (as the list shows it)
-      added.push({ item_id: pick.value, qty: r6(Number(aq.value) * (aSw ? aSw.factor() : su(pick.value).f) / su(pick.value).f) });
+      added.push({ item_id: pick.value, qty: r6(Number(aq.value) * (aSw ? aSw.factor() : su(pick.value).f) / su(pick.value).f), unit: aSw && aSw.el ? aSw.el.value : '' });
       pick.set(''); aq.value = ''; aUnit.replaceChildren(); aSw = null; drawAdded();
     } }, '+ ' + t('order_amend_add'));
     const ok = await dialog((close) => [h('h3', t('order_amend'), ' · ', o.order_no, ' · ', h('bdi', shopName(o.shop_party_id))),
       h('small.muted', t('order_amend_help')),
-      h('div.table-wrap', h('table', h('tbody', rows.map((r) => h('tr', h('td.wrap', h('bdi', Data.nameOf(r.it)), r.l.issued_qty > 0 ? h('small.muted', ' · ' + t('issued') + ' ' + inSu(r.it, r.l.issued_qty)) : ''),
-        h('td.nowrap', r.inp, ' ', r.sw.el || h('small', su(r.it).u))))))),
+      h('div.table-wrap', h('table', h('tbody', rows.map((r) => h('tr', h('td.wrap', h('bdi', Data.nameOf(r.it)), r.l.issued_qty > 0 ? h('small.muted', ' · ' + t('issued') + ' ' + fmtNum(r6(r.l.issued_qty / suL(r.l, r.it).f)) + ' ' + suL(r.l, r.it).u) : ''),
+        h('td.nowrap', r.inp, ' ', r.sw.el || h('small', r.u))))))),
       h('h4', t('order_amend_add')), h('div.amend-add', pick.el, aq, aUnit, addBtn), addList,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
         h('button.btn', { type: 'button', onclick: () => {
@@ -606,8 +615,10 @@ export async function render(root, name) {
         } }, t('save')))]);
     if (!ok) return;
     const inBase = (r) => { const b = r6(Number(r.inp.value) * r.sw.factor()); return Math.abs(b - r.was) < 1e-3 ? r.was : b; };
-    const lines = rows.map((r) => ({ line_no: r.l.line_no, qty: inBase(r) })).filter((x, i) => x.qty !== rows[i].was);
-    const add = added.map((a) => ({ item_id: a.item_id, qty: toBase(a.item_id, a.qty) }));
+    const unitOf = (r) => (r.sw.el ? r.sw.el.value : '');
+    const lines = rows.map((r) => ({ line_no: r.l.line_no, qty: inBase(r), unit: unitOf(r) }))
+      .filter((x, i) => x.qty !== rows[i].was || (x.unit && x.unit !== rows[i].u));
+    const add = added.map((a) => ({ item_id: a.item_id, qty: toBase(a.item_id, a.qty), unit: a.unit }));
     if (!lines.length && !add.length) { toast(t('nothing_changed')); return; }
     try { await call('orders.amend', { order_id: o.order_id, lines, add }); toast(t('saved'), 'ok'); loadList(true); }
     catch (e) { toast(errText(e), 'err'); }
@@ -633,18 +644,18 @@ export async function render(root, name) {
           h('option', { value: PURCHASE }, t('route_purchase')));
         routes.push({ line_no: l.line_no, sel });
       }
-      const inp = approving ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, value: r6(l.qty / su(l.item_id || it).f) })) : null;
+      const inp = approving ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, value: r6(l.qty / (l.item_id ? suL(l, it).f : 1)) })) : null;
       // distribution may approve in another unit of the item (BOX or PC): the box converts, the server keeps the base unit
-      const sw = inp ? unitSwitch(l.item_id ? Data.items.get(l.item_id) : null, inp, l.item_id ? su(it).u : '') : null;
+      const sw = inp ? unitSwitch(l.item_id ? Data.items.get(l.item_id) : null, inp, l.item_id ? suL(l, it).u : '') : null;
       if (inp) inputs.push({ line_no: l.line_no, inp, line: l, sw });
       let recv = null;
       if (receiving && l.status !== 'removed' && l.handed_qty > 0) {
-        const hq = r6(l.handed_qty / su(l.item_id || it).f);   // in the store unit
+        const hq = r6(l.handed_qty / (l.item_id ? suL(l, it).f : 1));   // in the line's unit
         const q = trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, max: hq, value: hq }));
         const why = h('select.input.small', h('option', { value: '' }, t('short_reason')), SHORT_REASONS.map((r) => h('option', { value: r }, t('short_' + r))));
         const note = trackFilled(h('input.input.small', { placeholder: t('note') }));
         const extra = h('span.recv-short', { hidden: true }, why, note);
-        q.addEventListener('input', () => { extra.hidden = !(toBase(l.item_id || it, q.value, l.handed_qty) < l.handed_qty); });
+        q.addEventListener('input', () => { extra.hidden = !(lineBase(l, q.value, l.handed_qty) < l.handed_qty); });
         got.push({ line: l, q, why, note });
         recv = h('span', q, extra);
       }
@@ -654,7 +665,7 @@ export async function render(root, name) {
         pick = h('select.input.small', h('option', { value: '' }, '—'), ['returned', 'lost'].map((d) => h('option', { value: d }, t('diff_' + d))));
         decide.push({ line_no: l.line_no, pick });
       }
-      const sq = (q) => fmtNum(r6(Number(q) / (l.item_id ? su(it).f : 1)));   // a base quantity in the store unit
+      const sq = (q) => fmtNum(r6(Number(q) / (l.item_id ? suL(l, it).f : 1)));   // a base quantity in the line's unit
       const received = l.received_qty !== '' && l.received_qty !== undefined
         ? h('span', sq(l.received_qty), l.short_reason ? h('small.err-text', ' −' + sq(l.handed_qty - l.received_qty) + ' ' + t('short_' + l.short_reason) + (l.short_note ? ': ' + l.short_note : '')) : '',
           l.short_decision ? h('small.muted', ' · ' + t('diff_' + l.short_decision)) : '', pick ? h('div', pick) : '') : '';
@@ -666,7 +677,7 @@ export async function render(root, name) {
       const label = l.item_id ? h('span', h('bdi', Data.nameOf(it)), l.added_by ? h('small.pill.soon', ' ' + t('added_by_dist')) : '', atShop ? h('small.pickup', ' · 📍 ' + t('pickup_at', { p: (Data.parties.get(atShop) || {}).name || atShop })) : '') : h('span', h('span.pill.soon', t('special')), ' ', h('bdi', l.description), ' ',
         h('small.muted', money(l.price) + ' QR' + (l.purchase === 'buy' ? ' (' + t('price_final') + ')' : l.dept === PURCHASE && !l.purchase ? ' (' + t('price_estimate') + ')' : '')), l.dept ? h('small.muted', ' · ' + (l.dept === PURCHASE ? t('route_purchase') : (Data.parties.get(l.dept) || {}).name || l.dept)) : '',
         ' ', photoButton(l.photos) || '', l.direct ? h('small.muted', ' · ' + t('direct_to_shop')) : '');
-      return h('tr', h('td.wrap', label), h('td.num', sq(l.qty) + ' ' + (l.item_id ? su(it).u : it.unit || '')),
+      return h('tr', h('td.wrap', label), h('td.num', sq(l.qty) + ' ' + (l.item_id ? suL(l, it).u : it.unit || '')),
         // approved, issued (handed by the departments) and loaded (after distribution's change): against what was ordered,
         // less in red ▼, more in blue ▲
         mk(l, l.approved_qty, sq), mk(l, l.issued_qty || l.handed_qty ? (l.issued_qty || l.handed_qty) : '', sq),
@@ -695,13 +706,13 @@ export async function render(root, name) {
         const btn = e.currentTarget;
         if (temp.value === '' || !isFinite(Number(temp.value))) { flash(temp); toast(t('err.temp_invalid'), 'err'); return; }
         for (const x of got) {
-          const v = x.q.value === '' ? -1 : toBase(x.line.item_id, x.q.value, x.line.handed_qty);
+          const v = x.q.value === '' ? -1 : lineBase(x.line, x.q.value, x.line.handed_qty);
           if (x.q.value === '' || v < 0 || v > x.line.handed_qty) return flash(x.q);
           if (v < x.line.handed_qty && !x.why.value) return flash(x.why);
         }
         btn.disabled = true;
         try {
-          await act('orders.receive', { order_id: o.order_id, temp: Number(temp.value), lines: got.map((x) => ({ line_no: x.line.line_no, qty: toBase(x.line.item_id, x.q.value, x.line.handed_qty), reason: x.why.value, note: x.note.value })) });
+          await act('orders.receive', { order_id: o.order_id, temp: Number(temp.value), lines: got.map((x) => ({ line_no: x.line.line_no, qty: lineBase(x.line, x.q.value, x.line.handed_qty), reason: x.why.value, note: x.note.value })) });
           toast(t('order_received'), 'ok'); loadList();
         } catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
       } }, t('order_receive')));
@@ -711,7 +722,7 @@ export async function render(root, name) {
         h('button.btn.save-btn', { type: 'button', onclick: async (e) => {
           const btn = e.currentTarget;
           const inBase = (x) => { const b = r6(Number(x.inp.value) * x.sw.factor()); return Math.abs(b - Number(x.line.qty)) < 1e-3 ? Number(x.line.qty) : b; };
-          const ls = inputs.map((x) => ({ line_no: x.line_no, qty: (Number(x.inp.value) || 0) > 0 ? inBase(x) : 0 }));
+          const ls = inputs.map((x) => ({ line_no: x.line_no, qty: (Number(x.inp.value) || 0) > 0 ? inBase(x) : 0, unit: x.sw && x.sw.el ? x.sw.el.value : '' }));
           if (!ls.some((x) => x.qty > 0)) { inputs.forEach((x) => flash(x.inp)); return; }
           // another normal order of this shop for the same day waits too: merging is proposed first
           if (mergeable(o) && (sentGroups[groupKey(o)] || []).length > 1) {

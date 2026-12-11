@@ -273,7 +273,9 @@ var Shop = {
       description: l.description || '', deadline: l.deadline || '', special: !!l.description, direct: l.direct === true, photos: l.description ? Shop.photosOf(l) : [],
       // a special product sent to purchasing: what purchasing decided (store, buy, unavailable) and the price
       purchase: String(l.dept) === PURCHASE ? (Shop.orderItemOf(l) || {}).purchase || '' : '',
-      price: String(l.dept) === PURCHASE ? Number((Shop.orderItemOf(l) || {}).price) || 0 : '' };
+      price: String(l.dept) === PURCHASE ? Number((Shop.orderItemOf(l) || {}).price) || 0 : '',
+      // the unit distribution picked for the order's line (the quantity stays in the base unit)
+      show_unit: l.description ? '' : (Shop.orderItemOf(l) || {}).show_unit || '' };
   },
 
   orderItemOf: function (l) {

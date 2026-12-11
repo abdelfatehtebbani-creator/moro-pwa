@@ -68,6 +68,9 @@ export async function render(root) {
   const r6 = (n) => Math.round(n * 1e6) / 1e6;
   const suOf = (l) => {
     const it = !l.special && l.item_id ? Data.items.get(l.item_id) : null;
+    // the unit distribution picked for the order's line, else the item's store unit
+    const fs = it && l.show_unit ? Data.factorOf(it, l.show_unit) : null;
+    if (fs) return { f: fs, u: String(l.show_unit).toUpperCase() };
     const f = it && it.store_unit ? Data.factorOf(it, it.store_unit) : null;
     return f && f !== 1 ? { f, u: String(it.store_unit).toUpperCase() } : { f: 1, u: l.unit || '' };
   };
