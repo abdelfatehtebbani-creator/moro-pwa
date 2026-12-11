@@ -1096,3 +1096,19 @@ test('migration 82: who writes orders with their own ticks keeps sending them', 
   assert.deepEqual(caps, { U1: 'orders.create,orders.receive,orders.send', U2: '', U3: 'branches.view' });
   assert.ok(JSON.parse(g.run("JSON.stringify(Perm.permsOf(Repo.find('Users', 'user_id', 'U2')))")).includes('orders.send'));
 });
+
+test('distribution picks the unit a line is shown in: kept on approval and on amend; the quantity stays in the base unit', () => {
+  const { g, tok } = env();
+  g.seed('Items', [{ item_id: 'I0003', name: 'SUGAR', category: 'Food', unit: 'PC', pack_units: '1 BOX = 12 PC', min_stock: 0, active: true, store: 'DRY' }]);
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0003', qty: 24 }], send: true }, tok.cashier).data.order;
+  const a = g.api('orders.approve', { order_id: o.order_id, lines: [{ line_no: 1, qty: 36, unit: 'BOX' }] }, tok.dist);
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.deepEqual([a.data.order.lines[0].approved_qty, a.data.order.lines[0].show_unit], [36, 'BOX']);
+  assert.equal(g.api('shop.list', {}, tok.store).data[0].show_unit, 'BOX');
+  // the unit changed alone: saved, the quantity untouched; a unit that is not the item's is ignored
+  const m = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 36, unit: 'PC' }] }, tok.dist);
+  assert.equal(m.ok, true, JSON.stringify(m));
+  assert.deepEqual([m.data.order.lines[0].target_qty, m.data.order.lines[0].show_unit], [36, 'PC']);
+  const n = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 36, unit: 'KG' }] }, tok.dist);
+  assert.equal(n.error.code, 'nothing_changed');
+});
