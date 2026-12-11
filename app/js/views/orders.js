@@ -9,7 +9,7 @@ import { call } from '../api.js';
 import { Data, STORES } from '../data.js';
 import { t, errText, getLang } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog, icon } from '../ui.js';
-import { field, newId, combo } from '../components.js';
+import { field, newId, combo, unitSwitch } from '../components.js';
 import { shrink, photoButton } from '../photos.js';
 import { Outbox } from '../outbox.js';
 import { paintPics } from '../itempics.js';
@@ -626,7 +626,9 @@ export async function render(root, name) {
         routes.push({ line_no: l.line_no, sel });
       }
       const inp = approving ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, value: r6(l.qty / su(l.item_id || it).f) })) : null;
-      if (inp) inputs.push({ line_no: l.line_no, inp, line: l });
+      // distribution may approve in another unit of the item (BOX or PC): the box converts, the server keeps the base unit
+      const sw = inp ? unitSwitch(l.item_id ? Data.items.get(l.item_id) : null, inp, l.item_id ? su(it).u : '') : null;
+      if (inp) inputs.push({ line_no: l.line_no, inp, line: l, sw });
       let recv = null;
       if (receiving && l.status !== 'removed' && l.handed_qty > 0) {
         const hq = r6(l.handed_qty / su(l.item_id || it).f);   // in the store unit
@@ -661,7 +663,7 @@ export async function render(root, name) {
         // less in red ▼, more in blue ▲
         mk(l, l.approved_qty, sq), mk(l, l.issued_qty || l.handed_qty ? (l.issued_qty || l.handed_qty) : '', sq),
         mk(l, (l.issued_qty || 0) !== (l.handed_qty || 0) ? l.handed_qty : '', sq),
-        h('td', state, l.reason ? h('small.muted', ' ' + l.reason) : ''), h('td', inp || recv || (route && route.sel) || received));
+        h('td', state, l.reason ? h('small.muted', ' ' + l.reason) : ''), h('td', inp ? h('span.qty-unit', inp, sw && sw.el ? sw.el : '') : recv || (route && route.sel) || received));
     });
     const actions = h('div.form-actions');
     // distribution changes an approved order before its trip: quantities, and items added
@@ -700,7 +702,8 @@ export async function render(root, name) {
       actions.append(
         h('button.btn.save-btn', { type: 'button', onclick: async (e) => {
           const btn = e.currentTarget;
-          const ls = inputs.map((x) => ({ line_no: x.line_no, qty: (Number(x.inp.value) || 0) > 0 ? toBase(x.line.item_id, x.inp.value, Number(x.line.qty)) : 0 }));
+          const inBase = (x) => { const b = r6(Number(x.inp.value) * x.sw.factor()); return Math.abs(b - Number(x.line.qty)) < 1e-3 ? Number(x.line.qty) : b; };
+          const ls = inputs.map((x) => ({ line_no: x.line_no, qty: (Number(x.inp.value) || 0) > 0 ? inBase(x) : 0 }));
           if (!ls.some((x) => x.qty > 0)) { inputs.forEach((x) => flash(x.inp)); return; }
           // another normal order of this shop for the same day waits too: merging is proposed first
           if (mergeable(o) && (sentGroups[groupKey(o)] || []).length > 1) {

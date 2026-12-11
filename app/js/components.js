@@ -109,6 +109,26 @@ export function combo({ id, options, placeholder = '', onPick }) {
   };
 }
 
+/**
+ * The units of an item beside a quantity box (distribution approving and preparing orders): picking another unit
+ * converts what the box shows. Returns {el, factor()} – el is null when the item has a single unit.
+ * factor() = base units in one of the unit picked.
+ */
+export function unitSwitch(item, inp, unit) {
+  const units = item ? Data.unitsOf(item) : [];
+  const start = String(unit || (item && item.unit) || '').toUpperCase();
+  let f = (item && Data.factorOf(item, start)) || 1;
+  if (units.length < 2) return { el: null, factor: () => f };
+  const sel = h('select.input.small.unit-switch', { title: t('unit') }, units.map((u) => h('option', { value: u, selected: u === start }, u)));
+  sel.addEventListener('change', () => {
+    const nf = Data.factorOf(item, sel.value) || 1;
+    if (inp.value !== '') inp.value = String(Math.round((Number(inp.value) * f / nf) * 1e6) / 1e6);
+    f = nf;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  return { el: sel, factor: () => f };
+}
+
 /** Labelled field. */
 export function field(label, control, opts = {}) {
   const el = control.el || control;

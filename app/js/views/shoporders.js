@@ -6,7 +6,7 @@ import { Data, STORES } from '../data.js';
 import { Outbox } from '../outbox.js';
 import { t, errText } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
-import { combo, field, storePill, newId } from '../components.js';
+import { combo, field, storePill, newId, unitSwitch } from '../components.js';
 import { photoButton } from '../photos.js';
 import { awake } from '../activity.js';
 
@@ -32,9 +32,12 @@ export async function render(root) {
   const toBuy = (l) => l.special && l.dept === 'PURCHASE';
   const draw = (got) => {
     const typed = new Map([...body.querySelectorAll('input[data-key]')].filter((x) => x.value !== x.defaultValue).map((x) => [x.dataset.key, x.value]));
+    // the unit picked beside a quantity stays too (put back first: it converts the box, then the typed value)
+    const units = new Map([...body.querySelectorAll('select[data-key]')].map((x) => [x.dataset.key, x.value]));
     const y = window.scrollY;
     if (tab === 'special') drawSpecial(got.reqs, got.open.filter(toBuy));
     else drawLines(got.lines.filter((l) => tab !== 'open' || !toBuy(l)));
+    body.querySelectorAll('select[data-key]').forEach((x) => { if (units.has(x.dataset.key) && x.value !== units.get(x.dataset.key)) { x.value = units.get(x.dataset.key); x.dispatchEvent(new Event('change')); } });
     body.querySelectorAll('input[data-key]').forEach((x) => { if (typed.has(x.dataset.key)) { x.value = typed.get(x.dataset.key); x.dispatchEvent(new Event('input')); } });
     window.scrollTo(0, y);
   };
@@ -110,15 +113,19 @@ export async function render(root) {
       const makes = !l.special && l.store === 'FINAL' && !!l.dept && Data.can('production.post');
       const start = l.special || makes ? left : Math.min(left, l.reserved_qty);   // base unit
       const inp = open ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, 'data-key': l.line_id, value: start ? r6(start / suOf(l).f) : '' })) : null;
+      // distribution may prepare in another unit of the item (BOX or PC): the box converts, the server keeps the base unit
+      const sw = inp && !l.special && l.item_id && Data.can('orders.approve') ? unitSwitch(Data.items.get(l.item_id), inp, suOf(l).u) : null;
+      if (sw && sw.el) sw.el.dataset.key = 'u:' + l.line_id;
+      const inBase = (v, ref) => { if (!sw) return toBase(l, v, ref); const b = r6((Number(v) || 0) * sw.factor()); return ref !== undefined && Math.abs(b - ref) < 1e-3 ? ref : b; };
       const makeHint = inp && makes ? h('small.make-hint') : null;
       if (makeHint) {
-        const upd = () => { const n = Math.round(Math.max(0, toBase(l, inp.value, start) - (Number(l.reserved_qty) || 0)) * 1000) / 1000; makeHint.textContent = n > 0 ? t('auto_made', { n: sq(l, n) + ' ' + suOf(l).u }) : ''; };
+        const upd = () => { const n = Math.round(Math.max(0, inBase(inp.value, start) - (Number(l.reserved_qty) || 0)) * 1000) / 1000; makeHint.textContent = n > 0 ? t('auto_made', { n: sq(l, n) + ' ' + suOf(l).u }) : ''; };
         inp.addEventListener('input', upd); upd();
       }
       // bought by purchasing: to distribution, or straight to the shop
       const dest = inp && l.special && l.dept === 'PURCHASE' ? h('select.input.small', h('option', { value: '' }, '—'), h('option', { value: 'dist' }, t('hand_to_dist_short')), h('option', { value: 'shop' }, t('hand_to_shop'))) : null;
       // the quantity typed, in the base unit
-      if (inp) inputs.push({ line: l, inp, left, dest, base: () => (inp.value === '' ? 0 : toBase(l, inp.value, start)) });
+      if (inp) inputs.push({ line: l, inp, left, dest, base: () => (inp.value === '' ? 0 : inBase(inp.value, start)) });
       // "not sent" only while the goods are still with distribution (not loaded, not a branch's order)
       const canBack = !l.special && !l.made_at && (!l.order_status || ['approved', 'in_trip'].includes(l.order_status)) && l.handed_qty - (l.returned_qty || 0) > 0;
       const no = h('span', open ? h('button.link', { type: 'button', onclick: () => cannot(l) }, t('cannot_supply')) : '',
@@ -132,7 +139,7 @@ export async function render(root) {
         : h('bdi', Data.nameOf(it));
       return h('tr', h('td.wrap', label), h('td', where), h('td.num', sq(l, l.qty) + ' ' + suOf(l).u),
         h('td.num', sq(l, l.handed_qty), l.returned_qty ? h('small.qty-neg', ' −' + sq(l, l.returned_qty)) : ''), h('td.num', sq(l, l.reserved_qty)), h('td', state, l.reason ? h('small.muted', ' ' + l.reason) : ''),
-        h('td', inp || '', ' ', dest || '', ' ', no || '', makeHint ? h('div', makeHint) : ''));
+        h('td', inp || '', sw && sw.el ? sw.el : '', ' ', dest || '', ' ', no || '', makeHint ? h('div', makeHint) : ''));
     });
     const actions = h('div.form-actions');
     // lines still awaiting Masar's distribution approval: the button shows, greyed out, until approval
