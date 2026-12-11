@@ -570,7 +570,9 @@ export async function render(root, name) {
       const it = Data.items.get(l.item_id) || { name: l.item_id, unit: l.unit };
       const was = l.target_qty !== '' && l.target_qty !== undefined ? l.target_qty : l.approved_qty === '' ? l.qty : l.approved_qty;
       const inp = trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: r6(Number(was) / su(it).f) }));
-      return { l, it, was: Number(was), inp };
+      // another unit of the item may be picked (the box converts)
+      const sw = unitSwitch(Data.items.get(l.item_id), inp, su(it).u);
+      return { l, it, was: Number(was), inp, sw };
     });
     const added = [];
     const addList = h('div.amend-added');
@@ -579,17 +581,22 @@ export async function render(root, name) {
     const pick = combo({ id: 'am-item', placeholder: t('lookup_hint'),
       options: () => Data.activeItems().map((i) => ({ value: i.item_id, label: Data.nameOf(i), alt: i.name, hint: su(i).u })) });
     const aq = trackFilled(h('input.input.num#am-qty', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', placeholder: t('qty') }));
+    // the unit of an added item: its units once it is picked (its store unit first)
+    const aUnit = h('span');
+    let aSw = null;
+    pick.input.addEventListener('change', () => { const it = Data.items.get(pick.value); aSw = it ? unitSwitch(it, aq, su(it).u) : null; aUnit.replaceChildren(aSw && aSw.el ? aSw.el : it ? h('small', su(it).u) : ''); });
     const addBtn = h('button.btn.secondary', { type: 'button', onclick: () => {
       if (!pick.value) return flash(pick.input);
       if (!(Number(aq.value) > 0)) return flash(aq);
-      added.push({ item_id: pick.value, qty: Number(aq.value) });
-      pick.set(''); aq.value = ''; drawAdded();
+      // kept in the store unit (as the list shows it)
+      added.push({ item_id: pick.value, qty: r6(Number(aq.value) * (aSw ? aSw.factor() : su(pick.value).f) / su(pick.value).f) });
+      pick.set(''); aq.value = ''; aUnit.replaceChildren(); aSw = null; drawAdded();
     } }, '+ ' + t('order_amend_add'));
     const ok = await dialog((close) => [h('h3', t('order_amend'), ' · ', o.order_no, ' · ', h('bdi', shopName(o.shop_party_id))),
       h('small.muted', t('order_amend_help')),
       h('div.table-wrap', h('table', h('tbody', rows.map((r) => h('tr', h('td.wrap', h('bdi', Data.nameOf(r.it)), r.l.issued_qty > 0 ? h('small.muted', ' · ' + t('issued') + ' ' + inSu(r.it, r.l.issued_qty)) : ''),
-        h('td.nowrap', r.inp, ' ', h('small', su(r.it).u))))))),
-      h('h4', t('order_amend_add')), h('div.amend-add', pick.el, aq, addBtn), addList,
+        h('td.nowrap', r.inp, ' ', r.sw.el || h('small', su(r.it).u))))))),
+      h('h4', t('order_amend_add')), h('div.amend-add', pick.el, aq, aUnit, addBtn), addList,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
         h('button.btn', { type: 'button', onclick: () => {
           // below what was handed: a store's extra goes back to the store; a department's product is just lowered
@@ -598,7 +605,8 @@ export async function render(root, name) {
           close(true);
         } }, t('save')))]);
     if (!ok) return;
-    const lines = rows.map((r) => ({ line_no: r.l.line_no, qty: toBase(r.it, r.inp.value, r.was) })).filter((x, i) => x.qty !== rows[i].was);
+    const inBase = (r) => { const b = r6(Number(r.inp.value) * r.sw.factor()); return Math.abs(b - r.was) < 1e-3 ? r.was : b; };
+    const lines = rows.map((r) => ({ line_no: r.l.line_no, qty: inBase(r) })).filter((x, i) => x.qty !== rows[i].was);
     const add = added.map((a) => ({ item_id: a.item_id, qty: toBase(a.item_id, a.qty) }));
     if (!lines.length && !add.length) { toast(t('nothing_changed')); return; }
     try { await call('orders.amend', { order_id: o.order_id, lines, add }); toast(t('saved'), 'ok'); loadList(true); }

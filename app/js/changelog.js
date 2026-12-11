@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.390', date: '2026-12-11',
+    ar: { news: ['التوزيع: في «تعديل» الطلبية المعتمدة أيضًا، اختيار وحدة الصنف بجانب كميته (والصنف المضاف كذلك)، وتتحول الكمية تلقائيًا.'] },
+    en: { news: ['Distribution: «Amend» on an approved order also has the item unit list beside each quantity (and for an added item); the quantity converts by itself.'] } },
   { v: '0.9.389', date: '2026-12-11',
     ar: { news: ['التوزيع: عند اعتماد الطلبية وعند تجهيزها، بجانب كمية كل صنف له أكثر من وحدة قائمة لاختيار الوحدة (مثل BOX أو PC)، وتتحول الكمية تلقائيًا.'] },
     en: { news: ['Distribution: when approving and preparing an order, an item with more than one unit has a unit list beside its quantity (such as BOX or PC); the quantity converts by itself.'] } },
