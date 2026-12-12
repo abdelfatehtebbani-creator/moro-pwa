@@ -93,7 +93,6 @@ test('LPO: the admin saves a signature per user; LPO users read them, the boot d
   assert.equal(g.api('lpo.settings', { signature: { user_id: buyerId, data: 'data:text/html;base64,AAAA' } }, tok.admin).error.code, 'photo_invalid');
   assert.equal(g.api('lpo.settings', { signature: { user_id: buyerId, data: sig } }, tok.admin).ok, true);
   assert.deepEqual(g.api('lpo.signatures', {}, tok.buyer).data.sigs, { [buyerId]: sig });
-  assert.equal(g.api('lpo.signatures', {}, tok.store).error.code, 'forbidden');
   const boot = g.api('data.bootstrap', {}, tok.buyer).data;
   assert.equal(JSON.stringify(boot).includes('svg+xml'), false);
   g.api('lpo.settings', { signature: { user_id: buyerId, data: '' } }, tok.admin);

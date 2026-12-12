@@ -33,7 +33,7 @@ var SCHEMA = {
                  'decided_by', 'decided_at', 'comment', 'item_id', 'created_at', 'updated_at'],
   Users:        ['user_id', 'username', 'display_name', 'role', 'pin_hash', 'pin_salt', 'active', 'created_at', 'last_login',
                  'pin_changed_ms', 'caps', 'stores', 'store_ops', 'shop', 'depts', 'developer', 'branches', 'vehicle', 'emp_code', 'myfiles_email'],
-  Counts:       ['count_id', 'store', 'date', 'period', 'status', 'created_by', 'created_at', 'approved_by', 'approved_at', 'note'],
+  Counts:       ['count_id', 'store', 'date', 'period', 'status', 'created_by', 'created_at', 'approved_by', 'approved_at', 'note', 'signed'],
   CountLines:   ['count_id', 'item_id', 'theory_qty', 'counted_qty', 'counted_by', 'counted_at', 'adjust_movement_id', 'price',
                  'theory_expiry', 'counted_expiry'],
   LPOs:         ['lpo_id', 'lpo_no', 'date', 'delivery_date', 'party_id', 'requisitioner', 'tender', 'non_tender_reason', 'pr_no',

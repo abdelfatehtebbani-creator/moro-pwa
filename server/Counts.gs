@@ -200,7 +200,8 @@ var Counts = {
         Audit.log(session.user_id, 'count_expiry', 'Balances', l.item_id, { last_expiry: ex[l.item_id] || '' }, { last_expiry: e, count_id: c.count_id });
         fixed++;
       });
-      Repo.update('Counts', 'count_id', c.count_id, { status: 'approved', approved_by: session.user_id, approved_at: Util.nowIso() });
+      // sign: approved with «إعتماد» (the approver's signature prints on the count sheet), not «موافق»
+      Repo.update('Counts', 'count_id', c.count_id, { status: 'approved', approved_by: session.user_id, approved_at: Util.nowIso(), signed: p.sign === true });
       Audit.log(session.user_id, 'count_approve', 'Counts', c.count_id, null, { adjustments: saved.length, expiries: fixed });
       return { adjustments: saved.length, expiries: fixed, version: Version.bump() };
     });
