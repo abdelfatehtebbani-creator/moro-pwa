@@ -240,7 +240,8 @@ Lpo.openForReceipt = function () {
     got[k] = (got[k] || 0) + (Number(m.qty) || 0);
   });
   var lines = Repo.groupBy('LPOLines', 'lpo_id');
-  return Repo.all('LPOs').filter(function (l) { return l.status === 'approved'; }).map(function (l) {
+  // an LPO whose rest the storekeeper closed (an item refused, or not coming) is not offered any more
+  return Repo.all('LPOs').filter(function (l) { return l.status === 'approved' && !l.closed_at; }).map(function (l) {
     var open = false;
     var ls = (lines[l.lpo_id] || []).map(function (x) {
       if (!x.item_id) { open = true; return null; }
@@ -249,8 +250,26 @@ Lpo.openForReceipt = function () {
       var q = Number(x.qty) || 0;
       var left = f ? Util.round(Math.max(0, q - (got[String(l.lpo_no) + '|' + x.item_id] || 0) / f)) : q;
       if (!f || left > 0) open = true;
-      return [x.item_id, q, String(x.unit || ''), left];
+      // [item, ordered, unit, still to come, price per unit] (the price: receiving the whole LPO at once)
+      return [x.item_id, q, String(x.unit || ''), left, Number(x.price) || 0];
     }).filter(Boolean);
     return open ? [String(l.lpo_no), l.party_id, String(l.date), ls] : null;
   }).filter(Boolean).slice(-300);
+};
+
+/**
+ * The storekeeper closes what is left of an approved LPO (an item refused, or not coming): it is no longer offered
+ * on receiving, whatever was received of it. Nothing else changes (its receipts stay). p: {lpo_no}
+ */
+Lpo.closeReceipt = function (session, p) {
+  return withLock(function () {
+    var l = Repo.find('LPOs', 'lpo_no', String(p.lpo_no || ''));
+    if (!l) l = Repo.all('LPOs').filter(function (x) { return String(x.lpo_no) === String(p.lpo_no || ''); })[0];
+    Util.require(l && l.status === 'approved', 'not_found', p.lpo_no);
+    if (l.closed_at) return { lpo_no: String(l.lpo_no), version: Version.bump() };
+    var now = Util.nowIso();
+    Repo.update('LPOs', 'lpo_id', l.lpo_id, { closed_by: session.user_id, closed_at: now });
+    Audit.log(session.user_id, 'lpo_receipt_closed', 'LPOs', l.lpo_id, null, { lpo_no: l.lpo_no });
+    return { lpo_no: String(l.lpo_no), version: Version.bump() };
+  });
 };

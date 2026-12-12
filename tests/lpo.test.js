@@ -75,7 +75,7 @@ test('receiving: the approved LPOs with what is left of each item; an LPO receiv
   const a = g.api('lpo.save', lpo({ lpo_no: 500, submit: true, lines: [{ item_id: 'I0001', qty: 10, unit: 'PC', price: 2 }] }), tok.buyer).data;
   assert.equal(g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true }, tok.admin).ok, true);
   const open = () => g.api('data.bootstrap', {}, tok.admin).data.lpo_open;
-  assert.deepEqual(open().map((x) => [x[0], x[3]]), [['500', [['I0001', 10, 'PC', 10]]]]);
+  assert.deepEqual(open().map((x) => [x[0], x[3]]), [['500', [['I0001', 10, 'PC', 10, 2]]]]);
   const rec = (qty) => g.api('movements.save', { movements: [{ kind: 'RECEIPT', date: '2026-10-27', party_id: 'P001', item_id: 'I0001', qty, unit: 'PC',
     price: 2, per: 'PC', amount: 2 * qty, discount: 0, doc_no: 'INV' + qty, location: 'Shelf', expiry: '2027-01-01', lpo_no: '500' }] }, tok.admin);
   assert.equal(rec(6).ok, true);
@@ -107,4 +107,24 @@ test('LPO: «موافق» approves without the signature, «إعتماد» (sign
   g.api('lpo.decide', { lpo_id: b.lpo_id, approve: true, sign: true }, tok.admin);
   assert.equal(g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data.lpo.signed, false);
   assert.equal(g.api('lpo.get', { lpo_id: b.lpo_id }, tok.buyer).data.lpo.signed, true);
+});
+
+test('receiving a whole LPO: its lines saved at once; the storekeeper closes the rest and it is no longer offered', () => {
+  const { g, tok } = env();
+  g.seed('Items', [{ item_id: 'I0002', name: 'BUTTER', category: 'Food', unit: 'KG', min_stock: 0, active: true, store: 'CHILLED' }]);
+  const a = g.api('lpo.save', lpo({ lpo_no: 600, submit: true, lines: [{ item_id: 'I0001', qty: 10, unit: 'PC', price: 2 }, { item_id: 'I0002', qty: 5, unit: 'KG', price: 30 }] }), tok.buyer).data;
+  g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true }, tok.admin);
+  const open = () => g.api('data.bootstrap', {}, tok.admin).data.lpo_open;
+  const m = (item_id, qty, unit, price) => ({ kind: 'RECEIPT', date: '2026-10-27', party_id: 'P001', item_id, qty, unit, price, per: unit,
+    amount: qty * price, discount: 0, doc_no: 'INV1', location: 'Shelf', expiry: '2027-01-01', lpo_no: '600' });
+  // the cream came in full, the butter is refused: one save for the delivery
+  const r = g.api('movements.save', { movements: [m('I0001', 10, 'PC', 2)] }, tok.admin);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(open()[0][3].map((l) => [l[0], l[3]]), [['I0001', 0], ['I0002', 5]]);
+  // who receives goods closes the rest; it leaves the list, its receipts stay
+  const c = g.api('lpo.closeReceipt', { lpo_no: '600' }, tok.store);
+  assert.equal(c.ok, true, JSON.stringify(c));
+  assert.deepEqual(open(), []);
+  assert.equal(g.rows('Movements').filter((x) => String(x.lpo_no) === '600').length, 1);
+  assert.equal(g.api('lpo.closeReceipt', { lpo_no: '999' }, tok.store).error.code, 'not_found');
 });

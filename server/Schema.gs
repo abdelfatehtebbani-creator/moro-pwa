@@ -38,7 +38,7 @@ var SCHEMA = {
                  'theory_expiry', 'counted_expiry'],
   LPOs:         ['lpo_id', 'lpo_no', 'date', 'delivery_date', 'party_id', 'requisitioner', 'tender', 'non_tender_reason', 'pr_no',
                  'note', 'total', 'status', 'created_by', 'created_at', 'submitted_at', 'decided_by', 'decided_at', 'decision_note',
-                 'updated_at', 'signed'],
+                 'updated_at', 'signed', 'closed_by', 'closed_at'],
   LPOLines:     ['lpo_id', 'line', 'item_id', 'description', 'qty', 'unit', 'price', 'total'],
   CashSheets:   ['sheet_id', 'date', 'note', 'total', 'opening', 'status', 'created_by', 'created_at', 'submitted_at', 'decided_by',
                  'decided_at', 'decision_note', 'updated_at', 'approved_total', 'signed'],

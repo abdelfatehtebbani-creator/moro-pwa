@@ -6,7 +6,7 @@ import { Data } from '../data.js';
 import { MovStore } from '../movstore.js';
 import { Outbox } from '../outbox.js';
 import { t, errText } from '../i18n.js';
-import { h, toast, fmtNum, fmtDate, fmtMoveQty, trackFilled, dialog } from '../ui.js';
+import { h, toast, flash, fmtNum, fmtDate, fmtMoveQty, trackFilled, dialog } from '../ui.js';
 import { combo, field, enterNav, checkAll, storePicker, doublePress, newId, recordFilters, enteredBy, storePill, completeItem } from '../components.js';
 
 let cleanup = null;
@@ -51,8 +51,112 @@ export async function render(root) {
       return h('option', { value: x[0], selected: x[0] === keep }, 'LPO ' + x[0] + ' · ' + x[2] + (l ? ' · ' + fmtNum(l[1]) + ' ' + l[2] + ' · ' + t('lpo_left', { n: fmtNum(l[3]) }) : ''));
     }));
   };
-  supplier.input.addEventListener('change', () => drawLpo(lpo.value));
+  supplier.input.addEventListener('change', () => { drawLpo(lpo.value); drawLpoList(); });
   drawLpo('');
+  // an LPO picked in the list opens it whole (the item typed alone still links to it when the table is closed)
+  lpo.addEventListener('change', () => { const x = openLpos().find((y) => y[0] === lpo.value); if (x && !editing) openBatch(x); else closeBatch(); });
+
+  // ---------- receiving a whole purchase order at once: the supplier's approved LPOs not received in full are offered
+  // under the supplier; one picked fills a table with every line (what is still to come, its price), marked as filled
+  // for the storekeeper; they change only what differs, untick what did not come, and save once
+  const lpoList = h('div.lpo-pick', { hidden: true });
+  const lpoBox = h('div.lpo-receive', { hidden: true });
+  const openLpos = () => ((Data.boot || {}).lpo_open || []).filter((x) => x[1] === supplier.value).sort((a, b) => (a[2] < b[2] ? 1 : -1));
+  function drawLpoList() {
+    const mine = supplier.value ? openLpos() : [];
+    lpoList.hidden = !mine.length;
+    lpoList.replaceChildren(h('small.muted', t('lpo_pick_help')), h('div.lpo-chips', mine.map((x) => {
+      const left = (x[3] || []).filter((l) => l[3] > 0).length;
+      return h('button.btn.secondary.small', { type: 'button', class: lpoBox.dataset.no === x[0] ? 'on' : '', onclick: () => openBatch(x) },
+        'LPO ' + x[0], ' · ', fmtDate(x[2]), ' · ', t('lpo_lines_left', { n: left }));
+    })));
+    if (lpoBox.dataset.no && !mine.some((x) => x[0] === lpoBox.dataset.no)) closeBatch();
+  }
+  // expiry is asked in the food stores (as for one item)
+  const needsExpiry = (store) => store !== 'PACK' && store !== 'CLEAN' && store !== 'EQUIP';
+  let batch = [];
+  function closeBatch() { batch = []; lpoBox.hidden = true; delete lpoBox.dataset.no; lpoBox.replaceChildren(); drawLpoListMarks(); }
+  function drawLpoListMarks() { lpoList.querySelectorAll('.lpo-chips button').forEach((b) => b.classList.toggle('on', !!lpoBox.dataset.no && b.textContent.startsWith('LPO ' + lpoBox.dataset.no + ' '))); }
+  // a filled box is marked until the storekeeper goes into it
+  const filled = (el) => { el.classList.add('autofill'); const off = () => el.classList.remove('autofill'); el.addEventListener('focus', off, { once: true }); el.addEventListener('input', off, { once: true }); return el; };
+  function openBatch(x) {
+    lpo.value = x[0];
+    lpoBox.dataset.no = x[0];
+    batch = (x[3] || []).filter((l) => l[3] > 0).map((l) => {
+      const it = Data.items.get(l[0]);
+      const store = it ? Data.storeOf(it) : '';
+      const unitOk = !!(it && Data.factorOf(it, l[2]));
+      const mine = !!(it && Data.canStore(store, 'receive'));
+      const fixed = fixedOf(it);
+      const on = h('input', { type: 'checkbox', checked: mine && unitOk, disabled: !mine || !unitOk });
+      const q = filled(trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: l[3] })));
+      const pr = filled(trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: fixed !== null ? fixed : l[4] || '' })));
+      if (fixed !== null) { pr.readOnly = true; pr.classList.add('locked'); }
+      const ex = needsExpiry(store) ? trackFilled(h('input.input.small', { type: 'date' })) : null;
+      const locs = Data.locations.filter((c) => Data.storeOf(c) === store && c.active !== false);
+      const loc = h('select.input.small', h('option', { value: '' }, '—'), locs.map((c) => h('option', { value: c.name, selected: locs.length === 1 }, c.name)));
+      const why = !it ? t('lpo_line_no_item') : !mine ? t('store_not_yours') : !unitOk ? t('err.unit_not_defined') : '';
+      const row = h('tr', { class: on.checked ? '' : 'off' },
+        h('td', on), h('td.wrap', h('bdi', it ? Data.nameOf(it) : l[0]), ' ', store ? storePill(store) : '', why ? h('small.err-text', ' ' + why) : ''),
+        h('td.num', fmtNum(l[1])), h('td', q), h('td', h('bdi', l[2])), h('td', pr), h('td', ex || ''), h('td', loc));
+      on.addEventListener('change', () => row.classList.toggle('off', !on.checked));
+      return { l, it, store, on, q, pr, ex, loc, fixed, row };
+    });
+    const saveAll = h('button.btn.save-btn', { type: 'button', onclick: (e) => saveBatch(x, e.currentTarget) }, t('lpo_receive_save'));
+    const closeRest = h('button.btn.secondary', { type: 'button', onclick: () => closeLpo(x) }, t('lpo_close_rest'));
+    lpoBox.replaceChildren(
+      h('div.card-head', h('h3', t('lpo_receive_title', { no: x[0] })), h('button.btn.secondary.small', { type: 'button', onclick: () => { lpo.value = ''; closeBatch(); } }, t('close'))),
+      h('small.muted', t('lpo_receive_help')),
+      h('div.table-wrap', h('table', h('thead', h('tr', h('th', ''), h('th', t('item')), h('th', t('lpo_ordered')), h('th', t('qty')), h('th', t('unit')),
+        h('th', t('price')), h('th', t('expiry')), h('th', t('location')))), h('tbody', batch.map((b) => b.row)))),
+      h('div.form-actions', saveAll, closeRest));
+    lpoBox.hidden = false;
+    drawLpoListMarks();
+  }
+  async function saveBatch(x, btn) {
+    const go = batch.filter((b) => b.on.checked);
+    if (!go.length) { toast(t('lpo_nothing_ticked'), 'err'); return; }
+    // what a single receipt asks: the invoice number, a quantity, a price, the expiry in a food store, the place
+    if (!invoice.value.trim()) { flash(invoice); invoice.focus(); toast(t('fill_highlighted'), 'err'); return; }
+    if (!date.value) { flash(date); return; }
+    const bad = [];
+    go.forEach((b) => {
+      if (!(Number(b.q.value) > 0)) bad.push(b.q);
+      if (b.pr.value === '' || Number(b.pr.value) < 0) bad.push(b.pr);
+      if (b.ex && !b.ex.value) bad.push(b.ex);
+      if (!b.loc.value) bad.push(b.loc);
+    });
+    if (bad.length) { bad.forEach((el) => flash(el)); bad[0].focus(); toast(t('fill_highlighted'), 'err'); return; }
+    btn.disabled = true;
+    const movements = go.map((b) => {
+      const q = Number(b.q.value), p = Number(b.pr.value), u = String(b.l[2]).toUpperCase();
+      return { client_id: newId(), kind: 'RECEIPT', date: date.value, party_id: supplier.value, item_id: b.l[0], qty: q, unit: u,
+        price: String(p), per: u, amount: String(Math.round(q * p * 100) / 100), discount: 0, discount_kind: '',
+        doc_no: invoice.value.trim(), location: b.loc.value, expiry: b.ex ? b.ex.value : '', lpo_no: x[0] };
+    });
+    try {
+      await Outbox.add('movements.save', { movements }, 'LPO ' + x[0]);
+      status.textContent = t('lpo_received', { n: movements.length, no: x[0] }) + ' ' + new Date().toLocaleTimeString('en-GB');
+      status.className = 'form-status ok';
+      lpo.value = '';
+      closeBatch();
+      loadRecords();
+    } finally { btn.disabled = false; }
+  }
+  async function closeLpo(x) {
+    const ok = await dialog((close) => [h('h3', t('lpo_close_rest')), h('p', t('lpo_close_rest_ask', { no: x[0] })),
+      h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
+        h('button.btn.danger', { type: 'button', onclick: () => close(true) }, t('lpo_close_rest')))]);
+    if (!ok) return;
+    try {
+      await call('lpo.closeReceipt', { lpo_no: x[0] });
+      toast(t('lpo_closed', { no: x[0] }), 'ok');
+      lpo.value = '';
+      closeBatch();
+      await Data.refresh().catch(() => {});
+      drawLpo(''); drawLpoList();
+    } catch (e) { toast(errText(e), 'err'); }
+  }
   const parcels = trackFilled(h('input.input.num#r-parcels', { type: 'number', step: 'any', inputmode: 'decimal' }));
 
   const retail = trackFilled(h('input.input.num#r-retail', { type: 'number', step: 'any', inputmode: 'decimal', value: 1 }));
@@ -161,8 +265,8 @@ export async function render(root) {
   // required fields follow v13: a return to the supplier needs only supplier, date, item, unit and quantity
   const isRet = () => isReturn.checked;
   const steps = [
-    { input: item.input, required: () => true, valid: () => !!item.value },
     { input: supplier.input, required: () => true, valid: () => !!supplier.value },
+    { input: item.input, required: () => true, valid: () => !!item.value },
     { input: date, required: () => true },
     { input: invoice, required: () => !isRet() },
     { input: parcels, required: () => qty.value === '' },
@@ -188,12 +292,12 @@ export async function render(root) {
     editing = null;
     item.clear(); lockPrice(false); parcels.value = ''; retail.value = '1'; qty.value = ''; unit.clear(); price.value = '';
     per.clear(); amount.value = ''; discount.value = '0'; dkind.value = ''; net.value = ''; expiry.value = ''; isReturn.checked = false;
-    if (full) { supplier.clear(); invoice.value = ''; location.clear(); date.value = Data.todayIso(); }
+    if (full) { supplier.clear(); invoice.value = ''; location.clear(); date.value = Data.todayIso(); lpo.value = ''; closeBatch(); drawLpoList(); }
     [parcels, retail, qty, price, amount, discount, net, expiry, invoice, date].forEach((x) => x.dispatchEvent(new Event('change')));
     info.textContent = '';
     saveBtn.textContent = t('save_entry');
     delBtn.hidden = true;
-    item.input.focus();
+    (full || !supplier.value ? supplier.input : item.input).focus();
   }
 
   function movement() {
@@ -303,9 +407,11 @@ export async function render(root) {
     h('div.card.form-card',
       h('div.card-head', h('h2', t('entry_data')), zone.el),
       h('div.form-grid',
-        field(t('item'), item, { wide: true }), info,
+        // the supplier first, then its purchase order (a whole LPO received at once), then the item
         field(t('supplier'), supplier, { wide: true }),
-        field(t('date'), date), field(t('invoice_no'), invoice), field(t('lpo_no_field'), lpo),
+        field(t('lpo_no_field'), lpo), field(t('date'), date), field(t('invoice_no'), invoice),
+        h('div.wide', lpoList), h('div.wide', lpoBox),
+        field(t('item'), item, { wide: true }), info,
         field(t('parcels'), parcels), field(t('per_parcel'), retail),
         field(t('qty'), qty), field(t('unit'), unit), conv,
         field(t('price'), price), field(t('per'), per),
@@ -325,9 +431,11 @@ export async function render(root) {
   window.addEventListener('moro:sent', onSent);
   window.addEventListener('moro:rejected', onRejected);
   window.addEventListener('moro:data', loadRecords);      // new server data → refresh the records list
+  const onData = () => { if (!lpoBox.dataset.no) { drawLpo(lpo.value); drawLpoList(); } };
+  window.addEventListener('moro:data', onData);
   cleanup = () => { zone.dispose(); window.removeEventListener('moro:sent', onSent); window.removeEventListener('moro:rejected', onRejected);
-    window.removeEventListener('moro:data', loadRecords); cleanup = null; };
-  item.input.focus();
+    window.removeEventListener('moro:data', loadRecords); window.removeEventListener('moro:data', onData); cleanup = null; };
+  supplier.input.focus();
   loadRecords();
 }
 
