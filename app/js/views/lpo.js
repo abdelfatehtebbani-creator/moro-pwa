@@ -154,6 +154,7 @@ async function renderLpo(root) {
         !going && canDecide && l.status === 'submitted' ? h('button.btn', { type: 'button', onclick: () => decide(true) }, t('lpo_approve')) : null,
         !going && canDecide && l.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
         l.status === 'approved' ? h('button.btn', { type: 'button', onclick: () => printLpo(l, lines) }, t('lpo_print')) : null,
+        l.status === 'approved' && canWrite ? h('button.btn', { type: 'button', onclick: () => sendLpo(l, lines) }, t('lpo_send_out')) : null,
         h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
     detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -385,10 +386,131 @@ function printLpo(l, lines) {
   document.body.append(area);
   const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
-  // the logo must be loaded before the print dialog opens
-  const img = area.querySelector('img');
-  const go = () => window.print();
-  if (img.complete) go(); else { img.onload = go; img.onerror = go; }
+  // the logo and the signature must be loaded before the print dialog opens
+  imagesReady(area).then(() => window.print());
+}
+
+/** Resolves once every picture inside el has loaded (or failed). */
+export function imagesReady(el) {
+  return Promise.all([...el.querySelectorAll('img')].map((img) => (img.complete ? null
+    : new Promise((ok) => { img.onload = ok; img.onerror = ok; }))));
+}
+
+// ---------- sending an approved LPO to the supplier (WhatsApp / e-mail) as a PDF
+let h2c = null;
+function loadHtml2canvas() {
+  if (window.html2canvas) return Promise.resolve(window.html2canvas);
+  if (!h2c) h2c = new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'js/vendor/html2canvas.min.js';
+    sc.onload = () => ok(window.html2canvas);
+    sc.onerror = () => { h2c = null; fail(new Error(t('lpo_pdf_failed'))); };
+    document.head.append(sc);
+  });
+  return h2c;
+}
+
+/** One A4 page PDF holding a JPEG picture (fit to the page, top-aligned). */
+function jpegPdf(jpeg, w, h) {
+  const enc = new TextEncoder();
+  const W = 595.28, H = 841.89;
+  const k = Math.min(W / w, H / h);
+  const dw = w * k, dh = h * k;
+  const f = (n) => n.toFixed(2);
+  const content = 'q ' + f(dw) + ' 0 0 ' + f(dh) + ' ' + f((W - dw) / 2) + ' ' + f(H - dh) + ' cm /Im0 Do Q';
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>',
+    '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream',
+    null];
+  const parts = [enc.encode('%PDF-1.4\n')];
+  let len = parts[0].length;
+  const offs = [];
+  objs.forEach((o, i) => {
+    offs.push(len);
+    const chunk = o !== null ? [enc.encode((i + 1) + ' 0 obj\n' + o + '\nendobj\n')]
+      : [enc.encode((i + 1) + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n'), jpeg, enc.encode('\nendstream\nendobj\n')];
+    chunk.forEach((c) => { parts.push(c); len += c.length; });
+  });
+  const xref = 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+    'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + len + '\n%%EOF';
+  parts.push(enc.encode(xref));
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+/** The approved LPO as a PDF file, drawn from the same sheet that prints. */
+async function lpoPdf(l, lines) {
+  const html2canvas = await loadHtml2canvas();
+  const sheet = lpoSheet(l, lines, false);
+  const box = h('div.lpo-pdf', sheet);
+  document.body.append(box);
+  try {
+    await imagesReady(sheet);
+    const canvas = await html2canvas(sheet, { scale: 2, backgroundColor: '#ffffff', logging: false });
+    const data = canvas.toDataURL('image/jpeg', 0.9);
+    const bin = atob(data.slice(data.indexOf(',') + 1));
+    const jpeg = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i);
+    return new File([jpegPdf(jpeg, canvas.width, canvas.height)], 'LPO-' + l.lpo_no + '.pdf', { type: 'application/pdf' });
+  } finally { box.remove(); }
+}
+
+function download(file) {
+  const a = h('a', { href: URL.createObjectURL(file), download: file.name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+/** A Qatar number for wa.me: digits only, 974 added to an 8-digit local number. */
+function waNumber(...phones) {
+  for (const x of phones) {
+    let d = String(x || '').replace(/\D/g, '').replace(/^00/, '');
+    if (d.length === 8) d = '974' + d;
+    if (d.length >= 10) return d;
+  }
+  return '';
+}
+
+/** The purchasing manager sends the approved LPO: a phone shares the PDF (WhatsApp, Gmail...);
+    a computer downloads the PDF and opens the supplier's WhatsApp chat or a new e-mail to attach it to. */
+async function sendLpo(l, lines) {
+  const p = Data.parties.get(l.party_id) || {};
+  const b = Data.boot || {};
+  const company = String(b.lpo_company || '').split('\n').map((x) => x.trim()).filter(String)[0] || 'Al Aker Sweets';
+  const total = lines.reduce((s, x) => s + Number(x.total || 0), 0);
+  const subject = 'LPO ' + l.lpo_no + ' – ' + company;
+  const text = 'Dear ' + (p.contact || p.name || 'Sir/Madam') + ',\n\nPlease find attached our purchase order L.P.O ' + l.lpo_no +
+    ' dated ' + fmtDate(l.date) + (l.delivery_date ? ', delivery date ' + fmtDate(l.delivery_date) : '') + ', total ' + money(total) + ' QR.\n' +
+    'Kindly mention the L.P.O number on the delivery note and the invoice.\n\nBest regards,\n' + ((Data.user || {}).name || '') + '\n' + company;
+  const phone = waNumber(p.contact_phone, p.tel);
+  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const how = await dialog((close) => [
+    h('h3', t('lpo_send_out') + ' – LPO ' + l.lpo_no),
+    h('p', h('bdi', p.name || l.party_id)),
+    h('p.muted', t(mobile ? 'lpo_send_help_phone' : 'lpo_send_help_pc')),
+    !phone ? h('small.muted', t('lpo_send_no_phone')) : null,
+    !p.email ? h('div', h('small.muted', t('lpo_send_no_email'))) : null,
+    h('div.actions',
+      h('button.btn.secondary', { type: 'button', onclick: () => close('') }, t('close')),
+      h('button.btn.secondary', { type: 'button', onclick: () => close('pdf') }, t('lpo_send_pdf')),
+      h('button.btn', { type: 'button', onclick: () => close('mail') }, t('lpo_send_mail')),
+      h('button.btn', { type: 'button', onclick: () => close('wa') }, t('lpo_send_wa')))]);
+  if (!how) return;
+  toast(t('lpo_pdf_making'));
+  let file;
+  try { file = await lpoPdf(l, lines); } catch (e) { toast(t('lpo_pdf_failed'), 'err'); return; }
+  if (how === 'pdf') { download(file); return; }
+  // a phone: the share sheet attaches the file (the user picks WhatsApp or the mail app)
+  if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: subject, text: how === 'wa' ? text : undefined }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  download(file);
+  if (how === 'wa') window.open((phone ? 'https://wa.me/' + phone : 'https://wa.me/') + '?text=' + encodeURIComponent(text), '_blank');
+  else location.href = 'mailto:' + encodeURIComponent(p.email || '') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+  toast(t('lpo_send_attach', { f: file.name }), 'ok');
 }
 
 /** The LPO laid out like the company's paper form (a preview carries a "not approved" mark). */
@@ -412,7 +534,7 @@ function lpoSheet(l, lines, draft) {
           h('tr', h('td', 'Fax:'), h('td', p.fax || '')),
           h('tr', h('td', 'e-mail:'), h('td', p.email || '')),
           h('tr', h('td', 'Contact:'), h('td', h('span.lp-b', p.contact || ''), h('span.lp-gap', p.contact_phone || '')))))),
-      h('div.lp-logo', h('img', { src: 'icons/lpo-logo.svg', alt: '' })),
+      h('div.lp-logo', h('img', { src: 'icons/lpo-logo.png', alt: '' })),
       h('div.lp-co', company.map((x, i) => h('div', { class: i === 0 ? 'lp-co-name' : '' }, x)))),
     h('table.lp-grid',
       h('colgroup', [7, 8, 27, 18, 20, 20].map((w) => h('col', { style: 'width:' + w + '%' }))),
@@ -429,5 +551,8 @@ function lpoSheet(l, lines, draft) {
         h('tr', h('td.lp-b', 'SubTotal'), h('td.lp-box', money(total))),
         h('tr', h('td.lp-b', 'Total (QR)'), h('td.lp-box', money(total)))))),
     h('ol.lp-terms', terms.map((x) => h('li', x.replace(/^\d+[.)]\s*/, '')))),
-    h('div.lp-sign', h('div', h('span'), 'Purchasing Manager'), h('div', h('span'), 'Finance Manager')));
+    // the purchasing manager's signature on an approved LPO only (never on a draft preview)
+    h('div.lp-sign',
+      h('div', !draft && l.status === 'approved' ? h('img.lp-sig', { src: 'icons/lpo-sign.png', alt: '' }) : null, h('span'), 'Purchasing Manager'),
+      h('div', h('span'), 'Finance Manager')));
 }
