@@ -534,7 +534,7 @@ function lpoSheet(l, lines, draft) {
           h('tr', h('td', 'Fax:'), h('td', p.fax || '')),
           h('tr', h('td', 'e-mail:'), h('td', p.email || '')),
           h('tr', h('td', 'Contact:'), h('td', h('span.lp-b', p.contact || ''), h('span.lp-gap', p.contact_phone || '')))))),
-      h('div.lp-logo', h('img', { src: 'icons/lpo-logo.png', alt: '' })),
+      h('div.lp-logo', h('img', { src: 'icons/alaker-logo.svg', alt: '' })),
       h('div.lp-co', company.map((x, i) => h('div', { class: i === 0 ? 'lp-co-name' : '' }, x)))),
     h('table.lp-grid',
       h('colgroup', [7, 8, 27, 18, 20, 20].map((w) => h('col', { style: 'width:' + w + '%' }))),
@@ -553,6 +553,6 @@ function lpoSheet(l, lines, draft) {
     h('ol.lp-terms', terms.map((x) => h('li', x.replace(/^\d+[.)]\s*/, '')))),
     // the purchasing manager's signature on an approved LPO only (never on a draft preview)
     h('div.lp-sign',
-      h('div', !draft && l.status === 'approved' ? h('img.lp-sig', { src: 'icons/lpo-sign.png', alt: '' }) : null, h('span'), 'Purchasing Manager'),
+      h('div', !draft && l.status === 'approved' ? h('img.lp-sig', { src: 'icons/lpo-sign.svg', alt: '' }) : null, h('span'), 'Purchasing Manager'),
       h('div', h('span'), 'Finance Manager')));
 }

@@ -9,7 +9,7 @@ const SHELL = [
   'js/reports.js', 'js/xlsx.js', 'js/xlsx-read.js', 'js/views/reports.js', 'js/movstore.js', 'js/views/shoporders.js', 'js/views/counts.js', 'js/views/lpo.js', 'js/views/cash.js', 'js/views/coffee.js', 'js/views/online.js', 'js/views/fleet.js', 'js/gps.js', 'js/activity.js', 'js/drivermap.js', 'js/views/orders.js', 'js/views/trips.js', 'js/views/loading.js', 'js/views/itemguide.js', 'js/views/invoices.js', 'js/views/returns.js', 'js/photos.js', 'js/itempics.js', 'js/reports-ar.js', 'js/groups.js', 'js/views/accounts.js', 'js/views/exec.js', 'js/views/branches.js', 'js/views/guide.js', 'js/views/batches.js', 'js/guide.js', 'js/views/analysis.js', 'js/charts.js', 'js/changelog.js', 'js/push.js',
   'kiosk.html', 'js/kiosk.js', 'css/kiosk.css',
   'order.html', 'js/order.js', 'css/order.css', 'order.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/logo.png', 'icons/lpo-logo.svg', 'icons/lpo-logo.png', 'icons/lpo-sign.png', 'icons/tray.svg'
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/logo.png', 'icons/lpo-logo.svg', 'icons/alaker-logo.svg', 'icons/lpo-sign.svg', 'icons/tray.svg'
 ];
 
 self.addEventListener('install', (e) => {

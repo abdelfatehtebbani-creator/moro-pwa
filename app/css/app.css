@@ -530,7 +530,7 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .lpo-print .lp-to td { padding: 0 6pt 0 0; vertical-align: top; line-height: 1.2; }
 .lpo-print .lp-gap { margin-inline-start: 26pt; }
 .lpo-print .lp-logo { text-align: center; align-self: center; }
-.lpo-print .lp-logo img { width: 80pt; height: auto; }
+.lpo-print .lp-logo img { width: 95pt; height: auto; }
 .lpo-print .lp-co { padding-inline-start: 12pt; padding-bottom: 14pt; line-height: 1.25; }
 .lpo-print .lp-co-name { font-weight: 900; font-family: 'Arial Black', Arial, sans-serif; }
 .lpo-print .lp-grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 2pt; border: 1.5pt solid #000; }

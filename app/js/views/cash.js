@@ -303,7 +303,7 @@ function printSheet(s, lines) {
   const opening = s.opening === '' ? null : Number(s.opening);
   const approved = s.approved_total !== '' && s.approved_total !== undefined ? Number(s.approved_total) : Number(s.total);
   const area = h('div#print-area.lpo-print.cash-print', { dir: 'ltr' },
-    h('div.cp-logo', h('img', { src: 'icons/lpo-logo.png', alt: '' })),
+    h('div.cp-logo', h('img', { src: 'icons/alaker-logo.svg', alt: '' })),
     h('table.cp-grid',
       h('colgroup', h('col', { style: 'width:62%' }), h('col', { style: 'width:14%' }), h('col', { style: 'width:24%' })),
       h('tbody',
