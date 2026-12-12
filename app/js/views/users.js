@@ -51,6 +51,7 @@ export async function render(root) {
       Data.can('settings.recipeStock') ? recipeStockBox() : null,
       Data.can('settings.issueDirect') ? issueDirectBox() : null,
       Data.can('settings.hrLive') ? hrLiveBox() : null,
+      Data.can('settings.deptHandAuto') ? deptHandBox() : null,
       Data.can('settings.myfilesUrl') ? myFilesBox() : null,
       Data.can('kiosk.off') ? kioskBox() : null,
       Data.can('vehicles.save') ? vehiclesBox() : null,
@@ -204,6 +205,16 @@ export async function render(root) {
     return h('details.kiosk-box', h('summary', h('b', t('day_start_title'))),
       h('div.form-grid', field(t('day_start_hour'), input), h('div.field', h('label', '\u00a0'), h('button.btn', { type: 'button', onclick: save }, t('save')))),
       h('small.muted', t('day_start_help')));
+  }
+
+  // the producing departments' "hand to distribution" switched off: their lines count as handed when approved
+  function deptHandBox() {
+    const on = h('input#set-dept-hand-auto', { type: 'checkbox', checked: (Data.settings || {}).dept_hand_auto !== '0' });
+    on.addEventListener('change', async () => {
+      try { await call('settings.deptHandAuto', { auto: on.checked }); toast(t('saved'), 'ok'); Data.refresh().catch(() => {}); }
+      catch (e) { on.checked = !on.checked; toast(errText(e), 'err'); }
+    });
+    return h('details.kiosk-box', h('summary', h('b', t('dept_hand_auto_title'))), h('label.check', on, ' ', h('b', t('dept_hand_auto_on'))), h('small.muted', t('dept_hand_auto_help')));
   }
 
   function hrLiveBox() {

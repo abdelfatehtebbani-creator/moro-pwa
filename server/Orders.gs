@@ -297,7 +297,9 @@ var Orders = {
       Util.require(o, 'not_found');
       Util.require(o.status === 'sent', 'order_decided', o.status);
       Util.require(o.kind !== 'special', 'special_needs_route');
-      return Orders.decide(session, o, p.lines, {});
+      Orders.decide(session, o, p.lines, {});
+      Shop.autoHand(session, o.order_id);
+      return { order: Orders.view(Repo.find('Orders', 'order_id', o.order_id)), version: Version.bump() };
     });
   },
 
@@ -518,6 +520,7 @@ var Orders = {
       if (newLines.length) { Shop.addLines(o, newLines, now); Shop.notifyNew(o, newLines); }
       Shop.rebalance(Object.keys(touched));
       Repo.update('Orders', 'order_id', o.order_id, { updated_at: now });
+      Shop.autoHand(session, o.order_id);
       Audit.log(session.user_id, 'order_amend', 'Orders', o.order_id, null, { changed: changed, added: added });
       if ((changed || newLines.length) && o.created_by && o.created_by !== session.user_id) {
         OrderNotify.send([o.created_by], session, 'orders', ['عُدّلت طلبيتك ' + o.order_no, 'غيّر التوزيع كميات أو أضاف أصنافًا'],
