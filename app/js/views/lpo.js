@@ -128,6 +128,7 @@ async function renderLpo(root) {
     // the order as it will print, before the decision (approve or reject from there)
     const preview = async () => {
       const ask = !going && canDecide && l.status === 'submitted';
+      await loadSigs();
       const total = lines.reduce((s, x) => s + Number(x.total || 0), 0);
       const pick = await dialog((close) => [
         h('h3', t('lpo_preview')),
@@ -290,7 +291,8 @@ async function renderLpo(root) {
     const preview = async () => {
       if (!complete()) return;
       const p = payload(true);
-      const draft = { ...p, lpo_no: p.lpo_no, status: 'draft' };
+      const draft = { ...p, lpo_no: p.lpo_no, status: 'draft', created_by: (l && l.created_by) || (Data.user || {}).user_id };
+      await loadSigs();
       const lines = p.lines.map((x) => ({ ...x, total: r2((Number(x.qty) || 0) * (Number(x.price) || 0)) }));
       const go = await dialog((close) => [
         h('h3', t('lpo_preview')),
@@ -550,13 +552,12 @@ async function sendLpo(l, lines) {
   const subject = 'LPO ' + l.lpo_no + ' – ' + company;
   const text = 'Dear ' + (p.contact || p.name || 'Sir/Madam') + ',\n\nPlease find attached our purchase order L.P.O ' + l.lpo_no +
     ' dated ' + fmtDate(l.date) + (l.delivery_date ? ', delivery date ' + fmtDate(l.delivery_date) : '') + ', total ' + money(total) + ' QR.\n' +
-    'Kindly mention the L.P.O number on the delivery note and the invoice.\n\nBest regards,\n' + ((Data.user || {}).name || '') + '\n' + company;
+    'Kindly mention the L.P.O number on the delivery note and the invoice.\n\nBest regards,\n' + ((Data.user || {}).display_name || '') + '\n' + company;
   const phone = waNumber(p.contact_phone, p.tel);
-  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
   const how = await dialog((close) => [
     h('h3', t('lpo_send_out') + ' – LPO ' + l.lpo_no),
     h('p', h('bdi', p.name || l.party_id)),
-    h('p.muted', t(mobile ? 'lpo_send_help_phone' : 'lpo_send_help_pc')),
+    h('p.muted', t(navigator.canShare ? 'lpo_send_help_phone' : 'lpo_send_help_pc')),
     !phone ? h('small.muted', t('lpo_send_no_phone')) : null,
     !p.email ? h('div', h('small.muted', t('lpo_send_no_email'))) : null,
     // missing number or e-mail: straight to the supplier's card in «Materials & suppliers – Parties»
@@ -573,14 +574,27 @@ async function sendLpo(l, lines) {
   let file;
   try { file = await lpoPdf(l, lines); } catch (e) { toast(t('lpo_pdf_failed'), 'err'); return; }
   if (how === 'pdf') { download(file); return; }
-  // a phone: the share sheet attaches the file (the user picks WhatsApp or the mail app)
-  if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: subject, text: how === 'wa' ? text : undefined }); return; }
-    catch (e) { if (e && e.name === 'AbortError') return; }
+  // the signed PDF itself goes through the device's share sheet (phone, and Windows / Mac with Chrome or Edge):
+  // WhatsApp or the mail app receives the file; the supplier's number / address is copied to paste or search
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    const who = how === 'wa' ? (phone ? '+' + phone : '') : (p.email || '');
+    // making the PDF takes a moment: sharing needs a fresh press, so the file waits for one
+    const shared = await dialog((close) => [
+      h('h3', file.name),
+      h('p', t('lpo_send_ready')),
+      who ? h('p.muted', t(how === 'wa' ? 'lpo_send_pick_wa' : 'lpo_send_pick_mail', { n: p.name || '', w: who })) : null,
+      h('div.actions',
+        h('button.btn.secondary', { type: 'button', onclick: () => close('no') }, t('close')),
+        h('button.btn', { type: 'button', onclick: () => {
+          if (who && navigator.clipboard) navigator.clipboard.writeText(who).catch(() => {});
+          navigator.share({ files: [file], title: subject, text }).then(() => close('ok'), (e) => close(e && e.name === 'AbortError' ? 'no' : 'fail'));
+        } }, t(how === 'wa' ? 'lpo_send_wa' : 'lpo_send_mail')))]);
+    if (shared !== 'fail') return;
   }
+  // no share sheet (an older browser): the file is downloaded and the supplier's chat / a new e-mail to them opens
   download(file);
   if (how === 'wa') window.open((phone ? 'https://wa.me/' + phone : 'https://wa.me/') + '?text=' + encodeURIComponent(text), '_blank');
-  else location.href = 'mailto:' + encodeURIComponent(p.email || '') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+  else location.href = 'mailto:' + String(p.email || '').trim() + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
   toast(t('lpo_send_attach', { f: file.name }), 'ok');
 }
 
@@ -622,7 +636,7 @@ function lpoSheet(l, lines, draft) {
         h('tr', h('td.lp-b', 'SubTotal'), h('td.lp-box', money(total))),
         h('tr', h('td.lp-b', 'Total (QR)'), h('td.lp-box', money(total)))))),
     h('ol.lp-terms', terms.map((x) => h('li', x.replace(/^\d+[.)]\s*/, '')))),
-    // on an approved LPO only (never on a draft preview): the signature of its writer and of whoever approved it
-    signBlock(!draft && l.status === 'approved', l.created_by, l.decided_by, l.signed === true));
+    // the writer's signature always (previews too); the approver's once approved with «إعتماد»
+    signBlock(true, l.created_by, l.decided_by, l.status === 'approved' && l.signed === true));
 }
 
