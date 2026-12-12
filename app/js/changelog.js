@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.393', date: '2026-12-12',
+    ar: { news: ['تجهيز الطلبيات: تسليم سطر سلّمه شخص آخر قبلك يقول الآن «سلّمه شخص آخر قبلك» بدل «السجل غير موجود».'] },
+    en: { news: ['Preparing orders: handing a line someone else already handed now says «Someone else handed it before you» instead of «Record not found».'] } },
   { v: '0.9.392', date: '2026-12-12',
     ar: { news: ['أوامر الشراء LPO والمشتريات النقدية: شعار العكر الجديد على الورقة المطبوعة.', 'إمضاءات المستخدمين: الآدمن يرفع إمضاء لكل مستخدم في «إعدادات LPO». على LPO والمشتريات النقدية المعتمدة يظهر إمضاء كاتبها فوق «Purchasing Manager» وإمضاء من اعتمدها فوق «Finance Manager».', 'المدير عند اعتماد LPO أو ورقة المشتريات النقدية أو الجرد له زران: «موافق» (اعتماد دون إمضاء) و«إعتماد» (اعتماد مع إمضائه على الورقة المطبوعة).', 'زر «إرسال للمورد» على LPO المعتمد: يجهّز ملف PDF (بالشعار والإمضاءات) ويرسله عبر واتساب أو البريد الإلكتروني (أو «تنزيل PDF»)، وإن نقص رقم المورد أو بريده فزر يفتح بياناته.'] },
     en: { news: ['LPO and cash purchases: the new Al Aker logo on the printed sheet.', 'User signatures: the admin uploads one per user in «LPO settings». Approved LPOs and cash sheets carry the writer\'s signature above «Purchasing Manager» and the approver\'s above «Finance Manager».', 'Approving an LPO, a cash sheet or a stock count, the manager has two buttons: «OK» (approve without signature) and «Approve & sign».', '«Send to supplier» on an approved LPO: makes a PDF and sends it by WhatsApp or e-mail (or «Download PDF»).'] } },

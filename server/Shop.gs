@@ -372,7 +372,9 @@ var Shop = {
     var movs = [], plan = [], want = {};
     give.forEach(function (x) {
       var l = Repo.find('ShopOrderLines', 'line_id', x.line_id);
-      Util.require(l && LINE_OPEN.indexOf(l.status) >= 0, 'not_found', x.line_id);
+      Util.require(l, 'not_found', x.line_id);
+      // handed already (by someone else, or a second press that came late), or closed: said so, not "not found"
+      Util.require(LINE_OPEN.indexOf(l.status) >= 0, l.status === 'handed' ? 'line_handed' : 'line_closed', l.line_id);
       Util.require(Shop.approved(l), 'not_approved', l.line_id);
       Util.require(Shop.mayWork(session, Repo.find('Items', 'item_id', l.item_id), l), 'store_forbidden', l.item_id);
       var q = Util.round(Util.num(x.qty));
