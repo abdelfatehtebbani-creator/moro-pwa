@@ -557,7 +557,7 @@ async function sendLpo(l, lines) {
   const how = await dialog((close) => [
     h('h3', t('lpo_send_out') + ' – LPO ' + l.lpo_no),
     h('p', h('bdi', p.name || l.party_id)),
-    h('p.muted', t(navigator.canShare ? 'lpo_send_help_phone' : 'lpo_send_help_pc')),
+    h('p.muted', t('lpo_send_help_phone')),
     !phone ? h('small.muted', t('lpo_send_no_phone')) : null,
     !p.email ? h('div', h('small.muted', t('lpo_send_no_email'))) : null,
     // missing number or e-mail: straight to the supplier's card in «Materials & suppliers – Parties»
@@ -574,28 +574,30 @@ async function sendLpo(l, lines) {
   let file;
   try { file = await lpoPdf(l, lines); } catch (e) { toast(t('lpo_pdf_failed'), 'err'); return; }
   if (how === 'pdf') { download(file); return; }
-  // the signed PDF itself goes through the device's share sheet (phone, and Windows / Mac with Chrome or Edge):
-  // WhatsApp or the mail app receives the file; the supplier's number / address is copied to paste or search
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    const who = how === 'wa' ? (phone ? '+' + phone : '') : (p.email || '');
-    // making the PDF takes a moment: sharing needs a fresh press, so the file waits for one
-    const shared = await dialog((close) => [
-      h('h3', file.name),
-      h('p', t('lpo_send_ready')),
-      who ? h('p.muted', t(how === 'wa' ? 'lpo_send_pick_wa' : 'lpo_send_pick_mail', { n: p.name || '', w: who })) : null,
-      h('div.actions',
-        h('button.btn.secondary', { type: 'button', onclick: () => close('no') }, t('close')),
-        h('button.btn', { type: 'button', onclick: () => {
-          if (who && navigator.clipboard) navigator.clipboard.writeText(who).catch(() => {});
-          navigator.share({ files: [file], title: subject, text }).then(() => close('ok'), (e) => close(e && e.name === 'AbortError' ? 'no' : 'fail'));
-        } }, t(how === 'wa' ? 'lpo_send_wa' : 'lpo_send_mail')))]);
-    if (shared !== 'fail') return;
-  }
-  // no share sheet (an older browser): the file is downloaded and the supplier's chat / a new e-mail to them opens
-  download(file);
-  if (how === 'wa') window.open((phone ? 'https://wa.me/' + phone : 'https://wa.me/') + '?text=' + encodeURIComponent(text), '_blank');
-  else location.href = 'mailto:' + String(p.email || '').trim() + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
-  toast(t('lpo_send_attach', { f: file.name }), 'ok');
+  // two ways, the user picks (making the PDF takes a moment, so each needs a fresh press):
+  //  - open the supplier's chat / a new e-mail to them with the intro text, the PDF downloaded to drop in it
+  //    (a link can open a chat but never attach a file);
+  //  - the device's share window with the PDF attached (pick WhatsApp / the mail app, then the supplier)
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  const wa = how === 'wa';
+  const open = () => {
+    download(file);
+    if (wa) window.open((phone ? 'https://wa.me/' + phone : 'https://wa.me/') + '?text=' + encodeURIComponent(text), '_blank');
+    else location.href = 'mailto:' + String(p.email || '').trim() + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+    toast(t('lpo_send_attach', { f: file.name }), 'ok');
+  };
+  await dialog((close) => [
+    h('h3', file.name),
+    h('p', t('lpo_send_ready')),
+    h('ul.muted', h('li', t(wa ? 'lpo_send_way_chat' : 'lpo_send_way_mail')), canShare ? h('li', t('lpo_send_way_share')) : null),
+    h('div.actions',
+      h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('close')),
+      canShare ? h('button.btn.secondary', { type: 'button', onclick: () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+        navigator.share({ files: [file], title: subject, text }).catch(() => {});
+        close();
+      } }, t('lpo_send_share')) : null,
+      h('button.btn', { type: 'button', onclick: () => { open(); close(); } }, t(wa ? 'lpo_send_open_chat' : 'lpo_send_open_mail')))]);
 }
 
 /** The LPO laid out like the company's paper form (a preview carries a "not approved" mark). */
