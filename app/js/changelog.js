@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.394', date: '2026-12-12',
+    ar: { news: ['الطلبيات: أُوقف مؤقتًا زر «تسليم للتوزيع» عند الأقسام المنتجة. عند اعتماد م.التوزيع للطلبية (أو تعديلها) تُعدّ أصنافها مسلّمة فورًا بالكمية المعتمدة، ويُسجَّل إنتاج ما ينقص. المخازن تسلّم كما كانت. مفتاح الإيقاف في إعدادات المستخدمين.'] },
+    en: { news: ['Orders: «Hand to distribution» is paused for the producing departments. When distribution approves (or changes) an order, their items count as handed at once at the approved quantity, and what the stock lacks is recorded as made. The stores hand as before. The switch is in the Users screen settings.'] } },
   { v: '0.9.393', date: '2026-12-12',
     ar: { news: ['تجهيز الطلبيات: تسليم سطر سلّمه شخص آخر قبلك يقول الآن «سلّمه شخص آخر قبلك» بدل «السجل غير موجود».'] },
     en: { news: ['Preparing orders: handing a line someone else already handed now says «Someone else handed it before you» instead of «Record not found».'] } },

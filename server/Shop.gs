@@ -158,6 +158,43 @@ var Shop = {
     Shop.rebalance(Object.keys(touched));
   },
 
+  /**
+   * The producing departments' handing is switched off (Settings dept_hand_auto, on unless '0'; the user's
+   * decision 2026-12-12, "temporary"): an approved order's department products (final products of a department,
+   * not the stores' items, not special lines) count as handed at once, at the approved quantity, by who approved
+   * or changed the order – made when the stock lacks it, as when the department handed. The departments see them
+   * read only. Switched back on, the departments hand as before (nothing else changed).
+   */
+  autoHandOn: function () { return Settings.get('dept_hand_auto', '') !== '0'; },
+  autoHand: function (session, orderId) {
+    if (!Shop.autoHandOn()) return;
+    var lines = Repo.all('ShopOrderLines').filter(function (l) {
+      if (l.order_id !== orderId || l.description || LINE_OPEN.indexOf(l.status) < 0 || !Shop.approved(l) || !(Shop.left(l) > 0)) return false;
+      var it = Repo.find('Items', 'item_id', l.item_id);
+      return !!(it && Stores.of(it) === 'FINAL' && it.dept);
+    });
+    if (!lines.length) return;
+    // the approval stands even if this fails (a product's recipe short of an ingredient): the lines stay open, and the
+    // department hands them as before
+    try {
+      Shop.hand(session, { date: Util.today(), client_id: 'auto-' + orderId + '-' + Util.nowIso(),
+        lines: lines.map(function (l) { return { line_id: l.line_id, qty: Shop.left(l) }; }) }, true);
+      Audit.log(session.user_id, 'shop_auto_hand', 'Orders', orderId, null, { lines: lines.map(function (l) { return l.line_id; }) });
+    } catch (e) {
+      Audit.log(session.user_id, 'shop_auto_hand_failed', 'Orders', orderId, null, { error: String(e && (e.code || e.message) || e) });
+    }
+  },
+
+  /** The admin switches the departments' handing off (auto) or back on. p: {auto} */
+  setAutoHand: function (session, p) {
+    return withLock(function () {
+      var before = Settings.get('dept_hand_auto', '');
+      Settings.set('dept_hand_auto', p.auto === false ? '0' : '1');
+      Audit.log(session.user_id, 'settings_dept_hand_auto', 'Settings', 'dept_hand_auto', before, p.auto === false ? '0' : '1');
+      return { auto: p.auto !== false, version: Version.bump() };
+    });
+  },
+
   /** Finds or creates the shop party for a Masar shop {id, name}. */
   shopParty: function (shop) {
     Util.require(shop && (shop.id || shop.name), 'shop_required');
@@ -366,7 +403,7 @@ var Shop = {
    * Storekeeper hands lines to distribution. payload: {date, client_id, lines: [{line_id, qty}]}.
    * Writes one ISSUE per line to the shop (one slip per store), consumes the reservation.
    */
-  hand: function (session, p) {
+  hand: function (session, p, auto) {
     var give = (p.lines || []).filter(function (x) { return Util.num(x.qty) > 0; });
     Util.require(give.length, 'nothing_to_save');
     var movs = [], plan = [], want = {};
@@ -376,7 +413,7 @@ var Shop = {
       // handed already (by someone else, or a second press that came late), or closed: said so, not "not found"
       Util.require(LINE_OPEN.indexOf(l.status) >= 0, l.status === 'handed' ? 'line_handed' : 'line_closed', l.line_id);
       Util.require(Shop.approved(l), 'not_approved', l.line_id);
-      Util.require(Shop.mayWork(session, Repo.find('Items', 'item_id', l.item_id), l), 'store_forbidden', l.item_id);
+      Util.require(auto || Shop.mayWork(session, Repo.find('Items', 'item_id', l.item_id), l), 'store_forbidden', l.item_id);
       var q = Util.round(Util.num(x.qty));
       Util.require(q <= Shop.left(l), 'qty_too_much', l.line_id);
       // a special line is made for this customer: handed as it is, no stock is touched
@@ -399,9 +436,9 @@ var Shop = {
     Object.keys(want).forEach(function (id) {
       var w = want[id], short = Util.round(w.qty - Math.max(0, Shop.balance(id)));
       if (short <= 0) return;
-      Util.require(Perm.has(session, 'production.post'), 'final_needs_production', w.item.name);
+      Util.require(auto || Perm.has(session, 'production.post'), 'final_needs_production', w.item.name);
       Production.post(session, { product: w.item.name, qty: short, unit: w.item.unit, date: p.date || Util.today(),
-        client_id: (p.client_id || 'hand') + '-make-' + id });
+        client_id: (p.client_id || 'hand') + '-make-' + id }, auto);
     });
     var saved = movs.length ? Movements.save(session, { movements: movs }, null, '_checked') : { saved: [] };
     return withLock(function () {

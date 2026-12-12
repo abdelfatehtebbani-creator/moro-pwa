@@ -14,6 +14,8 @@ function env() {
   g.seed('Balances', [{ item_id: 'I0001', qty: 10, unit: 'BAG' }, { item_id: 'I0002', qty: 3, unit: 'BOX' }]);
   g.api('auth.setup', { username: 'admin', display_name: 'Admin', pin: '1234' });
   const tok = { admin: g.api('auth.login', { username: 'admin', pin: '1234' }).data.token };
+  // these tests follow the departments handing their products themselves (the switch off); the auto handing has its own test
+  assert.equal(g.api('settings.deptHandAuto', { auto: false }, tok.admin).ok, true);
   const user = (username, role, extra) => {
     g.api('users.save', { username, display_name: username, role, pin: '5678' }, tok.admin);
     const id = g.rows('Users').find((u) => u.username === username).user_id;
@@ -1121,4 +1123,30 @@ test('a line handed already: a second handover says so (line_handed), not "not f
   assert.equal(g.api('shop.hand', { date: '2026-11-01', client_id: 'a1', lines: [{ line_id: l.line_id, qty: 2 }] }, tok.store).ok, true);
   assert.equal(g.api('shop.hand', { date: '2026-11-01', client_id: 'a2', lines: [{ line_id: l.line_id, qty: 2 }] }, tok.store).error.code, 'line_handed');
   assert.equal(g.api('shop.hand', { date: '2026-11-01', client_id: 'a3', lines: [{ line_id: 'SL999999', qty: 1 }] }, tok.store).error.code, 'not_found');
+});
+
+test('the producing departments\' handing switched off: their products count as handed at approval (made when short), the stores hand as before', () => {
+  const { g, tok, bal } = env();
+  g.api('settings.deptHandAuto', { auto: true }, tok.admin);
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 4 }, { item_id: 'I0002', qty: 5 }], send: true }, tok.cashier).data.order;
+  const a = g.api('orders.approve', { order_id: o.order_id }, tok.dist);
+  assert.equal(a.ok, true, JSON.stringify(a));
+  // the baklava box: handed at once (3 from the stock, 2 made); the flour waits for its storekeeper
+  const lines = g.rows('ShopOrderLines').filter((l) => l.order_id === o.order_id);
+  const box = lines.find((l) => l.item_id === 'I0002'), flour = lines.find((l) => l.item_id === 'I0001');
+  assert.deepEqual([box.status, Number(box.handed_qty)], ['handed', 5]);
+  assert.deepEqual([flour.status, Number(flour.handed_qty)], ['open', 0]);
+  assert.equal(bal('I0002'), 0);
+  assert.deepEqual(g.rows('Movements').filter((m) => m.kind === 'PROD_OUTPUT' && m.item_id === 'I0002').map((m) => Number(m.qty)), [2]);
+  // nothing waits for the department
+  assert.equal(g.api('data.bootstrap', {}, tok.baklava).data.shop_todo, 0);
+  // raised by distribution after approval: the extra is handed at once too
+  const m = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 2, qty: 7 }] }, tok.dist);
+  assert.equal(m.ok, true, JSON.stringify(m));
+  assert.equal(Number(g.rows('ShopOrderLines').find((l) => l.line_id === box.line_id).handed_qty), 7);
+  // switched back on: the department hands as before
+  g.api('settings.deptHandAuto', { auto: false }, tok.admin);
+  const o2 = g.api('orders.save', { lines: [{ item_id: 'I0002', qty: 1 }], send: true }, tok.cashier).data.order;
+  g.api('orders.approve', { order_id: o2.order_id }, tok.dist);
+  assert.equal(g.rows('ShopOrderLines').find((l) => l.order_id === o2.order_id).status, 'open');
 });
