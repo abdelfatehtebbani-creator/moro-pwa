@@ -7,6 +7,7 @@ import { Data } from '../data.js';
 import { t, errText, fmtDateTime } from '../i18n.js';
 import { h, toast, flash, fmtDate, trackFilled, dialog } from '../ui.js';
 import { field } from '../components.js';
+import { loadSigs, signBlock, imagesReady } from '../sigs.js';
 
 const KINDS = ['material', 'expense', 'supplier'];
 const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
@@ -297,7 +298,8 @@ function confirmBox(text) {
 }
 
 /** The approved sheet on A4, like the paper "CASH PURCHASE" sheet. */
-function printSheet(s, lines) {
+async function printSheet(s, lines) {
+  await loadSigs();
   const d = String(s.date);
   const by = (Data.userNames || {})[s.decided_by] || '';
   const opening = s.opening === '' ? null : Number(s.opening);
@@ -315,11 +317,10 @@ function printSheet(s, lines) {
         h('tr.cp-total', h('td', 'TOTAL'), h('td.cp-num', money(approved)), h('td')),
         opening !== null ? h('tr.cp-total', h('td', 'BALANCE'), h('td.cp-num', money(opening - approved)), h('td')) : null)),
     h('div.lp-ok', 'Approved by ' + by + ' on ' + fmtDate(String(s.decided_at).slice(0, 10))),
-    h('div.lp-sign', h('div', h('span'), 'Purchasing Manager'), h('div', h('span'), 'Finance Manager')));
+    signBlock(true, s.created_by, s.decided_by));
   document.body.append(area);
   const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
-  // the logo must be loaded before the print dialog opens
-  const img = area.querySelector('img');
-  if (img.complete) window.print(); else { img.onload = () => window.print(); img.onerror = img.onload; }
+  // the logo and the signatures must be loaded before the print dialog opens
+  imagesReady(area).then(() => window.print());
 }

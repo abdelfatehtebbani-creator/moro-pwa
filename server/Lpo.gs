@@ -133,13 +133,37 @@ var Lpo = {
     });
   },
 
+  /** Users who have a signature saved. */
+  signatureUsers: function () {
+    return String(Settings.get('lpo_sig_users', '') || '').split(',').filter(String);
+  },
+
+  /** The saved signatures {user_id: data URL}: asked only when an LPO or a cash sheet is printed or sent (kept out of the boot data). */
+  signatures: function () {
+    var out = {};
+    Lpo.signatureUsers().forEach(function (id) { var d = Settings.get('sig_' + id, ''); if (d) out[id] = d; });
+    return { sigs: out };
+  },
+
   /** The admin: the terms printed under every LPO and the company block (one per line), and the number to start from. */
   settings: function (session, p) {
     return withLock(function () {
       if (p.terms !== undefined) Settings.set('lpo_terms', String(p.terms || '').replace(/\r/g, '').trim());
       if (p.company !== undefined) Settings.set('lpo_company', String(p.company || '').replace(/\r/g, '').trim());
       if (p.start !== undefined) { var s = Number(p.start); Util.require(s > 0, 'lpo_no_invalid'); Settings.set('lpo_start', s); }
-      Audit.log(session.user_id, 'lpo_settings', 'Settings', 'lpo', null, { terms: p.terms !== undefined, company: p.company !== undefined, start: p.start });
+      // a user's signature (a small picture as a data URL), printed on the LPOs and cash sheets they write or approve; '' removes it
+      if (p.signature !== undefined) {
+        var uid = String(p.signature && p.signature.user_id || '');
+        var data = String(p.signature && p.signature.data || '');
+        Util.require(Repo.find('Users', 'user_id', uid), 'not_found');
+        Util.require(data === '' || (/^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+\/=]+$/.test(data) && data.length <= 45000), 'photo_invalid');
+        var ids = Lpo.signatureUsers().filter(function (x) { return x !== uid; });
+        if (data) ids.push(uid);
+        Settings.set('sig_' + uid, data);
+        Settings.set('lpo_sig_users', ids.join(','));
+      }
+      Audit.log(session.user_id, 'lpo_settings', 'Settings', 'lpo', null, { terms: p.terms !== undefined, company: p.company !== undefined, start: p.start,
+        signature: p.signature !== undefined ? String(p.signature && p.signature.user_id || '') + (p.signature && p.signature.data ? '' : ' removed') : undefined });
       return { version: Version.bump() };
     });
   }

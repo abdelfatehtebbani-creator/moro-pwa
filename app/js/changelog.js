@@ -3,8 +3,8 @@
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
   { v: '0.9.392', date: '2026-12-12',
-    ar: { news: ['أوامر الشراء LPO والمشتريات النقدية: شعار العكر الجديد على الورقة المطبوعة.', 'LPO المعتمد يحمل إمضاء مدير المشتريات فوق «Purchasing Manager».', 'زر «إرسال للمورد» على LPO المعتمد: يجهّز ملف PDF ويرسله عبر واتساب أو البريد الإلكتروني (أو «تنزيل PDF»).'] },
-    en: { news: ['LPO and cash purchases: the new Al Aker logo on the printed sheet.', 'An approved LPO carries the purchasing manager\'s signature above «Purchasing Manager».', '«Send to supplier» on an approved LPO: makes a PDF and sends it by WhatsApp or e-mail (or «Download PDF»).'] } },
+    ar: { news: ['أوامر الشراء LPO والمشتريات النقدية: شعار العكر الجديد على الورقة المطبوعة.', 'إمضاءات المستخدمين: الآدمن يرفع إمضاء لكل مستخدم في «إعدادات LPO». على LPO والمشتريات النقدية المعتمدة يظهر إمضاء كاتبها فوق «Purchasing Manager» وإمضاء من اعتمدها فوق «Finance Manager».', 'زر «إرسال للمورد» على LPO المعتمد: يجهّز ملف PDF (بالشعار والإمضاءات) ويرسله عبر واتساب أو البريد الإلكتروني (أو «تنزيل PDF»)، وإن نقص رقم المورد أو بريده فزر يفتح بياناته.'] },
+    en: { news: ['LPO and cash purchases: the new Al Aker logo on the printed sheet.', 'User signatures: the admin uploads one per user in «LPO settings». Approved LPOs and cash sheets carry the writer\'s signature above «Purchasing Manager» and the approver\'s above «Finance Manager».', '«Send to supplier» on an approved LPO: makes a PDF and sends it by WhatsApp or e-mail (or «Download PDF»).'] } },
   { v: '0.9.391', date: '2026-12-11',
     ar: { news: ['التوزيع: الوحدة التي تختارها لسطر الطلبية (عند الاعتماد أو التعديل) تبقى بعد الحفظ، وتظهر بها الكميات في الطلبية وفي التجهيز. تغيير الوحدة وحده يُحفظ أيضًا.'] },
     en: { news: ['Distribution: the unit picked for an order line (approving or amending) stays after saving, and its quantities show in it in the order and in preparing. Changing the unit alone is saved too.'] } },

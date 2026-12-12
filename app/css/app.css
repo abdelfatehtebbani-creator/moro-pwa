@@ -552,7 +552,14 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .lpo-print .lp-sign div { width: 150pt; text-align: center; }
 .lpo-print .lp-sign span { display: block; border-top: 1.5pt solid #000; margin-bottom: 14pt; }
 .lpo-print .lp-sign div { position: relative; }
-.lpo-print .lp-sig { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); width: 150pt; height: auto; margin-bottom: -8pt; }
+.lpo-print .lp-sig { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); width: auto; height: auto; max-width: 150pt; max-height: 48pt; margin-bottom: -6pt; mix-blend-mode: multiply; }
+.sig-admin { margin-top: 14px; border-top: 1px solid var(--line, #dee2e6); padding-top: 10px; }
+.sig-admin h4 { margin: 0 0 4px; }
+.sig-list { display: grid; gap: 6px; margin: 8px 0; }
+.sig-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sig-row img { height: 40px; max-width: 180px; object-fit: contain; background: #fff; border: 1px solid #dee2e6; border-radius: 4px; padding: 2px; }
+.sig-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.sig-add select { max-width: 220px; }
 .lpo-print .cp-logo { text-align: center; margin-bottom: 8pt; }
 .lpo-print .cp-logo img { width: 70pt; height: auto; }
 /* an approved LPO drawn off screen to make its PDF (A4 at 96 px per inch) */

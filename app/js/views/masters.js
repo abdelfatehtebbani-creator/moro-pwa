@@ -11,6 +11,14 @@ import { shrink } from '../photos.js';
 
 let tab = 'items';
 let cleanup = null;
+let openPartyId = '';
+
+/** Opens «Materials & suppliers – Parties» on one party's card (from the LPO send dialog: a missing phone or e-mail). */
+export function openParty(id) {
+  tab = 'parties';
+  openPartyId = id || '';
+  if (location.hash === '#/masters') window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/masters';
+}
 
 export function render(root) {
   if (cleanup) cleanup();
@@ -504,6 +512,7 @@ function parties(body, isAdmin) {
     h('label.check', pInactive, ' ', t('show_inactive')),
     h('div.table-wrap.tall', h('table', h('thead', h('tr', h('th', 'ID'), h('th', t('name')), h('th', t('kind')), h('th', ''))), tb)));
   fill();
+  if (openPartyId) { const p = Data.parties.get(openPartyId); openPartyId = ''; if (p) edit(p); }
 }
 
 /** Admin: the item's stock unit becomes a smaller one (BOX → PC, 1 BOX = 360 PC); preview first. */
