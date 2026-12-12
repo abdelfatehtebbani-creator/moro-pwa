@@ -78,7 +78,8 @@ export async function render(root) {
   }
 
   function viewer(s, lines) {
-    const decide = async (approve) => {
+    // approve: «موافق» (no signature) or «إعتماد» (sign: the approver's signature prints on the sheet)
+    const decide = async (approve, sign) => {
       let note = '';
       if (!approve) {
         note = await dialog((close) => {
@@ -99,7 +100,7 @@ export async function render(root) {
         }
         if (rejected_lines.length === lines.length) { toast(t('err.cash_all_rejected'), 'err'); return; }
       }
-      try { await Outbox.add('cash.decide', { sheet_id: s.sheet_id, approve, note, rejected_lines }, s.sheet_id); toast(t(approve ? 'cash_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
+      try { await Outbox.add('cash.decide', { sheet_id: s.sheet_id, approve, note, rejected_lines, sign: approve && sign === true }, s.sheet_id); toast(t(approve ? 'cash_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
       catch (e) { toast(errText(e), 'err'); return; }
       loadList(s.sheet_id);
     };
@@ -150,7 +151,8 @@ export async function render(root) {
       deciding ? h('small.muted', t('cash_refuse_help')) : null,
       h('div.form-actions',
         going ? h('span.pill.soon', t('sending')) : null,
-        !going && canDecide && s.status === 'submitted' ? h('button.btn', { type: 'button', onclick: () => decide(true) }, t('lpo_approve')) : null,
+        !going && canDecide && s.status === 'submitted' ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
+        !going && canDecide && s.status === 'submitted' ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
         !going && canDecide && s.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
         s.status === 'approved' ? h('button.btn', { type: 'button', onclick: () => printSheet(s, lines) }, t('cash_print')) : null,
         h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
@@ -317,7 +319,7 @@ async function printSheet(s, lines) {
         h('tr.cp-total', h('td', 'TOTAL'), h('td.cp-num', money(approved)), h('td')),
         opening !== null ? h('tr.cp-total', h('td', 'BALANCE'), h('td.cp-num', money(opening - approved)), h('td')) : null)),
     h('div.lp-ok', 'Approved by ' + by + ' on ' + fmtDate(String(s.decided_at).slice(0, 10))),
-    signBlock(true, s.created_by, s.decided_by));
+    signBlock(true, s.created_by, s.decided_by, s.signed === true));
   document.body.append(area);
   const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);

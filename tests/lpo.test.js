@@ -99,3 +99,13 @@ test('LPO: the admin saves a signature per user; LPO users read them, the boot d
   g.api('lpo.settings', { signature: { user_id: buyerId, data: '' } }, tok.admin);
   assert.deepEqual(g.api('lpo.signatures', {}, tok.admin).data.sigs, {});
 });
+
+test('LPO: «موافق» approves without the signature, «إعتماد» (sign) with it', () => {
+  const { g, tok } = env();
+  const a = g.api('lpo.save', lpo({ submit: true }), tok.buyer).data;
+  const b = g.api('lpo.save', lpo({ submit: true }), tok.buyer).data;
+  g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true }, tok.admin);
+  g.api('lpo.decide', { lpo_id: b.lpo_id, approve: true, sign: true }, tok.admin);
+  assert.equal(g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data.lpo.signed, false);
+  assert.equal(g.api('lpo.get', { lpo_id: b.lpo_id }, tok.buyer).data.lpo.signed, true);
+});

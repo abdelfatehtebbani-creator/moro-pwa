@@ -107,7 +107,8 @@ async function renderLpo(root) {
   // ---------- read-only view: approve / reject (admin), print (approved)
   function viewer(l, lines) {
     const p = Data.parties.get(l.party_id) || {};
-    const decide = async (approve) => {
+    // approve: «موافق» (no signature) or «إعتماد» (sign = true: the approver's signature prints on the LPO)
+    const decide = async (approve, sign) => {
       let note = '';
       if (!approve) {
         note = await dialog((close) => {
@@ -119,7 +120,7 @@ async function renderLpo(root) {
         if (!note) return;
       }
       // queued and sent in the background: the screen does not wait for the server
-      try { await Outbox.add('lpo.decide', { lpo_id: l.lpo_id, approve, note }, 'LPO ' + l.lpo_no); toast(t(approve ? 'lpo_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
+      try { await Outbox.add('lpo.decide', { lpo_id: l.lpo_id, approve, note, sign: approve && sign === true }, 'LPO ' + l.lpo_no); toast(t(approve ? 'lpo_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
       catch (e) { toast(errText(e), 'err'); return; }
       viewer(l, lines);
     };
@@ -135,8 +136,9 @@ async function renderLpo(root) {
         h('div.actions',
           h('button.btn.secondary', { type: 'button', onclick: () => close('') }, t('close')),
           ask ? h('button.btn.danger', { type: 'button', onclick: () => close('reject') }, t('lpo_reject')) : null,
-          ask ? h('button.btn', { type: 'button', onclick: () => close('approve') }, t('lpo_approve')) : null)]);
-      if (pick) decide(pick === 'approve');
+          ask ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => close('ok') }, t('lpo_ok_nosign')) : null,
+          ask ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => close('sign') }, t('lpo_approve_sign')) : null)]);
+      if (pick) decide(pick !== 'reject', pick === 'sign');
     };
     detail.replaceChildren(h('div.card',
       h('h2', 'LPO ', l.lpo_no, ' ', h('span', { class: 'pill ' + PILL[l.status] }, t('lpo_st_' + l.status))),
@@ -152,7 +154,8 @@ async function renderLpo(root) {
       h('div.form-actions',
         going ? h('span.pill.soon', t('sending')) : null,
         l.status !== 'approved' ? h('button.btn.secondary', { type: 'button', onclick: preview }, t('lpo_preview')) : null,
-        !going && canDecide && l.status === 'submitted' ? h('button.btn', { type: 'button', onclick: () => decide(true) }, t('lpo_approve')) : null,
+        !going && canDecide && l.status === 'submitted' ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
+        !going && canDecide && l.status === 'submitted' ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
         !going && canDecide && l.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
         l.status === 'approved' ? h('button.btn', { type: 'button', onclick: () => printLpo(l, lines) }, t('lpo_print')) : null,
         l.status === 'approved' && canWrite ? h('button.btn', { type: 'button', onclick: () => sendLpo(l, lines) }, t('lpo_send_out')) : null,
@@ -620,6 +623,6 @@ function lpoSheet(l, lines, draft) {
         h('tr', h('td.lp-b', 'Total (QR)'), h('td.lp-box', money(total)))))),
     h('ol.lp-terms', terms.map((x) => h('li', x.replace(/^\d+[.)]\s*/, '')))),
     // on an approved LPO only (never on a draft preview): the signature of its writer and of whoever approved it
-    signBlock(!draft && l.status === 'approved', l.created_by, l.decided_by));
+    signBlock(!draft && l.status === 'approved', l.created_by, l.decided_by, l.signed === true));
 }
 

@@ -19,10 +19,12 @@ export function loadSigs(force) {
 /** The signature of a user as an image source, '' when none is saved (or not loaded). */
 export const sigOf = (userId) => (cache && userId && cache[userId]) || '';
 
-/** The two signature lines of an LPO / cash sheet, with the saved signatures of the writer and the approver. */
-export function signBlock(signed, writer, approver) {
-  const pic = (id) => (signed && sigOf(id) ? h('img.lp-sig', { src: sigOf(id), alt: '' }) : null);
-  return h('div.lp-sign', h('div', pic(writer), h('span'), 'Purchasing Manager'), h('div', pic(approver), h('span'), 'Finance Manager'));
+/** The two signature lines of an LPO / cash sheet: the writer's saved signature once approved, and the approver's
+    only when they approved with «إعتماد» (approverSigned), not with «موافق». */
+export function signBlock(signed, writer, approver, approverSigned) {
+  const pic = (id, on) => (on && sigOf(id) ? h('img.lp-sig', { src: sigOf(id), alt: '' }) : null);
+  return h('div.lp-sign', h('div', pic(writer, signed), h('span'), 'Purchasing Manager'),
+    h('div', pic(approver, signed && approverSigned), h('span'), 'Finance Manager'));
 }
 
 /** Resolves once every picture inside el has loaded (or failed). */

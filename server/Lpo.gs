@@ -112,8 +112,9 @@ var Lpo = {
       Util.require(l.status === 'submitted', 'lpo_not_submitted');
       var ok = p.approve === true;
       if (!ok) Util.require(Util.clean(p.note), 'reason_required');
+      // sign: approved with «إعتماد» (the approver's signature prints), not «موافق»
       var res = Repo.update('LPOs', 'lpo_id', l.lpo_id, { status: ok ? 'approved' : 'rejected', decided_by: session.user_id,
-        decided_at: Util.nowIso(), decision_note: Util.clean(p.note), updated_at: Util.nowIso() });
+        decided_at: Util.nowIso(), decision_note: Util.clean(p.note), signed: ok && p.sign === true, updated_at: Util.nowIso() });
       Audit.log(session.user_id, ok ? 'lpo_approve' : 'lpo_reject', 'LPOs', l.lpo_id, res.before, res.after);
       Notify.lpoDecided(l, ok, Util.clean(p.note), session);
       return { status: res.after.status, version: Version.bump() };
