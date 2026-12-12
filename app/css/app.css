@@ -1517,3 +1517,11 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 /* a quantity and the unit it is typed in (distribution approving / preparing orders) */
 .qty-unit { display: inline-flex; gap: 4px; align-items: center; }
 .unit-switch { width: auto; min-width: 64px; padding-inline: 6px; }
+
+/* receiving a whole purchase order: the LPOs of the supplier, the table filled from the one picked */
+.lpo-pick .lpo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.lpo-pick .lpo-chips button.on { background: var(--accent, #0d7a6f); color: #fff; }
+.lpo-receive { border: 1px solid var(--border, #ddd); border-radius: 10px; padding: 10px; margin-top: 6px; }
+.lpo-receive tr.off td { opacity: .45; }
+.lpo-receive .input.small { min-width: 70px; }
+.input.autofill { background: #fff7cc; }

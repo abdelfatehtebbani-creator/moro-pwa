@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.395', date: '2026-12-12',
+    ar: { news: ['استلام البضاعة: المورد أولًا ثم أمر الشراء. تظهر تحت المورد أوامر الشراء المعتمدة التي لم تُستلم كلها؛ اختيار واحد منها يملأ جدولًا بكل أصنافه (الكمية الباقية والسعر)، فتعدّل ما اختلف وتحفظ مرة واحدة. وزر «إغلاق الباقي» يُخرج أمر الشراء من القائمة إذا رُفض صنف أو لن يأتي.'] },
+    en: { news: ['Goods receiving: the supplier first, then the purchase order. Approved LPOs of the supplier not received in full are shown; picking one fills a table with all its items (what is left and the price): change what differs and save once. «Close the rest» takes an LPO off the list when an item is refused or not coming.'] } },
   { v: '0.9.394', date: '2026-12-12',
     ar: { news: ['الطلبيات: أُوقف مؤقتًا زر «تسليم للتوزيع» عند الأقسام المنتجة. عند اعتماد م.التوزيع للطلبية (أو تعديلها) تُعدّ أصنافها مسلّمة فورًا بالكمية المعتمدة، ويُسجَّل إنتاج ما ينقص. المخازن تسلّم كما كانت. مفتاح الإيقاف في إعدادات المستخدمين.'] },
     en: { news: ['Orders: «Hand to distribution» is paused for the producing departments. When distribution approves (or changes) an order, their items count as handed at once at the approved quantity, and what the stock lacks is recorded as made. The stores hand as before. The switch is in the Users screen settings.'] } },

@@ -90,7 +90,7 @@ var CAPS = (function () {
     // the day's orders of every shop added up item by item: requested, approved, issued, loaded, received
     'dash.dayorders':    ['nav.dashboard', 'orders.daySum', 'dash.dayorders'],
     'receive.view':      ['nav.receive'],
-    'receive.save':      ['nav.receive', 'movements.save', 'kind.RECEIPT', 'items.complete'],
+    'receive.save':      ['nav.receive', 'movements.save', 'kind.RECEIPT', 'items.complete', 'lpo.closeReceipt'],
     'receive.return':    ['nav.receive', 'movements.save', 'kind.SUPPLIER_RETURN'],
     'receive.edit_own':  ['movements.update', 'edit_own.receive'],
     'receive.edit_all':  ['movements.update', 'edit_own.receive', 'edit_all.receive'],
