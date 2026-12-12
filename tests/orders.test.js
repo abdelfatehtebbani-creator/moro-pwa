@@ -1112,3 +1112,13 @@ test('distribution picks the unit a line is shown in: kept on approval and on am
   const n = g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 36, unit: 'KG' }] }, tok.dist);
   assert.equal(n.error.code, 'nothing_changed');
 });
+
+test('a line handed already: a second handover says so (line_handed), not "not found"', () => {
+  const { g, tok } = env();
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 2 }], send: true }, tok.cashier).data.order;
+  g.api('orders.approve', { order_id: o.order_id }, tok.dist);
+  const l = g.api('shop.list', {}, tok.store).data[0];
+  assert.equal(g.api('shop.hand', { date: '2026-11-01', client_id: 'a1', lines: [{ line_id: l.line_id, qty: 2 }] }, tok.store).ok, true);
+  assert.equal(g.api('shop.hand', { date: '2026-11-01', client_id: 'a2', lines: [{ line_id: l.line_id, qty: 2 }] }, tok.store).error.code, 'line_handed');
+  assert.equal(g.api('shop.hand', { date: '2026-11-01', client_id: 'a3', lines: [{ line_id: 'SL999999', qty: 1 }] }, tok.store).error.code, 'not_found');
+});
