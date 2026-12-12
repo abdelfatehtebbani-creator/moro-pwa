@@ -7,6 +7,7 @@ import { t, errText } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { field, storePill } from '../components.js';
 import { reportToXlsx } from '../xlsx.js';
+import { loadSigs, sigOf, imagesReady } from '../sigs.js';
 
 const PERIODS = ['monthly', 'quarterly', 'yearly'];
 const r6 = (n) => Math.round(n * 1e6) / 1e6;
@@ -156,9 +157,12 @@ export async function render(root) {
       const go = await dialog((close) => [h('h3', t('approve_count'), ': ', c.count_id),
         h('p', t('approve_count_help', { n: diffs, c: counted(), total: rows.length })),
         exps ? h('p', t('approve_count_expiry', { n: exps })) : null,
-        h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn.danger', { type: 'button', onclick: () => close(true) }, t('approve_count')))]);
+        // «موافق»: approve without signature; «إعتماد»: with the approver's signature on the count sheet
+        h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
+          h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => close('ok') }, t('lpo_ok_nosign')),
+          h('button.btn.danger', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => close('sign') }, t('lpo_approve_sign')))]);
       if (!go) return;
-      try { const r = await call('counts.approve', { count_id: c.count_id }); await Data.refresh(); toast(t('count_approved', { n: r.adjustments }) + (r.expiries ? ' · ' + t('count_expiries', { n: r.expiries }) : ''), 'ok'); loadList(c.count_id); }
+      try { const r = await call('counts.approve', { count_id: c.count_id, sign: go === 'sign' }); await Data.refresh(); toast(t('count_approved', { n: r.adjustments }) + (r.expiries ? ' · ' + t('count_expiries', { n: r.expiries }) : ''), 'ok'); loadList(c.count_id); }
       catch (e) { toast(errText(e), 'err'); }
     }
     async function cancel() {
@@ -188,18 +192,26 @@ export async function render(root) {
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
-    const pdf = () => {
+    const pdf = async () => {
       const rep = report();
+      const approved = c.status === 'approved';
+      if (approved) await loadSigs();
+      const names = Data.userNames || {};
+      const pic = (id, on) => (on && sigOf(id) ? h('img.lp-sig', { src: sigOf(id), alt: '' }) : null);
       const area = h('div#print-area', { dir: 'ltr' }, h('div.pr-company', 'ALAKER SWEETS'), h('div.pr-sub', 'Inventory Management System'),
         h('div.pr-title', rep.title), h('div.pr-meta', h('b', rep.subtitle), h('span', 'Printed: ' + new Date().toLocaleString('en-GB'))),
         h('table.pr-table', h('thead', h('tr', rep.columns.map((col) => h('th', col.label)))),
           h('tbody', rep.rows.map((r) => h('tr', r.map((v, i) => h('td', { class: rep.columns[i].type === 't' ? '' : 'num' },
             v === '' ? '' : rep.columns[i].type === 'm' ? money(v) : rep.columns[i].type === 'n' ? fmtNum(v) : rep.columns[i].type === 'd' ? fmtDate(v) : String(v))))))),
-        h('div.pr-count', 'Number of items: ' + rep.rows.length));
+        h('div.pr-count', 'Number of items: ' + rep.rows.length),
+        // an approved count: who opened it and who approved it (with their signatures; the approver's only after «إعتماد»)
+        approved ? h('div.lpo-print', h('div.lp-sign',
+          h('div', pic(c.created_by, true), h('span'), 'Prepared by: ' + (names[c.created_by] || '')),
+          h('div', pic(c.approved_by, c.signed === true), h('span'), 'Approved by: ' + (names[c.approved_by] || '') + ' – ' + fmtDate(String(c.approved_at || '').slice(0, 10))))) : null);
       document.body.append(area);
       const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done);
-      window.print();
+      imagesReady(area).then(() => window.print());
     };
 
     detail.replaceChildren(h('div.card',

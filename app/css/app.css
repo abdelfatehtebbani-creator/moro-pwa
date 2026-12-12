@@ -530,7 +530,7 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .lpo-print .lp-to td { padding: 0 6pt 0 0; vertical-align: top; line-height: 1.2; }
 .lpo-print .lp-gap { margin-inline-start: 26pt; }
 .lpo-print .lp-logo { text-align: center; align-self: center; }
-.lpo-print .lp-logo img { width: 80pt; height: auto; }
+.lpo-print .lp-logo img { width: 95pt; height: auto; }
 .lpo-print .lp-co { padding-inline-start: 12pt; padding-bottom: 14pt; line-height: 1.25; }
 .lpo-print .lp-co-name { font-weight: 900; font-family: 'Arial Black', Arial, sans-serif; }
 .lpo-print .lp-grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 2pt; border: 1.5pt solid #000; }
@@ -551,6 +551,20 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .lpo-print .lp-sign { display: flex; justify-content: space-between; margin-top: 60pt; }
 .lpo-print .lp-sign div { width: 150pt; text-align: center; }
 .lpo-print .lp-sign span { display: block; border-top: 1.5pt solid #000; margin-bottom: 14pt; }
+.lpo-print .lp-sign div { position: relative; }
+.lpo-print .lp-sig { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); width: auto; height: auto; max-width: 150pt; max-height: 48pt; margin-bottom: -6pt; mix-blend-mode: multiply; }
+.sig-admin { margin-top: 14px; border-top: 1px solid var(--line, #dee2e6); padding-top: 10px; }
+.sig-admin h4 { margin: 0 0 4px; }
+.sig-list { display: grid; gap: 6px; margin: 8px 0; }
+.sig-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sig-row img { height: 40px; max-width: 180px; object-fit: contain; background: #fff; border: 1px solid #dee2e6; border-radius: 4px; padding: 2px; }
+.sig-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.sig-add select { max-width: 220px; }
+.lpo-print .cp-logo { text-align: center; margin-bottom: 8pt; }
+.lpo-print .cp-logo img { width: 70pt; height: auto; }
+/* an approved LPO drawn off screen to make its PDF (A4 at 96 px per inch) */
+.lpo-pdf { position: fixed; left: -10000px; top: 0; }
+.lpo-pdf .lpo-print { width: 794px; min-height: 1123px; padding: 38px 38px; box-sizing: border-box; background: #fff; }
 @media print { #print-area.lpo-print { font: 9.5pt Arial, Helvetica, sans-serif; color: #000; page: lpo; } }
 .lpo-preview-wrap { overflow: auto; max-height: 62vh; background: #e9ecef; padding: 12px; border-radius: 6px; }
 .lpo-preview-wrap .lpo-print { position: relative; background: #fff; width: 760px; min-height: 980px; margin: 0 auto; padding: 28px 30px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }

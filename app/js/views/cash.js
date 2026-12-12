@@ -7,6 +7,7 @@ import { Data } from '../data.js';
 import { t, errText, fmtDateTime } from '../i18n.js';
 import { h, toast, flash, fmtDate, trackFilled, dialog } from '../ui.js';
 import { field } from '../components.js';
+import { loadSigs, signBlock, imagesReady } from '../sigs.js';
 
 const KINDS = ['material', 'expense', 'supplier'];
 const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
@@ -77,7 +78,8 @@ export async function render(root) {
   }
 
   function viewer(s, lines) {
-    const decide = async (approve) => {
+    // approve: «موافق» (no signature) or «إعتماد» (sign: the approver's signature prints on the sheet)
+    const decide = async (approve, sign) => {
       let note = '';
       if (!approve) {
         note = await dialog((close) => {
@@ -98,7 +100,7 @@ export async function render(root) {
         }
         if (rejected_lines.length === lines.length) { toast(t('err.cash_all_rejected'), 'err'); return; }
       }
-      try { await Outbox.add('cash.decide', { sheet_id: s.sheet_id, approve, note, rejected_lines }, s.sheet_id); toast(t(approve ? 'cash_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
+      try { await Outbox.add('cash.decide', { sheet_id: s.sheet_id, approve, note, rejected_lines, sign: approve && sign === true }, s.sheet_id); toast(t(approve ? 'cash_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
       catch (e) { toast(errText(e), 'err'); return; }
       loadList(s.sheet_id);
     };
@@ -149,7 +151,8 @@ export async function render(root) {
       deciding ? h('small.muted', t('cash_refuse_help')) : null,
       h('div.form-actions',
         going ? h('span.pill.soon', t('sending')) : null,
-        !going && canDecide && s.status === 'submitted' ? h('button.btn', { type: 'button', onclick: () => decide(true) }, t('lpo_approve')) : null,
+        !going && canDecide && s.status === 'submitted' ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
+        !going && canDecide && s.status === 'submitted' ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
         !going && canDecide && s.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
         s.status === 'approved' ? h('button.btn', { type: 'button', onclick: () => printSheet(s, lines) }, t('cash_print')) : null,
         h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
@@ -297,12 +300,14 @@ function confirmBox(text) {
 }
 
 /** The approved sheet on A4, like the paper "CASH PURCHASE" sheet. */
-function printSheet(s, lines) {
+async function printSheet(s, lines) {
+  await loadSigs();
   const d = String(s.date);
   const by = (Data.userNames || {})[s.decided_by] || '';
   const opening = s.opening === '' ? null : Number(s.opening);
   const approved = s.approved_total !== '' && s.approved_total !== undefined ? Number(s.approved_total) : Number(s.total);
   const area = h('div#print-area.lpo-print.cash-print', { dir: 'ltr' },
+    h('div.cp-logo', h('img', { src: 'icons/alaker-logo.svg', alt: '' })),
     h('table.cp-grid',
       h('colgroup', h('col', { style: 'width:62%' }), h('col', { style: 'width:14%' }), h('col', { style: 'width:24%' })),
       h('tbody',
@@ -314,9 +319,10 @@ function printSheet(s, lines) {
         h('tr.cp-total', h('td', 'TOTAL'), h('td.cp-num', money(approved)), h('td')),
         opening !== null ? h('tr.cp-total', h('td', 'BALANCE'), h('td.cp-num', money(opening - approved)), h('td')) : null)),
     h('div.lp-ok', 'Approved by ' + by + ' on ' + fmtDate(String(s.decided_at).slice(0, 10))),
-    h('div.lp-sign', h('div', h('span'), 'Purchasing Manager'), h('div', h('span'), 'Finance Manager')));
+    signBlock(true, s.created_by, s.decided_by, s.signed === true));
   document.body.append(area);
   const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
-  window.print();
+  // the logo and the signatures must be loaded before the print dialog opens
+  imagesReady(area).then(() => window.print());
 }

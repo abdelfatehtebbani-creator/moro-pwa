@@ -83,3 +83,28 @@ test('receiving: the approved LPOs with what is left of each item; an LPO receiv
   rec(4);
   assert.deepEqual(open(), []);
 });
+
+test('LPO: the admin saves a signature per user; LPO users read them, the boot data never carries them', () => {
+  const { g, tok } = env();
+  const buyerId = g.rows('Users').find((u) => u.username === 'buyer').user_id;
+  const sig = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64');
+  assert.equal(g.api('lpo.settings', { signature: { user_id: buyerId, data: sig } }, tok.buyer).error.code, 'forbidden');
+  assert.equal(g.api('lpo.settings', { signature: { user_id: 'U999', data: sig } }, tok.admin).error.code, 'not_found');
+  assert.equal(g.api('lpo.settings', { signature: { user_id: buyerId, data: 'data:text/html;base64,AAAA' } }, tok.admin).error.code, 'photo_invalid');
+  assert.equal(g.api('lpo.settings', { signature: { user_id: buyerId, data: sig } }, tok.admin).ok, true);
+  assert.deepEqual(g.api('lpo.signatures', {}, tok.buyer).data.sigs, { [buyerId]: sig });
+  const boot = g.api('data.bootstrap', {}, tok.buyer).data;
+  assert.equal(JSON.stringify(boot).includes('svg+xml'), false);
+  g.api('lpo.settings', { signature: { user_id: buyerId, data: '' } }, tok.admin);
+  assert.deepEqual(g.api('lpo.signatures', {}, tok.admin).data.sigs, {});
+});
+
+test('LPO: «موافق» approves without the signature, «إعتماد» (sign) with it', () => {
+  const { g, tok } = env();
+  const a = g.api('lpo.save', lpo({ submit: true }), tok.buyer).data;
+  const b = g.api('lpo.save', lpo({ submit: true }), tok.buyer).data;
+  g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true }, tok.admin);
+  g.api('lpo.decide', { lpo_id: b.lpo_id, approve: true, sign: true }, tok.admin);
+  assert.equal(g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data.lpo.signed, false);
+  assert.equal(g.api('lpo.get', { lpo_id: b.lpo_id }, tok.buyer).data.lpo.signed, true);
+});

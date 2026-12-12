@@ -9,6 +9,7 @@ import { t, errText, fmtDateTime } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { combo, field } from '../components.js';
 import * as cash from './cash.js';
+import { loadSigs, signBlock, imagesReady } from '../sigs.js';
 
 const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
 const PILL = { draft: 'out', submitted: 'soon', approved: 'in', rejected: 'low', cancelled: 'out' };
@@ -106,7 +107,8 @@ async function renderLpo(root) {
   // ---------- read-only view: approve / reject (admin), print (approved)
   function viewer(l, lines) {
     const p = Data.parties.get(l.party_id) || {};
-    const decide = async (approve) => {
+    // approve: «موافق» (no signature) or «إعتماد» (sign = true: the approver's signature prints on the LPO)
+    const decide = async (approve, sign) => {
       let note = '';
       if (!approve) {
         note = await dialog((close) => {
@@ -118,7 +120,7 @@ async function renderLpo(root) {
         if (!note) return;
       }
       // queued and sent in the background: the screen does not wait for the server
-      try { await Outbox.add('lpo.decide', { lpo_id: l.lpo_id, approve, note }, 'LPO ' + l.lpo_no); toast(t(approve ? 'lpo_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
+      try { await Outbox.add('lpo.decide', { lpo_id: l.lpo_id, approve, note, sign: approve && sign === true }, 'LPO ' + l.lpo_no); toast(t(approve ? 'lpo_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
       catch (e) { toast(errText(e), 'err'); return; }
       viewer(l, lines);
     };
@@ -126,6 +128,7 @@ async function renderLpo(root) {
     // the order as it will print, before the decision (approve or reject from there)
     const preview = async () => {
       const ask = !going && canDecide && l.status === 'submitted';
+      await loadSigs();
       const total = lines.reduce((s, x) => s + Number(x.total || 0), 0);
       const pick = await dialog((close) => [
         h('h3', t('lpo_preview')),
@@ -134,8 +137,9 @@ async function renderLpo(root) {
         h('div.actions',
           h('button.btn.secondary', { type: 'button', onclick: () => close('') }, t('close')),
           ask ? h('button.btn.danger', { type: 'button', onclick: () => close('reject') }, t('lpo_reject')) : null,
-          ask ? h('button.btn', { type: 'button', onclick: () => close('approve') }, t('lpo_approve')) : null)]);
-      if (pick) decide(pick === 'approve');
+          ask ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => close('ok') }, t('lpo_ok_nosign')) : null,
+          ask ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => close('sign') }, t('lpo_approve_sign')) : null)]);
+      if (pick) decide(pick !== 'reject', pick === 'sign');
     };
     detail.replaceChildren(h('div.card',
       h('h2', 'LPO ', l.lpo_no, ' ', h('span', { class: 'pill ' + PILL[l.status] }, t('lpo_st_' + l.status))),
@@ -151,9 +155,11 @@ async function renderLpo(root) {
       h('div.form-actions',
         going ? h('span.pill.soon', t('sending')) : null,
         l.status !== 'approved' ? h('button.btn.secondary', { type: 'button', onclick: preview }, t('lpo_preview')) : null,
-        !going && canDecide && l.status === 'submitted' ? h('button.btn', { type: 'button', onclick: () => decide(true) }, t('lpo_approve')) : null,
+        !going && canDecide && l.status === 'submitted' ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
+        !going && canDecide && l.status === 'submitted' ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
         !going && canDecide && l.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
         l.status === 'approved' ? h('button.btn', { type: 'button', onclick: () => printLpo(l, lines) }, t('lpo_print')) : null,
+        l.status === 'approved' && canWrite ? h('button.btn', { type: 'button', onclick: () => sendLpo(l, lines) }, t('lpo_send_out')) : null,
         h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
     detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -285,7 +291,8 @@ async function renderLpo(root) {
     const preview = async () => {
       if (!complete()) return;
       const p = payload(true);
-      const draft = { ...p, lpo_no: p.lpo_no, status: 'draft' };
+      const draft = { ...p, lpo_no: p.lpo_no, status: 'draft', created_by: (l && l.created_by) || (Data.user || {}).user_id };
+      await loadSigs();
       const lines = p.lines.map((x) => ({ ...x, total: r2((Number(x.qty) || 0) * (Number(x.price) || 0)) }));
       const go = await dialog((close) => [
         h('h3', t('lpo_preview')),
@@ -336,7 +343,7 @@ async function renderLpo(root) {
       const company = h('textarea.input#lpo-company', { rows: 4 }, b.lpo_company || '');
       const start = h('input.input.num#lpo-start', { type: 'number', min: 1, value: nextNo });
       return [h('h3', t('lpo_settings')), field(t('lpo_terms'), terms), h('small.muted', t('lpo_terms_help')), field(t('lpo_company'), company),
-        field(t('lpo_next_no'), start), h('small.muted', t('lpo_next_help')),
+        field(t('lpo_next_no'), start), h('small.muted', t('lpo_next_help')), signaturesBox(),
         h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
           h('button.btn', { type: 'button', onclick: () => close({ terms: terms.value, company: company.value, start: start.value }) }, t('save')))];
     });
@@ -360,6 +367,73 @@ async function renderLpo(root) {
   if (!canDecide) markSeen();
 }
 
+/** The admin: a signature picture per user (saved at once, apart from the other settings). */
+function signaturesBox() {
+  const box = h('div.sig-admin');
+  const names = Data.userNames || {};
+  const users = Object.keys(names).sort((a, b) => String(names[a]).localeCompare(String(names[b])));
+  const who = h('select.input#sig-user', h('option', { value: '' }, t('sig_pick_user')), users.map((id) => h('option', { value: id }, names[id])));
+  const file = h('input#sig-file', { type: 'file', accept: 'image/svg+xml,image/png,image/jpeg,.svg' });
+  const list = h('div.sig-list');
+  const save = async (userId, data) => {
+    try { await call('lpo.settings', { signature: { user_id: userId, data } }); toast(t('saved'), 'ok'); }
+    catch (e) { toast(errText(e), 'err'); return false; }
+    await draw(true);
+    return true;
+  };
+  const draw = async (force) => {
+    const sigs = await loadSigs(force);
+    const ids = Object.keys(sigs);
+    list.replaceChildren(...(ids.length ? ids.map((id) => h('div.sig-row', h('b', names[id] || id), h('img', { src: sigs[id], alt: '' }),
+      h('button.btn.danger.small', { type: 'button', onclick: async () => { if (await confirmBox(t('sig_remove_confirm', { u: names[id] || id }))) save(id, ''); } }, t('delete'))))
+      : [h('small.muted', t('sig_none'))]));
+  };
+  const add = async () => {
+    if (!who.value) return flash(who);
+    if (!file.files[0]) return flash(file);
+    let data;
+    try { data = await sigData(file.files[0]); } catch { toast(t('sig_bad_file'), 'err'); return; }
+    if (await save(who.value, data)) { file.value = ''; who.value = ''; }
+  };
+  draw(true);
+  box.append(h('h4', t('sig_title')), h('small.muted', t('sig_help')), list,
+    h('div.sig-add', who, file, h('button.btn.small', { type: 'button', onclick: add }, t('sig_save'))));
+  return box;
+}
+
+/** A signature file → a small data URL: an SVG as it is, a photo made at most 600 px wide (PNG keeps transparency). */
+function sigData(f) {
+  const MAX = 45000;
+  if (/svg/i.test(f.type) || /\.svg$/i.test(f.name)) {
+    return f.text().then((txt) => {
+      if (!/<svg[\s>]/i.test(txt) || /<script|\son\w+=/i.test(txt)) throw new Error('bad');
+      const out = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(txt)));
+      if (out.length > MAX) throw new Error('big');
+      return out;
+    });
+  }
+  return new Promise((ok, fail) => {
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let side = 600, out = '';
+      do {
+        const k = Math.min(1, side / img.width);
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/png');
+        if (out.length > MAX) out = c.toDataURL('image/jpeg', 0.8);
+        side = Math.round(side * 0.75);
+      } while (out.length > MAX && side > 150);
+      out.length > MAX ? fail(new Error('big')) : ok(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('bad')); };
+    img.src = url;
+  });
+}
+
 function fact(label, value) {
   return value === '' || value === null || value === undefined ? null : h('div', h('small.muted', label), h('div', h('bdi', value)));
 }
@@ -379,16 +453,151 @@ function confirmBox(text) {
 }
 
 /** Prints the LPO on one A4 page. */
-function printLpo(l, lines) {
+async function printLpo(l, lines) {
+  await loadSigs();
   const area = lpoSheet(l, lines, false);
   area.id = 'print-area';
   document.body.append(area);
   const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
-  // the logo must be loaded before the print dialog opens
-  const img = area.querySelector('img');
-  const go = () => window.print();
-  if (img.complete) go(); else { img.onload = go; img.onerror = go; }
+  // the logo and the signature must be loaded before the print dialog opens
+  imagesReady(area).then(() => window.print());
+}
+
+
+// ---------- sending an approved LPO to the supplier (WhatsApp / e-mail) as a PDF
+let h2c = null;
+function loadHtml2canvas() {
+  if (window.html2canvas) return Promise.resolve(window.html2canvas);
+  if (!h2c) h2c = new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'js/vendor/html2canvas.min.js';
+    sc.onload = () => ok(window.html2canvas);
+    sc.onerror = () => { h2c = null; fail(new Error(t('lpo_pdf_failed'))); };
+    document.head.append(sc);
+  });
+  return h2c;
+}
+
+/** One A4 page PDF holding a JPEG picture (fit to the page, top-aligned). */
+function jpegPdf(jpeg, w, h) {
+  const enc = new TextEncoder();
+  const W = 595.28, H = 841.89;
+  const k = Math.min(W / w, H / h);
+  const dw = w * k, dh = h * k;
+  const f = (n) => n.toFixed(2);
+  const content = 'q ' + f(dw) + ' 0 0 ' + f(dh) + ' ' + f((W - dw) / 2) + ' ' + f(H - dh) + ' cm /Im0 Do Q';
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>',
+    '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream',
+    null];
+  const parts = [enc.encode('%PDF-1.4\n')];
+  let len = parts[0].length;
+  const offs = [];
+  objs.forEach((o, i) => {
+    offs.push(len);
+    const chunk = o !== null ? [enc.encode((i + 1) + ' 0 obj\n' + o + '\nendobj\n')]
+      : [enc.encode((i + 1) + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n'), jpeg, enc.encode('\nendstream\nendobj\n')];
+    chunk.forEach((c) => { parts.push(c); len += c.length; });
+  });
+  const xref = 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+    'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + len + '\n%%EOF';
+  parts.push(enc.encode(xref));
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+/** The approved LPO as a PDF file, drawn from the same sheet that prints. */
+async function lpoPdf(l, lines) {
+  const [html2canvas] = await Promise.all([loadHtml2canvas(), loadSigs()]);
+  const sheet = lpoSheet(l, lines, false);
+  const box = h('div.lpo-pdf', sheet);
+  document.body.append(box);
+  try {
+    await imagesReady(sheet);
+    const canvas = await html2canvas(sheet, { scale: 2, backgroundColor: '#ffffff', logging: false });
+    const data = canvas.toDataURL('image/jpeg', 0.9);
+    const bin = atob(data.slice(data.indexOf(',') + 1));
+    const jpeg = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i);
+    return new File([jpegPdf(jpeg, canvas.width, canvas.height)], 'LPO-' + l.lpo_no + '.pdf', { type: 'application/pdf' });
+  } finally { box.remove(); }
+}
+
+function download(file) {
+  const a = h('a', { href: URL.createObjectURL(file), download: file.name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+/** A Qatar number for wa.me: digits only, 974 added to an 8-digit local number. */
+function waNumber(...phones) {
+  for (const x of phones) {
+    let d = String(x || '').replace(/\D/g, '').replace(/^00/, '');
+    if (d.length === 8) d = '974' + d;
+    if (d.length >= 10) return d;
+  }
+  return '';
+}
+
+/** The purchasing manager sends the approved LPO: a phone shares the PDF (WhatsApp, Gmail...);
+    a computer downloads the PDF and opens the supplier's WhatsApp chat or a new e-mail to attach it to. */
+async function sendLpo(l, lines) {
+  const p = Data.parties.get(l.party_id) || {};
+  const b = Data.boot || {};
+  const company = String(b.lpo_company || '').split('\n').map((x) => x.trim()).filter(String)[0] || 'Al Aker Sweets';
+  const total = lines.reduce((s, x) => s + Number(x.total || 0), 0);
+  const subject = 'LPO ' + l.lpo_no + ' – ' + company;
+  const text = 'Dear ' + (p.contact || p.name || 'Sir/Madam') + ',\n\nPlease find attached our purchase order L.P.O ' + l.lpo_no +
+    ' dated ' + fmtDate(l.date) + (l.delivery_date ? ', delivery date ' + fmtDate(l.delivery_date) : '') + ', total ' + money(total) + ' QR.\n' +
+    'Kindly mention the L.P.O number on the delivery note and the invoice.\n\nBest regards,\n' + ((Data.user || {}).display_name || '') + '\n' + company;
+  const phone = waNumber(p.contact_phone, p.tel);
+  const how = await dialog((close) => [
+    h('h3', t('lpo_send_out') + ' – LPO ' + l.lpo_no),
+    h('p', h('bdi', p.name || l.party_id)),
+    h('p.muted', t('lpo_send_help_phone')),
+    !phone ? h('small.muted', t('lpo_send_no_phone')) : null,
+    !p.email ? h('div', h('small.muted', t('lpo_send_no_email'))) : null,
+    // missing number or e-mail: straight to the supplier's card in «Materials & suppliers – Parties»
+    (!phone || !p.email) && Data.can('nav.masters') && Data.can('tab.parties')
+      ? h('div', h('button.btn.secondary.small', { type: 'button', onclick: () => close('party') }, t('lpo_send_fix_party'))) : null,
+    h('div.actions',
+      h('button.btn.secondary', { type: 'button', onclick: () => close('') }, t('close')),
+      h('button.btn.secondary', { type: 'button', onclick: () => close('pdf') }, t('lpo_send_pdf')),
+      h('button.btn', { type: 'button', onclick: () => close('mail') }, t('lpo_send_mail')),
+      h('button.btn', { type: 'button', onclick: () => close('wa') }, t('lpo_send_wa')))]);
+  if (!how) return;
+  if (how === 'party') { (await import('./masters.js')).openParty(l.party_id); return; }
+  toast(t('lpo_pdf_making'));
+  let file;
+  try { file = await lpoPdf(l, lines); } catch (e) { toast(t('lpo_pdf_failed'), 'err'); return; }
+  if (how === 'pdf') { download(file); return; }
+  // two ways, the user picks (making the PDF takes a moment, so each needs a fresh press):
+  //  - open the supplier's chat / a new e-mail to them with the intro text, the PDF downloaded to drop in it
+  //    (a link can open a chat but never attach a file);
+  //  - the device's share window with the PDF attached (pick WhatsApp / the mail app, then the supplier)
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  const wa = how === 'wa';
+  const open = () => {
+    download(file);
+    if (wa) window.open((phone ? 'https://wa.me/' + phone : 'https://wa.me/') + '?text=' + encodeURIComponent(text), '_blank');
+    else location.href = 'mailto:' + String(p.email || '').trim() + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+    toast(t('lpo_send_attach', { f: file.name }), 'ok');
+  };
+  await dialog((close) => [
+    h('h3', file.name),
+    h('p', t('lpo_send_ready')),
+    h('ul.muted', h('li', t(wa ? 'lpo_send_way_chat' : 'lpo_send_way_mail')), canShare ? h('li', t('lpo_send_way_share')) : null),
+    h('div.actions',
+      h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('close')),
+      canShare ? h('button.btn.secondary', { type: 'button', onclick: () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+        navigator.share({ files: [file], title: subject, text }).catch(() => {});
+        close();
+      } }, t('lpo_send_share')) : null,
+      h('button.btn', { type: 'button', onclick: () => { open(); close(); } }, t(wa ? 'lpo_send_open_chat' : 'lpo_send_open_mail')))]);
 }
 
 /** The LPO laid out like the company's paper form (a preview carries a "not approved" mark). */
@@ -412,7 +621,7 @@ function lpoSheet(l, lines, draft) {
           h('tr', h('td', 'Fax:'), h('td', p.fax || '')),
           h('tr', h('td', 'e-mail:'), h('td', p.email || '')),
           h('tr', h('td', 'Contact:'), h('td', h('span.lp-b', p.contact || ''), h('span.lp-gap', p.contact_phone || '')))))),
-      h('div.lp-logo', h('img', { src: 'icons/lpo-logo.svg', alt: '' })),
+      h('div.lp-logo', h('img', { src: 'icons/alaker-logo.svg', alt: '' })),
       h('div.lp-co', company.map((x, i) => h('div', { class: i === 0 ? 'lp-co-name' : '' }, x)))),
     h('table.lp-grid',
       h('colgroup', [7, 8, 27, 18, 20, 20].map((w) => h('col', { style: 'width:' + w + '%' }))),
@@ -429,5 +638,7 @@ function lpoSheet(l, lines, draft) {
         h('tr', h('td.lp-b', 'SubTotal'), h('td.lp-box', money(total))),
         h('tr', h('td.lp-b', 'Total (QR)'), h('td.lp-box', money(total)))))),
     h('ol.lp-terms', terms.map((x) => h('li', x.replace(/^\d+[.)]\s*/, '')))),
-    h('div.lp-sign', h('div', h('span'), 'Purchasing Manager'), h('div', h('span'), 'Finance Manager')));
+    // the writer's signature always (previews too); the approver's once approved with «إعتماد»
+    signBlock(true, l.created_by, l.decided_by, l.status === 'approved' && l.signed === true));
 }
+

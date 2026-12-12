@@ -439,6 +439,8 @@ var Masters = {
     var settings = Settings.all();
     var batches = Batches.all();
     ['seq_movement', 'migrated_from', 'migrated_at'].forEach(function (k) { delete settings[k]; });
+    // signatures are pictures: only the LPO / cash sheet screens ask for them (lpo.signatures)
+    Object.keys(settings).forEach(function (k) { if (k.indexOf('sig_') === 0) delete settings[k]; });
     return {
       user: session,
       permissions: session.perms,
