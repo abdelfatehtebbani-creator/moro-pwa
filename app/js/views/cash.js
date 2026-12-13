@@ -184,10 +184,14 @@ export async function render(root) {
       toast(t('cash_restored'), 'ok');
     }
     const suppliers = [...Data.parties.values()].filter((p) => p.kind === 'supplier' && p.active === true).sort((a, b) => a.name.localeCompare(b.name));
+    const storeItems = Data.activeItems().filter((i) => Data.storeOf(i) !== 'FINAL').sort((a, b) => a.name.localeCompare(b.name));
+    const itemByName = new Map(storeItems.map((i) => [i.name.trim().toLowerCase(), i]));
     const byName = new Map(suppliers.map((p) => [p.name.trim().toLowerCase(), p.party_id]));
     const lists = h('div', { hidden: true },
       h('datalist#cash-who', [...new Set([...suppliers.map((p) => p.name), ...names.payee])].map((n) => h('option', { value: n }))),
       h('datalist#cash-paid', names.paid_by.map((n) => h('option', { value: n }))),
+      // the item description: picked from the stores' items (not the final products), or typed freely (petrol, a transfer…)
+      h('datalist#cash-items', storeItems.map((i) => h('option', { value: i.name }, Data.nameOf(i) !== i.name ? Data.nameOf(i) : (i.unit || '')))),
       h('datalist#cash-req', names.requested_by.map((n) => h('option', { value: n }))),
       // branch: the factory, the house or a shop
       h('datalist#cash-branch', ['Factory', 'House', ...[...Data.parties.values()].filter((p) => p.kind === 'shop' && p.active === true).map((p) => p.name).sort()]
@@ -225,13 +229,24 @@ export async function render(root) {
       const who = trackFilled(h('input.input.cash-who', { list: 'cash-who', placeholder: t('cash_who_hint'),
         value: x.party_id ? (Data.parties.get(x.party_id) || {}).name || '' : x.payee || '' }));
       const branch = trackFilled(h('input.input.cash-branch', { list: 'cash-branch', value: x.branch || '', placeholder: 'Factory' }));
-      const desc = trackFilled(h('input.input.cash-desc', { value: x.description || '', placeholder: t('cash_desc_hint') }));
+      const desc = trackFilled(h('input.input.cash-desc', { list: 'cash-items', value: x.description || '', placeholder: t('cash_desc_hint') }));
       const qty = trackFilled(h('input.input.num.cash-qty', { type: 'number', min: 0, step: 'any', value: x.qty === undefined ? '' : x.qty }));
       const uom = trackFilled(h('input.input.cash-uom', { list: 'cash-uom', value: x.uom || '' }));
       const amount = trackFilled(h('input.input.num.cash-amount', { type: 'number', min: 0, step: 'any', value: x.amount === undefined ? '' : x.amount }));
       const paid = trackFilled(h('input.input.cash-paid', { list: 'cash-paid', value: x.paid_by || '' }));
       amount.addEventListener('input', recalc);
       const row = { who, branch, desc, qty, uom, amount, paid, kind: x.kind || 'material', req: x.requested_by || '', item_id: x.item_id || '' };
+      // an item picked from the list is linked to it (its unit fills an empty UOM); typed text stays free
+      desc.addEventListener('change', () => {
+        const it = itemByName.get(desc.value.trim().toLowerCase());
+        row.item_id = it ? it.item_id : '';
+        if (it && !uom.value && it.unit) uom.value = it.unit;
+      });
+      // a remark typed once is offered again in the next lines
+      paid.addEventListener('change', () => {
+        const v = paid.value.trim(), dl = document.getElementById('cash-paid');
+        if (v && dl && ![...dl.options].some((o) => o.value === v)) dl.append(h('option', { value: v }));
+      });
       row.tr = h('tr', h('td', who), h('td', branch), h('td', desc), h('td', qty), h('td', uom), h('td', amount), h('td', paid),
         h('td', h('button.btn.small.secondary', { type: 'button', title: t('delete'), onclick: () => { rows.splice(rows.indexOf(row), 1); row.tr.remove(); recalc(); changed(); } }, '✕')));
       rows.push(row);
