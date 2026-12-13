@@ -134,14 +134,23 @@ export async function render(root) {
         price: String(p), per: u, amount: String(Math.round(q * p * 100) / 100), discount: 0, discount_kind: '',
         doc_no: invoice.value.trim(), location: b.loc.value, expiry: b.ex ? b.ex.value : '', lpo_no: x[0] };
     });
+    // sent at once, not queued: the table stays (with what was typed) until the server has saved it, and says
+    // why when it refuses (a whole delivery is not left waiting unseen on the device)
+    btn.textContent = t('sending');
     try {
-      await Outbox.add('movements.save', { movements }, 'LPO ' + x[0]);
+      await call('movements.save', { movements });
       status.textContent = t('lpo_received', { n: movements.length, no: x[0] }) + ' ' + new Date().toLocaleTimeString('en-GB');
       status.className = 'form-status ok';
+      toast(t('lpo_received', { n: movements.length, no: x[0] }), 'ok');
       lpo.value = '';
       closeBatch();
+      Data.refresh().catch(() => {});
       loadRecords();
-    } finally { btn.disabled = false; }
+    } catch (e) {
+      status.textContent = t('lpo_not_saved') + ': ' + errText(e);
+      status.className = 'form-status err';
+      toast(t('lpo_not_saved') + ': ' + errText(e), 'err');
+    } finally { btn.disabled = false; btn.textContent = t('lpo_receive_save'); }
   }
   async function closeLpo(x) {
     const ok = await dialog((close) => [h('h3', t('lpo_close_rest')), h('p', t('lpo_close_rest_ask', { no: x[0] })),

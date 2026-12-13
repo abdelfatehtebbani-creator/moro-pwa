@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.397', date: '2026-12-13',
+    ar: { news: ['استلام البضاعة حسب LPO: الجدول يبقى بما كتبته حتى يؤكد الخادم الحفظ، وإن رُفض الاستلام يظهر السبب ولا تُفقد البيانات.'] },
+    en: { news: ['Receiving by LPO: the table keeps what was typed until the server confirms the save; if the receipt is refused, the reason is shown and nothing is lost.'] } },
   { v: '0.9.396', date: '2026-12-13',
     ar: { news: ['المشتريات النقدية: خانات الإدخال صارت مثل نموذج «Petty Cash Request Form»: اسم المورد، الفرع، وصف الصنف، الكمية، الوحدة، المبلغ، ملاحظات.', 'الورقة المطبوعة صارت بنفس النموذج: الشعار، تاريخ الطلب، الجدول مع سطر فارغ بين الموردين، Total Amount و Cash on hand و Required Amount، وإمضاءا Procurement Manager و Finance Manager.', 'الورقة النقدية تُحفظ تلقائيًا: على الجهاز عند كل تغيير، وكمسودة على الخادم عند إغلاقها أو الخروج من الشاشة أو التطبيق. الورقة غير المكتملة ترجع مفتوحة.'] },
     en: { news: ['Cash purchases: the entry columns now follow the «Petty Cash Request Form»: supplier name, branch, item description, qty, UOM, total, remarks.', 'The printed sheet is the same form: logo, request date, the table with a blank row between suppliers, Total Amount, Cash on hand and Required Amount, and the Procurement Manager and Finance Manager signatures.', 'A cash sheet saves by itself: on the device at every change, and as a draft on the server when closed or when leaving the screen or the app. An unfinished sheet comes back open.'] } },
