@@ -116,3 +116,11 @@ test('cash: a line keeps the Petty Cash form fields (branch, qty, UOM)', () => {
   const l = g.api('cash.get', { sheet_id: r.sheet_id }, tok.buyer).data.lines[0];
   assert.deepEqual([l.branch, l.qty, l.uom, l.kind, l.paid_by], ['Salwa', 2, 'Pack', 'expense', 'Nassif']);
 });
+
+test('cash: everyone who may open cash purchases sees every sheet (a draft too); only its writer or the approver edits it', () => {
+  const { g, tok } = env();
+  const r = g.api('cash.save', sheet(), tok.buyer).data;
+  assert.ok(g.api('cash.list', {}, tok.acc).data.sheets.some((s) => s.sheet_id === r.sheet_id));
+  assert.equal(g.api('cash.get', { sheet_id: r.sheet_id }, tok.acc).data.sheet.sheet_id, r.sheet_id);
+  assert.equal(g.api('cash.save', sheet({ sheet_id: r.sheet_id }), tok.acc).error.code, 'forbidden');
+});
