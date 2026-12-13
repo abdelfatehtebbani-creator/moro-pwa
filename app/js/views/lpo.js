@@ -47,6 +47,9 @@ let section = '';
 let sentHook = null;
 ['moro:sent', 'moro:rejected'].forEach((ev) => window.addEventListener(ev, (e) => { if (sentHook) sentHook(e); }));
 
+/** Leaving the screen: an open cash sheet is saved as a draft. */
+export function dispose() { cash.dispose(); }
+
 export async function render(root) {
   const parts = [Data.can('lpo.list') ? 'lpo' : null, Data.can('cash.list') ? 'cash' : null].filter(Boolean);
   if (!parts.includes(section)) section = parts[0] || 'lpo';

@@ -34,7 +34,23 @@ const whoOf = (x) => (x.party_id ? (Data.parties.get(x.party_id) || {}).name || 
 let sentHook = null;
 ['moro:sent', 'moro:rejected'].forEach((ev) => window.addEventListener(ev, (e) => { if (sentHook) sentHook(e); }));
 
+// the sheet being written is never lost: kept on the device at every change (and brought back when it opens
+// again), and saved as a draft on the server when the user closes it, leaves the screen or hides the app
+const WIP = () => 'moro.cash.wip.' + ((Data.user || {}).user_id || '');
+const wipRead = () => { try { return JSON.parse(localStorage.getItem(WIP()) || 'null'); } catch { return null; } };
+const wipClear = () => { try { localStorage.removeItem(WIP()); } catch { /* storage blocked */ } };
+let leaveEditor = null;          // saves the open sheet as a draft (set while the editor is open)
+let onHide = null;
+/** Leaving the screen: the open sheet becomes a draft on the server. */
+export function dispose() {
+  if (leaveEditor) leaveEditor();
+  if (onHide) { document.removeEventListener('visibilitychange', onHide); onHide = null; }
+}
+
 export async function render(root) {
+  dispose();
+  onHide = () => { if (document.visibilityState === 'hidden' && leaveEditor) leaveEditor(true); };
+  document.addEventListener('visibilitychange', onHide);
   const canWrite = Data.can('cash.save');
   const canDecide = Data.can('cash.decide');
   const list = h('tbody', h('tr', h('td.empty', { colspan: 6 }, '…')));
@@ -65,6 +81,7 @@ export async function render(root) {
   }
 
   async function show(id) {
+    if (leaveEditor) leaveEditor();
     let res;
     try { res = await call('cash.get', { sheet_id: id }); } catch (e) { toast(errText(e), 'err'); return; }
     const s = res.sheet;
@@ -157,6 +174,15 @@ export async function render(root) {
   }
 
   function editor(s, lines, before) {
+    if (leaveEditor) leaveEditor();
+    // what was being typed in this sheet (or a new one) and not saved by hand comes back
+    let sheetId = s ? s.sheet_id : '';
+    const wip = wipRead();
+    let dirty = false, wDate = '', wNote = null;
+    if (wip && (wip.sheet_id || '') === sheetId && Array.isArray(wip.lines) && wip.lines.length) {
+      lines = wip.lines; wDate = wip.date || ''; wNote = wip.note; dirty = true;
+      toast(t('cash_restored'), 'ok');
+    }
     const suppliers = [...Data.parties.values()].filter((p) => p.kind === 'supplier' && p.active === true).sort((a, b) => a.name.localeCompare(b.name));
     const byName = new Map(suppliers.map((p) => [p.name.trim().toLowerCase(), p.party_id]));
     const lists = h('div', { hidden: true },
@@ -167,8 +193,8 @@ export async function render(root) {
       h('datalist#cash-branch', ['Factory', 'House', ...[...Data.parties.values()].filter((p) => p.kind === 'shop' && p.active === true).map((p) => p.name).sort()]
         .map((n) => h('option', { value: n }))),
       h('datalist#cash-uom', Data.unitOptions().map((o) => h('option', { value: o.value }))));
-    const date = trackFilled(h('input.input#cash-date', { type: 'date', value: s ? s.date : Data.todayIso() }));
-    const note = trackFilled(h('input.input#cash-note', { value: s ? s.note : '' }));
+    const date = trackFilled(h('input.input#cash-date', { type: 'date', value: wDate || (s ? s.date : Data.todayIso()) }));
+    const note = trackFilled(h('input.input#cash-note', { value: wNote !== null ? wNote : s ? s.note : '' }));
     const body = h('tbody');
     const totalEl = h('b.num', '0.00'), afterEl = h('b.num', '');
     const onHand = s ? before : balance;
@@ -194,15 +220,37 @@ export async function render(root) {
       amount.addEventListener('input', recalc);
       const row = { who, branch, desc, qty, uom, amount, paid, kind: x.kind || 'material', req: x.requested_by || '', item_id: x.item_id || '' };
       row.tr = h('tr', h('td', who), h('td', branch), h('td', desc), h('td', qty), h('td', uom), h('td', amount), h('td', paid),
-        h('td', h('button.btn.small.secondary', { type: 'button', title: t('delete'), onclick: () => { rows.splice(rows.indexOf(row), 1); row.tr.remove(); recalc(); } }, '✕')));
+        h('td', h('button.btn.small.secondary', { type: 'button', title: t('delete'), onclick: () => { rows.splice(rows.indexOf(row), 1); row.tr.remove(); recalc(); changed(); } }, '✕')));
       rows.push(row);
       body.append(row.tr);
       recalc();
       if (!x.description) who.focus();
     }
 
+    const lineOf = (r) => ({ kind: r.kind, payee: r.who.value, item_id: r.item_id, description: r.desc.value, amount: r.amount.value,
+      paid_by: r.paid.value, requested_by: r.req, branch: r.branch.value, qty: r.qty.value, uom: r.uom.value });
+    const keep = () => {
+      try { localStorage.setItem(WIP(), JSON.stringify({ sheet_id: sheetId, date: date.value, note: note.value, lines: rows.map(lineOf) })); }
+      catch { /* storage blocked or full */ }
+    };
+    const changed = () => { dirty = true; keep(); };
+    // a draft on the server, by itself: only complete lines (described, with an amount); the rest stays on the device
+    const autoSave = async () => {
+      if (!dirty || !date.value) return;
+      const done = rows.filter((r) => r.desc.value.trim() && Number(r.amount.value) > 0 && !(r.kind === 'supplier' && !byName.get(r.who.value.trim().toLowerCase())));
+      if (!done.length) return;
+      const pl = payload(false);
+      pl.lines = pl.lines.filter((x, i) => done.includes(rows[i]));
+      dirty = false;
+      try {
+        const r = await call('cash.save', pl);
+        sheetId = r.sheet_id;
+        if (done.length === rows.length) wipClear(); else keep();
+      } catch { dirty = true; }
+    };
+    leaveEditor = () => { autoSave(); };
     const payload = (submit) => ({
-      sheet_id: s ? s.sheet_id : undefined, date: date.value, note: note.value, submit,
+      sheet_id: sheetId || undefined, date: date.value, note: note.value, submit,
       lines: rows.map((r) => {
         const pid = byName.get(r.who.value.trim().toLowerCase()) || '';
         return { kind: r.kind, party_id: pid, payee: pid ? '' : r.who.value, item_id: r.item_id, description: r.desc.value,
@@ -220,13 +268,14 @@ export async function render(root) {
       if (submit && !(await confirmBox(t('cash_send_confirm', { total: totalEl.textContent })))) return;
       try {
         const r = await call('cash.save', payload(submit));
+        sheetId = r.sheet_id; dirty = false; wipClear(); leaveEditor = null;
         toast(t(submit ? 'lpo_sent_msg' : 'saved'), 'ok');
         loadList(r.sheet_id);
       } catch (e) { toast(errText(e), 'err'); }
     };
     const remove = async () => {
       if (!(await confirmBox(t('lpo_delete_confirm')))) return;
-      try { await call('cash.delete', { sheet_id: s.sheet_id }); toast(t('deleted'), 'ok'); detail.replaceChildren(); loadList(); }
+      try { await call('cash.delete', { sheet_id: sheetId }); wipClear(); dirty = false; leaveEditor = null; toast(t('deleted'), 'ok'); detail.replaceChildren(); loadList(); }
       catch (e) { toast(errText(e), 'err'); }
     };
 
@@ -238,13 +287,16 @@ export async function render(root) {
       h('div.table-wrap', h('table.lpo-edit.cash-edit', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')),
         h('th', t('qty')), h('th', t('cash_uom')), h('th', t('cash_total_qar')), h('th', t('cash_remarks')), h('th', ''))), body)),
       h('div', h('button.btn.secondary', { type: 'button', onclick: () => addLine() }, '+ ' + t('lpo_add_line'))),
-      h('small.muted', t('cash_help')),
+      h('small.muted', t('cash_help')), h('div', h('small.muted', '💾 ' + t('cash_autosave'))),
       lists,
       h('div.form-actions',
         h('button.btn.secondary', { type: 'button', onclick: () => save(false) }, t('lpo_save_draft')),
         h('button.btn', { type: 'button', onclick: () => save(true) }, t('lpo_send')),
         s ? h('button.btn.danger', { type: 'button', onclick: remove }, t('delete')) : null,
-        h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
+        // closing keeps what was written: saved as a draft
+        h('button.btn.secondary', { type: 'button', onclick: async () => { const f = leaveEditor; leaveEditor = null; detail.replaceChildren(); if (f) { await f(); loadList(); } } }, t('close')))));
+    detail.firstChild.addEventListener('input', changed);
+    detail.firstChild.addEventListener('change', changed);
     if (lines && lines.length) lines.forEach((x) => addLine(x)); else addLine();
     detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -291,6 +343,9 @@ export async function render(root) {
     h('div.card', h('div.table-wrap', h('table', h('thead', h('tr', h('th', 'ID'), h('th', t('date')), h('th', t('total') + ' (QR)'), h('th', ''), h('th', t('lpo_written_by')), h('th', ''))), list))));
   await loadList();
   if (!canDecide) markSeen();
+  // a new sheet left half written comes back open
+  const w = wipRead();
+  if (canWrite && w && !w.sheet_id && Array.isArray(w.lines) && w.lines.length) editor(null, [], balance);
 }
 
 function fact(label, value) {
