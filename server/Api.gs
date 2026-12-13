@@ -58,6 +58,7 @@ var ROUTES = {
   'cash.get':         function (s, p) { return Cash.get(s, p); },
   'cash.save':        function (s, p) { return Cash.save(s, p); },
   'cash.decide':      function (s, p) { return Cash.decide(s, p); },
+  'cash.settle':      function (s, p) { return Cash.settle(s, p); },
   'cash.delete':      function (s, p) { return Cash.remove(s, p); },
   'cash.float':       function (s, p) { return Cash.addFloat(s, p); },
   'cash.ledger':      function (s) { return Cash.ledger(s); },

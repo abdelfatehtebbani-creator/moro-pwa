@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.405', date: '2026-12-13',
+    ar: { news: ['المشتريات النقدية: «تسوية المصروف الفعلي» بعد الاعتماد. م.المشتريات يسجّل ما دُفع فعلًا لكل سطر أو «لم يُشترَ»، مع صورة الفاتورة، ويضيف ما اشتُري خارج الطلب. الطلب المعتمد يبقى كما هو. عند «إغلاق الورقة» يُخصم من النقد المدفوع فعلًا فقط ويرجع الفرق للرصيد، وتُطبع الورقة بعمودي المعتمد والفعلي والفرق.'] },
+    en: { news: ['Cash purchases: «Record actual spend» after approval. Purchasing records what was really paid per line or «Not bought», with the invoice photo, and adds what was bought outside the request. The approved request stays as it was. «Close the sheet» takes only what was really paid from the cash (the difference goes back) and prints Approved, Actual and the difference.'] } },
   { v: '0.9.404', date: '2026-12-13',
     ar: { news: ['المشتريات النقدية: إمضاء «Procurement Manager» صار إمضاء من أرسل الورقة للاعتماد (لا كاتبها الأول بالضرورة).'] },
     en: { news: ['Cash purchases: the «Procurement Manager» signature is now that of whoever sent the sheet for approval (not necessarily its first writer).'] } },

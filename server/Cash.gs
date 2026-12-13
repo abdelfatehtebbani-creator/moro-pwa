@@ -6,7 +6,10 @@
  * approved sheet. A rejected sheet gives its money back to the balance until it is sent again.
  * Materials bought in cash are received in stock as usual (receive screen); a sheet only records the payment.
  * Bank transfers are not part of a cash sheet.
- * Status: draft → submitted → approved | rejected (a draft or rejected sheet can be edited and sent again).
+ * Status: draft → submitted → approved | rejected (a draft or rejected sheet can be edited and sent again)
+ *         → settled: after buying, the purchasing officer records what was really paid per line (or «not bought»),
+ *           with the invoice photo, and may add lines not in the request; the approved request stays as it was.
+ *           A settled sheet takes only what was really paid from the cash; the difference goes back to the balance.
  */
 var CASH_KINDS = ['material', 'expense', 'supplier'];
 
@@ -19,8 +22,10 @@ var Cash = {
     return Util.round(inn - out);
   },
 
-  /** What a sheet takes from the cash: its total while waiting, the approved lines once decided (0 for a draft or rejection). */
+  /** What a sheet takes from the cash: its total while waiting, the approved lines once decided (0 for a draft or rejection),
+      what was really paid once settled. */
   spent: function (s) {
+    if (s.status === 'settled') return Number(s.settled_total) || 0;
     if (s.status === 'submitted') return Number(s.total) || 0;
     if (s.status === 'approved') return Number(s.approved_total === '' || s.approved_total === undefined ? s.total : s.approved_total) || 0;
     return 0;
@@ -167,6 +172,67 @@ var Cash = {
     });
     Notify.cashDecided(out.sheet, out.ok, Util.clean(p.note), session, (p.rejected_lines || []).length);
     return { status: out.status, version: out.version };
+  },
+
+  /**
+   * After buying: what was really paid. The approved lines keep their amount; `actual` is set beside it.
+   * p: {sheet_id, note, close,
+   *     lines: [{line, actual, not_bought, photos: [kept photo ids], new_photos: [data URL]}],
+   *     extra: [{party_id, payee, branch, description, qty, uom, actual, paid_by, photos, new_photos}]  (bought but not in the request)}
+   * Without close the settlement is kept and the sheet stays approved; with close every approved line needs its
+   * actual amount (or «not bought») and the sheet is closed: only what was really paid leaves the cash.
+   */
+  settle: function (session, p) {
+    return withLock(function () {
+      var s = Repo.find('CashSheets', 'sheet_id', p.sheet_id);
+      Util.require(s, 'not_found');
+      Util.require(s.status === 'approved', 'cash_not_approved');
+      var id = s.sheet_id;
+      var mine = Repo.all('CashLines').filter(function (x) { return x.sheet_id === id; });
+      var asked = mine.filter(function (x) { return x.extra !== true; });
+      var given = {};
+      (p.lines || []).forEach(function (x) { given[String(x.line)] = x; });
+      var photosOf = function (x) {
+        var kept = (x.photos || []).map(String).filter(String).slice(0, 3);
+        var added = (x.new_photos || []).slice(0, 3 - kept.length);
+        return kept.concat(added.length ? Photos.add(session, id, added) : []).join(',');
+      };
+      var close = p.close === true;
+      var lines = asked.map(function (x) {
+        var o = {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+        if (x.status === 'rejected') { o.actual = ''; o.not_bought = false; return o; }   // refused: never paid
+        var g = given[String(x.line)] || {};
+        o.not_bought = g.not_bought === true;
+        var a = o.not_bought ? 0 : Util.num(g.actual);
+        Util.require(a === null || a >= 0, 'amount_invalid', x.line);
+        if (close) Util.require(a !== null, 'cash_actual_required', x.line);
+        o.actual = a === null ? '' : Util.round(a);
+        o.photos = photosOf(g);
+        return o;
+      });
+      var n = asked.reduce(function (m, x) { return Math.max(m, Number(x.line) || 0); }, 0);
+      (p.extra || []).forEach(function (x, i) {
+        var a = Util.num(x.actual);
+        Util.require(a !== null && a > 0, 'amount_invalid', n + 1);
+        var party = x.party_id ? Repo.find('Parties', 'party_id', x.party_id) : null;
+        if (x.party_id) Util.require(party && party.kind === 'supplier', 'party_not_supplier', n + 1);
+        var desc = Util.clean(x.description);
+        Util.require(desc, 'name_required', n + 1);
+        n++;
+        lines.push({ sheet_id: id, line: n, kind: 'material', party_id: party ? party.party_id : '', payee: party ? '' : Util.clean(x.payee),
+          item_id: '', description: desc, amount: '', paid_by: Util.clean(x.paid_by), requested_by: '', status: '', reject_note: '',
+          branch: Util.clean(x.branch), qty: Util.num(x.qty) > 0 ? Util.num(x.qty) : '', uom: Util.clean(x.uom),
+          actual: Util.round(a), not_bought: false, extra: true, photos: photosOf(x) });
+      });
+      var actualTotal = Util.round(lines.reduce(function (sum, x) { return sum + (Number(x.actual) || 0); }, 0));
+      var others = Repo.all('CashLines').filter(function (x) { return x.sheet_id !== id; });
+      Repo.replaceAll('CashLines', others.concat(lines));
+      var now = Util.nowIso();
+      var res = Repo.update('CashSheets', 'sheet_id', id, { settled_total: close ? actualTotal : '', settled_by: session.user_id, settled_at: now,
+        settle_note: Util.clean(p.note), status: close ? 'settled' : 'approved', updated_at: now });
+      Audit.log(session.user_id, close ? 'cash_settle' : 'cash_settle_save', 'CashSheets', id, res.before, { actual: actualTotal, lines: lines.length });
+      return { status: res.after.status, actual_total: actualTotal, balance: Cash.balance(), version: Version.bump() };
+    });
   },
 
   remove: function (session, p) {
