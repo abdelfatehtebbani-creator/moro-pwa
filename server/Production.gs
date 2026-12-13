@@ -61,6 +61,8 @@ var Production = {
     Util.require(Util.isDate(p.date || ''), 'date_invalid');
     // a final product without a recipe (a department's product): its stock goes up, no ingredient is taken
     var k = Util.key(p.product);
+    // coffee bags are packed from «أكياس القهوة»: there the ground coffee and the empty pouches are taken
+    Util.require(k.indexOf('COFFEE BAG ') !== 0, 'coffee_use_pack', p.product);
     var recipe = Repo.all('Recipes').some(function (r) { return Util.key(r.product) === k && r.cost_only !== true && r.off !== true; });
     // taking the ingredients from the stores is switched on by the admin (off until the recipes are complete)
     var hasRecipe = recipe && Production.takesStock();
