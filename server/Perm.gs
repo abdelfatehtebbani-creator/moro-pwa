@@ -163,7 +163,7 @@ var CAPS = (function () {
     'lpo.create':        ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.save', 'lpo.delete', 'lpo.signatures'],
     'lpo.approve':       ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.decide', 'lpo.signatures'],
     'lpo.terms':         ['lpo.settings', 'lpo.signatures'],
-    'cash.create':       ['nav.lpo', 'cash.list', 'cash.get', 'cash.save', 'cash.delete', 'cash.ledger', 'lpo.signatures'],
+    'cash.create':       ['nav.lpo', 'cash.list', 'cash.get', 'cash.save', 'cash.settle', 'cash.delete', 'cash.ledger', 'lpo.signatures'],
     'cash.approve':      ['nav.lpo', 'cash.list', 'cash.get', 'cash.decide', 'cash.ledger', 'lpo.signatures'],
     'cash.handover':     ['nav.lpo', 'cash.list', 'cash.get', 'cash.float', 'cash.ledger', 'lpo.signatures'],
     'counts.view':       ['nav.counts', 'counts.list', 'counts.get', 'lpo.signatures'],

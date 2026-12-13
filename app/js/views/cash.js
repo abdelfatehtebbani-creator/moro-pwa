@@ -8,9 +8,12 @@ import { t, errText, fmtDateTime } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { field } from '../components.js';
 import { loadSigs, signBlock, imagesReady } from '../sigs.js';
+import { shrink, photoButton } from '../photos.js';
 
-const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
-const PILL = { draft: 'out', submitted: 'soon', approved: 'in', rejected: 'low' };
+const STATUSES = ['submitted', 'draft', 'approved', 'settled', 'rejected'];
+const PILL = { draft: 'out', submitted: 'soon', approved: 'in', settled: 'in', rejected: 'low' };
+const isNum = (v) => v !== '' && v !== null && v !== undefined;
+const idsOf = (v) => String(v || '').split(',').filter(Boolean);
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const userName = (id) => (Data.userNames || {})[id] || '';
 const SEEN_KEY = 'moro.cash_seen';
@@ -137,11 +140,16 @@ export async function render(root) {
       totalCell2.textContent = totalCell.textContent + ' QR';
       if (s.opening !== '') afterCell.textContent = money(Number(s.opening) - Number(totalCell.textContent.replace(/,/g, '')));
     };
+    // after buying: the actual amount beside the approved one (lines bought outside the request have no approved amount)
+    const showActual = s.status === 'settled' || lines.some((x) => isNum(x.actual) || x.extra === true);
+    const actualCell = (x) => x.status === 'rejected' ? h('td') : h('td.num', x.not_bought === true ? h('span.muted', t('cash_not_bought')) : isNum(x.actual) ? h('b', money(x.actual)) : '—',
+      idsOf(x.photos).length ? [' ', photoButton(idsOf(x.photos))] : null);
     const lineRow = (x) => {
       const cells = [h('td.wrap', h('bdi', whoOf(x))), h('td', x.branch || ''), h('td.wrap', h('bdi', x.description),
         x.status === 'rejected' ? h('div.err-text.cash-refused', t('cash_line_refused') + ': ' + x.reject_note) : null),
         h('td.num', x.qty === '' || x.qty === undefined ? '' : fmtNum(x.qty)), h('td', x.uom || ''),
-        h('td.num', x.status === 'rejected' ? h('s', money(x.amount)) : money(x.amount)), h('td', x.paid_by)];
+        h('td.num', x.status === 'rejected' ? h('s', money(x.amount)) : isNum(x.amount) ? money(x.amount) : h('span.muted', '+')),
+        showActual ? actualCell(x) : null, h('td', x.paid_by)];
       let tr;
       if (deciding) {
         const why = h('input.input.cash-why', { placeholder: t('lpo_reject_why'), hidden: true });
@@ -149,7 +157,7 @@ export async function render(root) {
         refuse.push({ line: x.line, box, why });
         cells.push(h('td', h('label.check', box, ' ', t('cash_refuse_line')), why));
       }
-      tr = h('tr', { class: x.status === 'rejected' ? 'cash-off' : '' }, cells);
+      tr = h('tr', { class: x.status === 'rejected' ? 'cash-off' : x.extra === true ? 'cash-extra' : '' }, cells);
       return tr;
     };
     detail.replaceChildren(h('div.card',
@@ -163,11 +171,17 @@ export async function render(root) {
         s.decided_by ? fact(t(s.status === 'approved' ? 'lpo_approved_by' : 'lpo_rejected_by'),
           userName(s.decided_by) + ' · ' + fmtDateTime(new Date(s.decided_at + '+03:00'))) : null,
         s.decision_note ? fact(t('lpo_reject_why'), h('b.err-text', s.decision_note)) : null,
-        s.edited_by ? fact(t('cash_edited_by'), h('b.cash-edited', '✎ ' + userName(s.edited_by) + (s.edited_at ? ' · ' + whenOf(s.edited_at) : ''))) : null),
+        s.edited_by ? fact(t('cash_edited_by'), h('b.cash-edited', '✎ ' + userName(s.edited_by) + (s.edited_at ? ' · ' + whenOf(s.edited_at) : ''))) : null,
+        s.status === 'settled' ? fact(t('cash_actual'), h('b', money(s.settled_total))) : null,
+        s.status === 'settled' ? fact(t('cash_diff'), h('b', money(approvedTotal - Number(s.settled_total || 0)))) : null,
+        s.status === 'settled' ? fact(t('cash_settled_by'), userName(s.settled_by) + (s.settled_at ? ' · ' + whenOf(s.settled_at) : '')) : null,
+        s.settle_note ? fact(t('note') + ' · ' + t('cash_settle'), s.settle_note) : null),
+      s.status === 'approved' ? h('p.notice', t('cash_settle_pending')) : null,
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
-        h('th', t('cash_total_qar')), h('th', t('cash_remarks')), deciding ? h('th', '') : null)),
+        h('th', t('cash_total_qar')), showActual ? h('th', t('cash_actual')) : null, h('th', t('cash_remarks')), deciding ? h('th', '') : null)),
         h('tbody', lines.map(lineRow)),
-        h('tfoot', h('tr', h('td', { colspan: 5 }, h('b', t('total') + ' (QR)')), h('td.num', totalCell), h('td'), deciding ? h('td') : null)))),
+        h('tfoot', h('tr', h('td', { colspan: 5 }, h('b', t('total') + ' (QR)')), h('td.num', totalCell),
+          showActual ? h('td.num', h('b', money(lines.reduce((sum, x) => sum + (Number(x.actual) || 0), 0)))) : null, h('td'), deciding ? h('td') : null)))),
       h('div.grand-total', t('lpo_grand_total') + ': ', h('b.num', totalCell2)),
       deciding ? h('small.muted', t('cash_refuse_help')) : null,
       h('div.form-actions',
@@ -175,7 +189,8 @@ export async function render(root) {
         !going && canDecide && s.status === 'submitted' ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
         !going && canDecide && s.status === 'submitted' ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
         !going && canDecide && s.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
-        s.status === 'approved' ? h('button.btn', { type: 'button', onclick: () => printSheet(s, lines) }, t('cash_print')) : null,
+        s.status === 'approved' && canWrite ? h('button.btn', { type: 'button', onclick: () => settler(s, lines) }, t('cash_settle')) : null,
+        s.status === 'approved' || s.status === 'settled' ? h('button.btn' + (s.status === 'approved' && canWrite ? '.secondary' : ''), { type: 'button', onclick: () => printSheet(s, lines) }, t('cash_print')) : null,
         h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
     detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -339,6 +354,111 @@ export async function render(root) {
     detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // after buying: what was really paid per approved line (or «not bought»), with the invoice photo, and what was
+  // bought outside the request; kept as it is typed (Save), then the sheet is closed (only the actual leaves the cash)
+  function settler(s, lines) {
+    if (leaveEditor) leaveEditor();
+    const approvedTotal = s.approved_total !== '' && s.approved_total !== undefined ? Number(s.approved_total) : Number(s.total);
+    const actualEl = h('b.num'), diffEl = h('b.num');
+    const rows = [], extras = [];
+    const recalc = () => {
+      const tot = rows.concat(extras).reduce((sum, r) => sum + (r.nb && r.nb.checked ? 0 : Number(r.actual.value) || 0), 0);
+      actualEl.textContent = money(tot);
+      diffEl.textContent = money(approvedTotal - tot);
+      diffEl.classList.toggle('qty-neg', approvedTotal - tot < 0);
+    };
+    // the invoice photo(s) of a line: kept ones and new ones (made small on the phone)
+    const picker = (ids) => {
+      const p = { kept: ids.slice(), added: [] };
+      const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+      const view = h('span');
+      const draw = () => view.replaceChildren(photoButton(p.kept, p.added) || '');
+      file.addEventListener('change', async () => {
+        const f = file.files && file.files[0]; file.value = '';
+        if (!f) return;
+        try { p.added.push(await shrink(f)); draw(); } catch { toast(t('err.photo_invalid'), 'err'); }
+      });
+      p.el = h('span.cash-pics', h('button.btn.small.secondary', { type: 'button', onclick: () => { if (p.kept.length + p.added.length < 3) file.click(); } }, t('cash_invoice')), ' ', view, file);
+      draw();
+      return p;
+    };
+    const body = h('tbody', lines.filter((x) => x.extra !== true).map((x) => {
+      if (x.status === 'rejected') return h('tr.cash-off', h('td.wrap', h('bdi', whoOf(x))), h('td.wrap', h('bdi', x.description), h('div.err-text.cash-refused', t('cash_line_refused') + ': ' + x.reject_note)),
+        h('td.num', isNum(x.qty) ? fmtNum(x.qty) : ''), h('td', x.uom || ''), h('td.num', h('s', money(x.amount))), h('td'), h('td'), h('td'));
+      // the approved amount is offered: only what differs is typed
+      const actual = trackFilled(h('input.input.num.cash-actual', { type: 'number', min: 0, step: 'any', value: isNum(x.actual) ? x.actual : x.amount }));
+      const nb = h('input', { type: 'checkbox', checked: x.not_bought === true });
+      const pics = picker(idsOf(x.photos));
+      const r = { line: x.line, actual, nb, pics };
+      const sync = () => { actual.disabled = nb.checked; r.tr.classList.toggle('cash-off', nb.checked); recalc(); };
+      nb.addEventListener('change', sync);
+      actual.addEventListener('input', recalc);
+      r.tr = h('tr', h('td.wrap', h('bdi', whoOf(x))), h('td.wrap', h('bdi', x.description)), h('td.num', isNum(x.qty) ? fmtNum(x.qty) : ''), h('td', x.uom || ''),
+        h('td.num', money(x.amount)), h('td', actual), h('td', h('label.check', nb, ' ', t('cash_not_bought'))), h('td', pics.el));
+      rows.push(r);
+      if (nb.checked) actual.disabled = true, r.tr.classList.add('cash-off');
+      return r.tr;
+    }));
+    const suppliers = [...Data.parties.values()].filter((p) => p.kind === 'supplier' && p.active === true);
+    const byName = new Map(suppliers.map((p) => [p.name.trim().toLowerCase(), p.party_id]));
+    const extraBody = h('tbody');
+    const addExtra = (x = {}) => {
+      const who = trackFilled(h('input.input.cash-who', { list: 'cash-who', placeholder: t('cash_who_hint'), value: whoOf(x) }));
+      const desc = trackFilled(h('input.input.cash-desc', { value: x.description || '' }));
+      const qty = trackFilled(h('input.input.num.cash-qty', { type: 'number', min: 0, step: 'any', value: isNum(x.qty) ? x.qty : '' }));
+      const uom = trackFilled(h('input.input.cash-uom', { list: 'cash-uom', value: x.uom || '' }));
+      const actual = trackFilled(h('input.input.num.cash-actual', { type: 'number', min: 0, step: 'any', value: isNum(x.actual) ? x.actual : '' }));
+      const paid = trackFilled(h('input.input.cash-paid', { value: x.paid_by || '' }));
+      const pics = picker(idsOf(x.photos));
+      const r = { who, desc, qty, uom, actual, paid, pics, branch: x.branch || '' };
+      actual.addEventListener('input', recalc);
+      r.tr = h('tr.cash-extra', h('td', who), h('td', desc), h('td', qty), h('td', uom), h('td.muted', '+'), h('td', actual), h('td', paid), h('td', pics.el,
+        h('button.btn.small.secondary', { type: 'button', title: t('delete'), onclick: () => { extras.splice(extras.indexOf(r), 1); r.tr.remove(); recalc(); } }, '✕')));
+      extras.push(r); extraBody.append(r.tr); recalc();
+      if (!x.description) who.focus();
+    };
+    const note = trackFilled(h('input.input#cash-settle-note', { value: s.settle_note || '' }));
+    const payload = (close) => ({
+      sheet_id: s.sheet_id, close, note: note.value,
+      lines: rows.map((r) => ({ line: r.line, actual: r.actual.value, not_bought: r.nb.checked, photos: r.pics.kept, new_photos: r.pics.added })),
+      extra: extras.map((r) => {
+        const pid = byName.get(r.who.value.trim().toLowerCase()) || '';
+        return { party_id: pid, payee: pid ? '' : r.who.value, branch: r.branch, description: r.desc.value, qty: r.qty.value, uom: r.uom.value,
+          actual: r.actual.value, paid_by: r.paid.value, photos: r.pics.kept, new_photos: r.pics.added };
+      }),
+    });
+    const go = async (close) => {
+      for (const r of rows) if (close && !r.nb.checked && r.actual.value === '') { toast(t('err.cash_actual_required'), 'err'); return flash(r.actual); }
+      for (const r of extras) {
+        if (!r.desc.value.trim()) return flash(r.desc);
+        if (!(Number(r.actual.value) > 0)) return flash(r.actual);
+      }
+      if (close && !(await confirmBox(t('cash_settle_confirm', { actual: actualEl.textContent, diff: diffEl.textContent })))) return;
+      try { await call('cash.settle', payload(close)); toast(t('saved'), 'ok'); loadList(s.sheet_id); }
+      catch (e) { toast(errText(e), 'err'); }
+    };
+    detail.replaceChildren(h('div.card',
+      h('h2', t('cash_settle'), ' · ', t('cash_sheet'), ' ', s.sheet_id),
+      h('small.muted', t('cash_settle_help')),
+      h('div.cash-sum', h('span', t('cash_approved_col') + ': ', h('b.num', money(approvedTotal))), h('span', t('cash_actual') + ': ', actualEl), h('span', t('cash_diff') + ': ', diffEl)),
+      h('div.table-wrap', h('table.lpo-edit.cash-edit.cash-settle', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
+        h('th', t('cash_approved_col')), h('th', t('cash_actual')), h('th', ''), h('th', ''))), body)),
+      h('h3', t('cash_extra_lines')),
+      h('div.table-wrap', h('table.lpo-edit.cash-edit.cash-settle', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
+        h('th', ''), h('th', t('cash_actual')), h('th', t('cash_remarks')), h('th', ''))), extraBody)),
+      h('div', h('button.btn.secondary', { type: 'button', onclick: () => addExtra() }, '+ ' + t('cash_add_extra'))),
+      h('div.lpo-form', field(t('note'), note, { wide: true })),
+      h('div', { hidden: true }, h('datalist#cash-who', [...new Set([...suppliers.map((p) => p.name), ...names.payee])].map((n) => h('option', { value: n }))),
+        h('datalist#cash-uom', Data.unitOptions().map((o) => h('option', { value: o.value })))),
+      h('div.form-actions',
+        h('button.btn.secondary', { type: 'button', onclick: () => go(false) }, t('cash_settle_save')),
+        h('button.btn', { type: 'button', onclick: () => go(true) }, t('cash_settle_close')),
+        h('button.btn.secondary', { type: 'button', onclick: () => viewer(s, lines) }, t('close')))));
+    lines.filter((x) => x.extra === true).forEach((x) => addExtra(x));
+    recalc();
+    detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   // the cash history: every hand-over and every sheet, with the balance after each
   async function ledger() {
     let res;
@@ -401,29 +521,39 @@ async function printSheet(s, lines) {
   const d = String(s.date);
   const opening = s.opening === '' ? 0 : Number(s.opening);
   const approved = s.approved_total !== '' && s.approved_total !== undefined ? Number(s.approved_total) : Number(s.total);
+  // a settled sheet: the actual amount beside the approved one, and the difference that went back to the cash
+  const settled = s.status === 'settled';
+  const actualTotal = Number(s.settled_total) || 0;
+  const cols = settled ? 8 : 7;
   // a blank row between suppliers, like the paper form
   const rows = [];
   lines.forEach((x, i) => {
-    if (i && whoOf(x).trim().toLowerCase() !== whoOf(lines[i - 1]).trim().toLowerCase()) rows.push(h('tr.cp-gap', [1, 2, 3, 4, 5, 6, 7].map(() => h('td'))));
+    if (i && whoOf(x).trim().toLowerCase() !== whoOf(lines[i - 1]).trim().toLowerCase()) rows.push(h('tr.cp-gap', Array.from({ length: cols }, () => h('td'))));
     const off = x.status === 'rejected';
     rows.push(h('tr', { class: off ? 'cp-off' : '' },
       h('td', whoOf(x)), h('td', x.branch || ''),
       h('td', x.description, off ? h('div.cp-note', 'NOT APPROVED: ' + x.reject_note) : null),
       h('td.cp-ctr', x.qty === '' || x.qty === undefined ? '' : fmtNum(x.qty)), h('td.cp-ctr', x.uom || ''),
-      h('td.cp-ctr', off ? h('s', money(x.amount)) : money(x.amount)), h('td', x.paid_by || '')));
+      h('td.cp-ctr', off ? h('s', money(x.amount)) : isNum(x.amount) ? money(x.amount) : 'EXTRA'),
+      settled ? h('td.cp-ctr', off ? '' : x.not_bought === true ? 'NOT BOUGHT' : isNum(x.actual) ? money(x.actual) : '') : null,
+      h('td', x.paid_by || '')));
   });
   const area = h('div#print-area.lpo-print.cash-print', { dir: 'ltr' },
     h('div.cp-logo', h('img', { src: 'icons/alaker-logo.svg', alt: '' })),
     h('div.cp-title', 'Petty Cash Request Form - Procurement Purchase'),
     h('div.cp-meta', h('b', 'Request Date : ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4)), h('b', 'Request :  Factory / Branch')),
     h('table.cp-grid',
-      h('colgroup', [15, 10, 36, 7, 9, 10, 13].map((w) => h('col', { style: 'width:' + w + '%' }))),
-      h('thead', h('tr.cp-th', ['Supplier Name', 'Branch', 'Item Description', 'Qty', 'UOM', 'Total QAR', 'Remarks'].map((c) => h('th', c)))),
+      h('colgroup', (settled ? [14, 9, 30, 6, 8, 10, 10, 13] : [15, 10, 36, 7, 9, 10, 13]).map((w) => h('col', { style: 'width:' + w + '%' }))),
+      h('thead', h('tr.cp-th', (settled ? ['Supplier Name', 'Branch', 'Item Description', 'Qty', 'UOM', 'Approved QAR', 'Actual QAR', 'Remarks']
+        : ['Supplier Name', 'Branch', 'Item Description', 'Qty', 'UOM', 'Total QAR', 'Remarks']).map((c) => h('th', c)))),
       h('tbody', rows)),
     h('table.cp-sum', h('tbody',
       h('tr', h('td', 'Total  Amount QAR'), h('td.cp-box', fmtNum(approved))),
       h('tr', h('td', 'Cash on hand'), h('td.cp-box', fmtNum(opening))),
-      h('tr', h('td', 'Required Amount QAR'), h('td.cp-box', fmtNum(approved - opening))))),
+      h('tr', h('td', 'Required Amount QAR'), h('td.cp-box', fmtNum(approved - opening))),
+      settled ? h('tr', h('td', 'Actual Spent QAR'), h('td.cp-box', fmtNum(actualTotal))) : null,
+      settled ? h('tr', h('td', 'Difference (back to cash) QAR'), h('td.cp-box', fmtNum(approved - actualTotal))) : null)),
+    settled && s.settle_note ? h('div.cp-foot-note', s.settle_note) : null,
     s.note ? h('div.cp-foot-note', s.note) : null,
     signBlock(true, s.submitted_by || s.edited_by || s.created_by, s.decided_by, s.signed === true, 'Procurement Manager'));
   document.body.append(area);

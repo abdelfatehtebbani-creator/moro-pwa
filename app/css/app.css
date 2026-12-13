@@ -1542,3 +1542,7 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 .input.autofill { background: #fff7cc; }
 
 .cash-edited { color: #b45309; font-weight: 600; }
+/* cash purchases: settling after buying */
+tr.cash-extra td { background: #eef6ff; }
+.cash-settle .cash-actual { width: 7em; }
+.cash-pics { white-space: nowrap; }

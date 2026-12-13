@@ -147,3 +147,32 @@ test('cash: whoever sends the sheet for approval is recorded (their signature pr
   const b2 = g.rows('Users').find((u) => u.username === 'buyer2').user_id;
   assert.equal(g.api('cash.get', { sheet_id: r.sheet_id }, tok.buyer).data.sheet.submitted_by, b2);
 });
+
+test('cash: settling after buying: real amounts, «not bought», an extra line, invoice photos; only what was paid leaves the cash', () => {
+  const { g, tok } = env();
+  g.api('cash.float', { date: '2026-10-27', amount: 675 }, tok.acc);
+  const id = g.api('cash.save', sheet({ submit: true }), tok.buyer).data.sheet_id;
+  assert.equal(g.api('cash.settle', { sheet_id: id, lines: [] }, tok.buyer).error.code, 'cash_not_approved');
+  g.api('cash.decide', { sheet_id: id, approve: true }, tok.admin);
+  assert.equal(g.api('cash.list', {}, tok.buyer).data.balance, 535, 'approved, not settled: the approved amount is out');
+  assert.equal(g.api('cash.settle', { sheet_id: id, lines: [] }, tok.acc).error.code, 'forbidden', 'the accountant does not settle');
+  const pic = 'data:image/jpeg;base64,AAAA';
+  // kept without closing: the sheet stays approved, the balance does not move yet
+  let r = g.api('cash.settle', { sheet_id: id, lines: [{ line: 1, actual: 85, new_photos: [pic] }] }, tok.buyer).data;
+  assert.deepEqual([r.status, r.balance], ['approved', 535]);
+  assert.equal(g.api('cash.settle', { sheet_id: id, close: true, lines: [{ line: 1, actual: 85 }] }, tok.buyer).error.code, 'cash_actual_required');
+  let got = g.api('cash.get', { sheet_id: id }, tok.buyer).data;
+  const ph = got.lines[0].photos;
+  assert.ok(/^PH/.test(ph));
+  r = g.api('cash.settle', { sheet_id: id, close: true, note: 'cheaper',
+    lines: [{ line: 1, actual: 85, photos: [ph] }, { line: 2, not_bought: true }],
+    extra: [{ payee: 'Lulu', description: 'Gloves', qty: 2, uom: 'BOX', actual: 12 }] }, tok.buyer).data;
+  assert.deepEqual([r.status, r.actual_total, r.balance], ['settled', 97, 578]);
+  got = g.api('cash.get', { sheet_id: id }, tok.buyer).data;
+  assert.equal(got.sheet.approved_total, 140, 'the approved request is kept as it was');
+  assert.deepEqual(got.lines.map((l) => [l.line, l.amount, l.actual, l.not_bought, l.extra === true]),
+    [[1, 90, 85, false, false], [2, 50, 0, true, false], [3, '', 12, false, true]]);
+  assert.equal(got.lines[0].photos, ph);
+  assert.equal(g.api('cash.settle', { sheet_id: id, lines: [] }, tok.buyer).error.code, 'cash_not_approved', 'a settled sheet is closed');
+  assert.deepEqual(g.api('cash.ledger', {}, tok.buyer).data.rows[0].amount, -97);
+});
