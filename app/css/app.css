@@ -1546,3 +1546,6 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 tr.cash-extra td { background: #eef6ff; }
 .cash-settle .cash-actual { width: 7em; }
 .cash-pics { white-space: nowrap; }
+/* cash purchases: a light shade on every other line, easier to follow across the row (refused / extra lines keep their colour) */
+.cash-zebra > tbody > tr:nth-child(even):not(.cash-off):not(.cash-extra) > td { background: #f1f5f9; }
+.cash-zebra > tbody > tr:not(.cash-off):not(.cash-extra):hover > td { background: #e6f2f1; }
