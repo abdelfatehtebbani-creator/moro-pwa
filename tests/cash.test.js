@@ -109,3 +109,10 @@ test('cash: the accountant sees the sheets but cannot write or approve them, and
   assert.match(sent[0].data.title, /90\.00 QR/);
   assert.match(sent[0].data.body, /سلّم النقد/);
 });
+
+test('cash: a line keeps the Petty Cash form fields (branch, qty, UOM)', () => {
+  const { g, tok } = env();
+  const r = g.api('cash.save', sheet({ lines: [{ payee: 'Lulu', branch: 'Salwa', description: 'Oreo biscuits', qty: 2, uom: 'Pack', amount: 20, paid_by: 'Nassif' }] }), tok.buyer).data;
+  const l = g.api('cash.get', { sheet_id: r.sheet_id }, tok.buyer).data.lines[0];
+  assert.deepEqual([l.branch, l.qty, l.uom, l.kind, l.paid_by], ['Salwa', 2, 'Pack', 'expense', 'Nassif']);
+});
