@@ -124,3 +124,16 @@ test('cash: everyone who may open cash purchases sees every sheet (a draft too);
   assert.equal(g.api('cash.get', { sheet_id: r.sheet_id }, tok.acc).data.sheet.sheet_id, r.sheet_id);
   assert.equal(g.api('cash.save', sheet({ sheet_id: r.sheet_id }), tok.acc).error.code, 'forbidden');
 });
+
+test('cash: another user may edit a draft; the sheet is marked with who edited it and when', () => {
+  const { g, tok } = env();
+  g.api('users.save', { username: 'buyer2', display_name: 'Buyer 2', role: 'purchasing', pin: '1357' }, tok.admin);
+  tok.b2 = g.api('auth.login', { username: 'buyer2', pin: '1357' }).data.token;
+  const r = g.api('cash.save', sheet(), tok.buyer).data;
+  assert.equal(g.api('cash.save', sheet({ sheet_id: r.sheet_id, note: 'fixed' }), tok.b2).data.status, 'draft');
+  const s = g.api('cash.get', { sheet_id: r.sheet_id }, tok.buyer).data.sheet;
+  const b2 = g.rows('Users').find((u) => u.username === 'buyer2').user_id;
+  const buyer = g.rows('Users').find((u) => u.username === 'buyer').user_id;
+  assert.deepEqual([s.created_by, s.edited_by, s.note], [buyer, b2, 'fixed']);
+  assert.ok(s.edited_at);
+});

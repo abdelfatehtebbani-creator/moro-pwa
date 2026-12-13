@@ -41,7 +41,7 @@ var SCHEMA = {
                  'updated_at', 'signed', 'closed_by', 'closed_at'],
   LPOLines:     ['lpo_id', 'line', 'item_id', 'description', 'qty', 'unit', 'price', 'total'],
   CashSheets:   ['sheet_id', 'date', 'note', 'total', 'opening', 'status', 'created_by', 'created_at', 'submitted_at', 'decided_by',
-                 'decided_at', 'decision_note', 'updated_at', 'approved_total', 'signed'],
+                 'decided_at', 'decision_note', 'updated_at', 'approved_total', 'signed', 'edited_by', 'edited_at'],
   CashLines:    ['sheet_id', 'line', 'kind', 'party_id', 'payee', 'item_id', 'description', 'amount', 'paid_by', 'requested_by',
                  'status', 'reject_note', 'branch', 'qty', 'uom'],
   CashFloat:    ['entry_id', 'date', 'amount', 'note', 'created_by', 'created_at'],
