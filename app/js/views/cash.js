@@ -196,6 +196,19 @@ export async function render(root) {
     const date = trackFilled(h('input.input#cash-date', { type: 'date', value: wDate || (s ? s.date : Data.todayIso()) }));
     const note = trackFilled(h('input.input#cash-note', { value: wNote !== null ? wNote : s ? s.note : '' }));
     const body = h('tbody');
+    // on a computer, Enter moves to the next field of the line; on the line's last field, to the next line
+    // (a new line is added after the last one)
+    body.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.target.tagName !== 'INPUT') return;
+      const row = rows.find((r) => r.tr.contains(e.target));
+      if (!row) return;
+      e.preventDefault();
+      const fields = [row.who, row.branch, row.desc, row.qty, row.uom, row.amount, row.paid];
+      const i = fields.indexOf(e.target);
+      if (i >= 0 && i < fields.length - 1) { fields[i + 1].focus(); fields[i + 1].select(); return; }
+      const next = rows[rows.indexOf(row) + 1];
+      if (next) next.who.focus(); else addLine();
+    });
     const totalEl = h('b.num', '0.00'), afterEl = h('b.num', '');
     const onHand = s ? before : balance;
     const rows = [];
