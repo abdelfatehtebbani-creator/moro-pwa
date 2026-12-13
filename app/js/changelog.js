@@ -2,6 +2,15 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.404', date: '2026-12-13',
+    ar: { news: ['المشتريات النقدية: إمضاء «Procurement Manager» صار إمضاء من أرسل الورقة للاعتماد (لا كاتبها الأول بالضرورة).'] },
+    en: { news: ['Cash purchases: the «Procurement Manager» signature is now that of whoever sent the sheet for approval (not necessarily its first writer).'] } },
+  { v: '0.9.403', date: '2026-12-13',
+    ar: { news: ['المشتريات النقدية: إصلاح زر «عرض» لورقة عدّلها غير كاتبها (كانت لا تُفتح للاعتماد).'] },
+    en: { news: ['Cash purchases: fixed «View» for a sheet edited by someone other than its writer (it did not open for approval).'] } },
+  { v: '0.9.402', date: '2026-12-13',
+    ar: { news: ['المشتريات النقدية: من له صلاحية كتابة الأوراق يستطيع تعديل مسودة أو ورقة مرفوضة كتبها غيره. يظهر له تنبيه قبل التعديل، ويُسجَّل اسمه ووقت التعديل على الورقة (✎ عدّلها) في القائمة والعرض.'] },
+    en: { news: ['Cash purchases: whoever may write sheets can edit a draft or rejected sheet written by someone else. A notice shows first, and their name and the time are recorded on the sheet (✎ Edited by) in the list and the view.'] } },
   { v: '0.9.401', date: '2026-12-13',
     ar: { news: ['المشتريات النقدية: كل من له صلاحية الشاشة يرى كل الأوراق مهما كان كاتبها. التعديل يبقى لكاتبها أو لمن يعتمد.'] },
     en: { news: ['Cash purchases: everyone with the screen sees every sheet, whoever wrote it. Editing stays with its writer or the approver.'] } },

@@ -85,7 +85,7 @@ var Cash = {
       var cur = p.sheet_id ? Repo.find('CashSheets', 'sheet_id', p.sheet_id) : null;
       if (p.sheet_id) {
         Util.require(cur, 'not_found');
-        Util.require(cur.created_by === session.user_id || Perm.has(session, 'cash.decide'), 'forbidden');
+        // user decision 2026-12-13: another user may edit a draft / rejected sheet too; it is marked with their name
         Util.require(cur.status === 'draft' || cur.status === 'rejected', 'lpo_locked');
       }
       Util.require(Util.isDate(String(p.date || '')), 'date_invalid');
@@ -110,7 +110,9 @@ var Cash = {
       var row = { date: String(p.date), note: Util.clean(p.note), total: total, status: p.submit ? 'submitted' : 'draft',
         // the cash in hand when it was sent (printed as "cash on hand")
         opening: p.submit ? Cash.balance(cur ? cur.sheet_id : '') : '',
-        submitted_at: p.submit ? now : '', decided_by: '', decided_at: '', decision_note: '', approved_total: '', updated_at: now };
+        // who sent it for approval: their signature goes above «Procurement Manager»
+        submitted_at: p.submit ? now : '', submitted_by: p.submit ? session.user_id : '', decided_by: '', decided_at: '', decision_note: '', approved_total: '', updated_at: now };
+      if (cur && cur.created_by !== session.user_id) { row.edited_by = session.user_id; row.edited_at = now; }
       var id;
       if (cur) {
         id = cur.sheet_id;

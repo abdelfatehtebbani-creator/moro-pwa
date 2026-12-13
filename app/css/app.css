@@ -1540,3 +1540,5 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 .lpo-receive tr.off td { opacity: .45; }
 .lpo-receive .input.small { min-width: 70px; }
 .input.autofill { background: #fff7cc; }
+
+.cash-edited { color: #b45309; font-weight: 600; }
