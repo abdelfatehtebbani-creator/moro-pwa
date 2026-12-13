@@ -21,9 +21,9 @@ export const sigOf = (userId) => (cache && userId && cache[userId]) || '';
 
 /** The two signature lines of an LPO / cash sheet: the writer's saved signature once approved, and the approver's
     only when they approved with «إعتماد» (approverSigned), not with «موافق». */
-export function signBlock(signed, writer, approver, approverSigned) {
+export function signBlock(signed, writer, approver, approverSigned, writerLabel) {
   const pic = (id, on) => (on && sigOf(id) ? h('img.lp-sig', { src: sigOf(id), alt: '' }) : null);
-  return h('div.lp-sign', h('div', pic(writer, signed), h('span'), 'Purchasing Manager'),
+  return h('div.lp-sign', h('div', pic(writer, signed), h('span'), writerLabel || 'Purchasing Manager'),
     h('div', pic(approver, signed && approverSigned), h('span'), 'Finance Manager'));
 }
 

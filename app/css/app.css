@@ -704,7 +704,6 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .cash-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .cash-head h2 { margin: 0; }
 .cash-sum { display: flex; gap: 18px; flex-wrap: wrap; padding: 8px 12px; background: #fafbfc; border: 1px solid var(--line); border-radius: var(--radius); }
-.cash-edit .cash-kind { width: 120px; }
 .cash-edit .cash-who, .cash-edit .cash-paid, .cash-edit .cash-req { width: 140px; }
 .cash-edit .cash-desc { min-width: 220px; }
 .cash-edit .cash-amount { width: 100px; }
@@ -716,6 +715,22 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
   .cash-print .cp-num { text-align: right; }
   .cash-print .lp-ok { margin-top: 8pt; }
 }
+/* the «Petty Cash Request Form» (print and PDF) */
+.cash-print .cp-title { text-align: center; font-weight: 700; font-size: 10.5pt; margin: 4pt 0 10pt; }
+.cash-print .cp-meta { display: flex; justify-content: space-between; font-size: 9pt; margin-bottom: 4pt; }
+.cash-print .cp-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.cash-print .cp-grid th, .cash-print .cp-grid td { border: 1pt solid #000; padding: 1.5pt 3pt; font-size: 8pt; white-space: normal; text-align: left; }
+.cash-print .cp-grid th { text-align: center; font-weight: 700; }
+.cash-print .cp-grid .cp-ctr { text-align: center; }
+.cash-print .cp-gap td { height: 9pt; }
+.cash-print .cp-note { font-size: 7pt; color: #b00; }
+.cash-print table.cp-sum { width: auto; margin: 0 13% 0 auto; border-collapse: collapse; }
+.cash-print .cp-sum td { padding: 0 4pt; font-size: 8.5pt; font-weight: 700; text-align: right; }
+.cash-print .cp-sum .cp-box { border: 1pt solid #000; min-width: 52pt; text-align: center; }
+.cash-print .cp-foot-note { margin-top: 8pt; font-size: 8.5pt; }
+.cash-edit .cash-branch { width: 110px; }
+.cash-edit .cash-qty { width: 70px; }
+.cash-edit .cash-uom { width: 80px; }
 .cash-bal { font-weight: 600; }
 tr.cash-off td { background: #fdecea; }
 tr.cash-off td:nth-child(2) bdi { text-decoration: line-through; }
