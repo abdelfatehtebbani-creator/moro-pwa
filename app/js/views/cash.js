@@ -29,6 +29,11 @@ function markSeen() {
 }
 
 /** "Al Madina for White napkin 1 box" – how the sheet has always read. */
+// a time from the server: Qatar time without a zone, or a full date (a sheet cell turned into a date); never throws
+const whenOf = (v) => {
+  const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(String(v)) ? v : String(v) + '+03:00');
+  return isNaN(d) ? String(v || '') : fmtDateTime(d);
+};
 const whoOf = (x) => (x.party_id ? (Data.parties.get(x.party_id) || {}).name || '' : x.payee || '');
 
 let sentHook = null;
@@ -158,7 +163,7 @@ export async function render(root) {
         s.decided_by ? fact(t(s.status === 'approved' ? 'lpo_approved_by' : 'lpo_rejected_by'),
           userName(s.decided_by) + ' · ' + fmtDateTime(new Date(s.decided_at + '+03:00'))) : null,
         s.decision_note ? fact(t('lpo_reject_why'), h('b.err-text', s.decision_note)) : null,
-        s.edited_by ? fact(t('cash_edited_by'), h('b.cash-edited', '✎ ' + userName(s.edited_by) + (s.edited_at ? ' · ' + fmtDateTime(new Date(s.edited_at + '+03:00')) : ''))) : null),
+        s.edited_by ? fact(t('cash_edited_by'), h('b.cash-edited', '✎ ' + userName(s.edited_by) + (s.edited_at ? ' · ' + whenOf(s.edited_at) : ''))) : null),
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
         h('th', t('cash_total_qar')), h('th', t('cash_remarks')), deciding ? h('th', '') : null)),
         h('tbody', lines.map(lineRow)),
@@ -314,7 +319,7 @@ export async function render(root) {
       s && s.decision_note ? h('p.err-text', t('lpo_rejected_by') + ' ' + userName(s.decided_by) + ': ' + s.decision_note) : null,
       // someone else's sheet: said plainly before any change; saving marks it with this user's name
       s && s.created_by && s.created_by !== Data.user.user_id ? h('p.notice.warn', '✎ ' + t('cash_other_writer', { w: userName(s.created_by) })) : null,
-      s && s.edited_by ? h('p.muted', h('span.cash-edited', '✎ ' + t('cash_edited_by') + ' ' + userName(s.edited_by) + (s.edited_at ? ' · ' + fmtDateTime(new Date(s.edited_at + '+03:00')) : ''))) : null,
+      s && s.edited_by ? h('p.muted', h('span.cash-edited', '✎ ' + t('cash_edited_by') + ' ' + userName(s.edited_by) + (s.edited_at ? ' · ' + whenOf(s.edited_at) : ''))) : null,
       h('div.lpo-form', field(t('date'), date), field(t('note'), note, { wide: true })),
       h('div.cash-sum', h('span', t('cash_on_hand') + ': ', h('b.num', money(onHand))), h('span', t('total') + ': ', totalEl), h('span', t('cash_after') + ': ', afterEl)),
       h('div.table-wrap', h('table.lpo-edit.cash-edit', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')),
