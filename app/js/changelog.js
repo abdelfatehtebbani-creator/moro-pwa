@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.401', date: '2026-12-13',
+    ar: { news: ['المشتريات النقدية: كل من له صلاحية الشاشة يرى كل الأوراق مهما كان كاتبها. التعديل يبقى لكاتبها أو لمن يعتمد.'] },
+    en: { news: ['Cash purchases: everyone with the screen sees every sheet, whoever wrote it. Editing stays with its writer or the approver.'] } },
   { v: '0.9.400', date: '2026-12-13',
     ar: { news: ['المشتريات النقدية: «وصف الصنف» قائمة بأصناف المخازن (دون المنتجات النهائية) تبحث فيها بالكتابة، ويبقى الكتابة الحرة ممكنًا (بنزين، تحويل…). الصنف المختار يملأ الوحدة إن كانت فارغة.', 'خانة «ملاحظات» تقترح ما كتبته من قبل، وما تكتبه في سطر يظهر في الأسطر التالية.'] },
     en: { news: ['Cash purchases: «Item description» lists the stores\' items (not final products), searched as you type; free text still works (petrol, a transfer…). A picked item fills an empty UOM.', '«Remarks» suggests what was written before, and what you type in a line is offered in the next lines.'] } },

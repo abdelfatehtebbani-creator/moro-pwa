@@ -56,9 +56,10 @@ var Cash = {
       floats: Repo.all('CashFloat').sort(function (a, b) { return String(b.entry_id).localeCompare(String(a.entry_id)); }).slice(0, 50) };
   },
 
-  /** Its writer sees a sheet; whoever hands over the cash (the accountant) sees every sent one. */
+  /** User decision 2026-12-13: everyone who may open cash purchases sees every sheet, whoever wrote it
+      (only its writer, or whoever approves, edits it). */
   sees: function (session, s) {
-    return s.created_by === session.user_id || (Perm.has(session, 'cash.float') && s.status !== 'draft' && s.status !== 'cancelled');
+    return s.status !== 'cancelled';
   },
 
   get: function (session, p) {
