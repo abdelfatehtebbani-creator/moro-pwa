@@ -5,11 +5,10 @@ import { call } from '../api.js';
 import { Outbox } from '../outbox.js';
 import { Data } from '../data.js';
 import { t, errText, fmtDateTime } from '../i18n.js';
-import { h, toast, flash, fmtDate, trackFilled, dialog } from '../ui.js';
+import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { field } from '../components.js';
 import { loadSigs, signBlock, imagesReady } from '../sigs.js';
 
-const KINDS = ['material', 'expense', 'supplier'];
 const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
 const PILL = { draft: 'out', submitted: 'soon', approved: 'in', rejected: 'low' };
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -30,10 +29,7 @@ function markSeen() {
 }
 
 /** "Al Madina for White napkin 1 box" – how the sheet has always read. */
-const lineText = (x) => {
-  const who = x.party_id ? (Data.parties.get(x.party_id) || {}).name || '' : x.payee || '';
-  return (who ? who + ' – ' : '') + x.description;
-};
+const whoOf = (x) => (x.party_id ? (Data.parties.get(x.party_id) || {}).name || '' : x.payee || '');
 
 let sentHook = null;
 ['moro:sent', 'moro:rejected'].forEach((ev) => window.addEventListener(ev, (e) => { if (sentHook) sentHook(e); }));
@@ -119,9 +115,10 @@ export async function render(root) {
       if (s.opening !== '') afterCell.textContent = money(Number(s.opening) - Number(totalCell.textContent.replace(/,/g, '')));
     };
     const lineRow = (x) => {
-      const cells = [h('td', t('cash_k_' + x.kind)), h('td.wrap', h('bdi', lineText(x)),
+      const cells = [h('td.wrap', h('bdi', whoOf(x))), h('td', x.branch || ''), h('td.wrap', h('bdi', x.description),
         x.status === 'rejected' ? h('div.err-text.cash-refused', t('cash_line_refused') + ': ' + x.reject_note) : null),
-        h('td.num', x.status === 'rejected' ? h('s', money(x.amount)) : money(x.amount)), h('td', x.paid_by), h('td', x.requested_by)];
+        h('td.num', x.qty === '' || x.qty === undefined ? '' : fmtNum(x.qty)), h('td', x.uom || ''),
+        h('td.num', x.status === 'rejected' ? h('s', money(x.amount)) : money(x.amount)), h('td', x.paid_by)];
       let tr;
       if (deciding) {
         const why = h('input.input.cash-why', { placeholder: t('lpo_reject_why'), hidden: true });
@@ -143,10 +140,10 @@ export async function render(root) {
         s.decided_by ? fact(t(s.status === 'approved' ? 'lpo_approved_by' : 'lpo_rejected_by'),
           userName(s.decided_by) + ' · ' + fmtDateTime(new Date(s.decided_at + '+03:00'))) : null,
         s.decision_note ? fact(t('lpo_reject_why'), h('b.err-text', s.decision_note)) : null),
-      h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('cash_kind')), h('th', t('lpo_desc')), h('th', t('cash_amount')), h('th', t('cash_paid_by')), h('th', t('cash_requested_by')),
-        deciding ? h('th', '') : null)),
+      h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
+        h('th', t('cash_total_qar')), h('th', t('cash_remarks')), deciding ? h('th', '') : null)),
         h('tbody', lines.map(lineRow)),
-        h('tfoot', h('tr', h('td', { colspan: 2 }, h('b', t('total') + ' (QR)')), h('td.num', totalCell), h('td'), h('td'), deciding ? h('td') : null)))),
+        h('tfoot', h('tr', h('td', { colspan: 5 }, h('b', t('total') + ' (QR)')), h('td.num', totalCell), h('td'), deciding ? h('td') : null)))),
       h('div.grand-total', t('lpo_grand_total') + ': ', h('b.num', totalCell2)),
       deciding ? h('small.muted', t('cash_refuse_help')) : null,
       h('div.form-actions',
@@ -165,7 +162,11 @@ export async function render(root) {
     const lists = h('div', { hidden: true },
       h('datalist#cash-who', [...new Set([...suppliers.map((p) => p.name), ...names.payee])].map((n) => h('option', { value: n }))),
       h('datalist#cash-paid', names.paid_by.map((n) => h('option', { value: n }))),
-      h('datalist#cash-req', names.requested_by.map((n) => h('option', { value: n }))));
+      h('datalist#cash-req', names.requested_by.map((n) => h('option', { value: n }))),
+      // branch: the factory, the house or a shop
+      h('datalist#cash-branch', ['Factory', 'House', ...[...Data.parties.values()].filter((p) => p.kind === 'shop' && p.active === true).map((p) => p.name).sort()]
+        .map((n) => h('option', { value: n }))),
+      h('datalist#cash-uom', Data.unitOptions().map((o) => h('option', { value: o.value }))));
     const date = trackFilled(h('input.input#cash-date', { type: 'date', value: s ? s.date : Data.todayIso() }));
     const note = trackFilled(h('input.input#cash-note', { value: s ? s.note : '' }));
     const body = h('tbody');
@@ -179,37 +180,39 @@ export async function render(root) {
       afterEl.classList.toggle('qty-neg', onHand - tot < 0);
     };
 
+    // a line like the paper «Petty Cash Request Form»: supplier, branch, item, qty, UOM, total, remarks
+    // (the type and «requested by» of older sheets are kept as they were)
     function addLine(x = {}) {
-      const kind = h('select.input.cash-kind', KINDS.map((k) => h('option', { value: k }, t('cash_k_' + k))));
-      kind.value = x.kind || 'material';
       const who = trackFilled(h('input.input.cash-who', { list: 'cash-who', placeholder: t('cash_who_hint'),
         value: x.party_id ? (Data.parties.get(x.party_id) || {}).name || '' : x.payee || '' }));
+      const branch = trackFilled(h('input.input.cash-branch', { list: 'cash-branch', value: x.branch || '', placeholder: 'Factory' }));
       const desc = trackFilled(h('input.input.cash-desc', { value: x.description || '', placeholder: t('cash_desc_hint') }));
+      const qty = trackFilled(h('input.input.num.cash-qty', { type: 'number', min: 0, step: 'any', value: x.qty === undefined ? '' : x.qty }));
+      const uom = trackFilled(h('input.input.cash-uom', { list: 'cash-uom', value: x.uom || '' }));
       const amount = trackFilled(h('input.input.num.cash-amount', { type: 'number', min: 0, step: 'any', value: x.amount === undefined ? '' : x.amount }));
       const paid = trackFilled(h('input.input.cash-paid', { list: 'cash-paid', value: x.paid_by || '' }));
-      const req = trackFilled(h('input.input.cash-req', { list: 'cash-req', value: x.requested_by || '' }));
       amount.addEventListener('input', recalc);
-      const row = { kind, who, desc, amount, paid, req, item_id: x.item_id || '' };
-      row.tr = h('tr', h('td', kind), h('td', who), h('td', desc), h('td', amount), h('td', paid), h('td', req),
+      const row = { who, branch, desc, qty, uom, amount, paid, kind: x.kind || 'material', req: x.requested_by || '', item_id: x.item_id || '' };
+      row.tr = h('tr', h('td', who), h('td', branch), h('td', desc), h('td', qty), h('td', uom), h('td', amount), h('td', paid),
         h('td', h('button.btn.small.secondary', { type: 'button', title: t('delete'), onclick: () => { rows.splice(rows.indexOf(row), 1); row.tr.remove(); recalc(); } }, '✕')));
       rows.push(row);
       body.append(row.tr);
       recalc();
-      if (!x.description) kind.focus();
+      if (!x.description) who.focus();
     }
 
     const payload = (submit) => ({
       sheet_id: s ? s.sheet_id : undefined, date: date.value, note: note.value, submit,
       lines: rows.map((r) => {
         const pid = byName.get(r.who.value.trim().toLowerCase()) || '';
-        return { kind: r.kind.value, party_id: pid, payee: pid ? '' : r.who.value, item_id: r.item_id, description: r.desc.value,
-                 amount: r.amount.value, paid_by: r.paid.value, requested_by: r.req.value };
+        return { kind: r.kind, party_id: pid, payee: pid ? '' : r.who.value, item_id: r.item_id, description: r.desc.value,
+                 amount: r.amount.value, paid_by: r.paid.value, requested_by: r.req, branch: r.branch.value, qty: r.qty.value, uom: r.uom.value };
       }),
     });
     const save = async (submit) => {
       if (!date.value) return flash(date);
       for (const r of rows) {
-        if (r.kind.value === 'supplier' && !byName.get(r.who.value.trim().toLowerCase())) { toast(t('cash_need_supplier'), 'err'); return flash(r.who); }
+        if (r.kind === 'supplier' && !byName.get(r.who.value.trim().toLowerCase())) { toast(t('cash_need_supplier'), 'err'); return flash(r.who); }
         if (!r.desc.value.trim()) return flash(r.desc);
         if (!(Number(r.amount.value) > 0)) return flash(r.amount);
       }
@@ -232,8 +235,8 @@ export async function render(root) {
       s && s.decision_note ? h('p.err-text', t('lpo_rejected_by') + ' ' + userName(s.decided_by) + ': ' + s.decision_note) : null,
       h('div.lpo-form', field(t('date'), date), field(t('note'), note, { wide: true })),
       h('div.cash-sum', h('span', t('cash_on_hand') + ': ', h('b.num', money(onHand))), h('span', t('total') + ': ', totalEl), h('span', t('cash_after') + ': ', afterEl)),
-      h('div.table-wrap', h('table.lpo-edit.cash-edit', h('thead', h('tr', h('th', t('cash_kind')), h('th', t('cash_who')), h('th', t('lpo_desc')),
-        h('th', t('cash_amount')), h('th', t('cash_paid_by')), h('th', t('cash_requested_by')), h('th', ''))), body)),
+      h('div.table-wrap', h('table.lpo-edit.cash-edit', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')),
+        h('th', t('qty')), h('th', t('cash_uom')), h('th', t('cash_total_qar')), h('th', t('cash_remarks')), h('th', ''))), body)),
       h('div', h('button.btn.secondary', { type: 'button', onclick: () => addLine() }, '+ ' + t('lpo_add_line'))),
       h('small.muted', t('cash_help')),
       lists,
@@ -299,27 +302,37 @@ function confirmBox(text) {
     h('button.btn', { type: 'button', onclick: () => close(true) }, t('ok')))]);
 }
 
-/** The approved sheet on A4, like the paper "CASH PURCHASE" sheet. */
+/** The approved sheet on A4, like the paper «Petty Cash Request Form - Procurement Purchase». */
 async function printSheet(s, lines) {
   await loadSigs();
   const d = String(s.date);
-  const by = (Data.userNames || {})[s.decided_by] || '';
-  const opening = s.opening === '' ? null : Number(s.opening);
+  const opening = s.opening === '' ? 0 : Number(s.opening);
   const approved = s.approved_total !== '' && s.approved_total !== undefined ? Number(s.approved_total) : Number(s.total);
+  // a blank row between suppliers, like the paper form
+  const rows = [];
+  lines.forEach((x, i) => {
+    if (i && whoOf(x).trim().toLowerCase() !== whoOf(lines[i - 1]).trim().toLowerCase()) rows.push(h('tr.cp-gap', [1, 2, 3, 4, 5, 6, 7].map(() => h('td'))));
+    const off = x.status === 'rejected';
+    rows.push(h('tr', { class: off ? 'cp-off' : '' },
+      h('td', whoOf(x)), h('td', x.branch || ''),
+      h('td', x.description, off ? h('div.cp-note', 'NOT APPROVED: ' + x.reject_note) : null),
+      h('td.cp-ctr', x.qty === '' || x.qty === undefined ? '' : fmtNum(x.qty)), h('td.cp-ctr', x.uom || ''),
+      h('td.cp-ctr', off ? h('s', money(x.amount)) : money(x.amount)), h('td', x.paid_by || '')));
+  });
   const area = h('div#print-area.lpo-print.cash-print', { dir: 'ltr' },
     h('div.cp-logo', h('img', { src: 'icons/alaker-logo.svg', alt: '' })),
+    h('div.cp-title', 'Petty Cash Request Form - Procurement Purchase'),
+    h('div.cp-meta', h('b', 'Request Date : ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4)), h('b', 'Request :  Factory / Branch')),
     h('table.cp-grid',
-      h('colgroup', h('col', { style: 'width:62%' }), h('col', { style: 'width:14%' }), h('col', { style: 'width:24%' })),
-      h('tbody',
-        h('tr.cp-head', h('td', 'CASH PURCHASE - ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4)), h('td', 'QAR'), h('td', 'Beneficiary')),
-        opening !== null ? h('tr.cp-hand', h('td', 'CASH ON HAND'), h('td.cp-num', money(opening)), h('td')) : null,
-        lines.map((x) => h('tr', { class: x.status === 'rejected' ? 'cp-off' : '' },
-          h('td', lineText(x) + (x.requested_by ? ' - ' + x.requested_by : ''), x.status === 'rejected' ? h('div.cp-note', 'NOT APPROVED: ' + x.reject_note) : null),
-          h('td.cp-num', x.status === 'rejected' ? h('s', money(x.amount)) : money(x.amount)), h('td', x.paid_by || ''))),
-        h('tr.cp-total', h('td', 'TOTAL'), h('td.cp-num', money(approved)), h('td')),
-        opening !== null ? h('tr.cp-total', h('td', 'BALANCE'), h('td.cp-num', money(opening - approved)), h('td')) : null)),
-    h('div.lp-ok', 'Approved by ' + by + ' on ' + fmtDate(String(s.decided_at).slice(0, 10))),
-    signBlock(true, s.created_by, s.decided_by, s.signed === true));
+      h('colgroup', [15, 10, 36, 7, 9, 10, 13].map((w) => h('col', { style: 'width:' + w + '%' }))),
+      h('thead', h('tr.cp-th', ['Supplier Name', 'Branch', 'Item Description', 'Qty', 'UOM', 'Total QAR', 'Remarks'].map((c) => h('th', c)))),
+      h('tbody', rows)),
+    h('table.cp-sum', h('tbody',
+      h('tr', h('td', 'Total  Amount QAR'), h('td.cp-box', fmtNum(approved))),
+      h('tr', h('td', 'Cash on hand'), h('td.cp-box', fmtNum(opening))),
+      h('tr', h('td', 'Required Amount QAR'), h('td.cp-box', fmtNum(approved - opening))))),
+    s.note ? h('div.cp-foot-note', s.note) : null,
+    signBlock(true, s.created_by, s.decided_by, s.signed === true, 'Procurement Manager'));
   document.body.append(area);
   const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);

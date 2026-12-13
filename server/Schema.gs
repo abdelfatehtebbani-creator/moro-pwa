@@ -43,7 +43,7 @@ var SCHEMA = {
   CashSheets:   ['sheet_id', 'date', 'note', 'total', 'opening', 'status', 'created_by', 'created_at', 'submitted_at', 'decided_by',
                  'decided_at', 'decision_note', 'updated_at', 'approved_total', 'signed'],
   CashLines:    ['sheet_id', 'line', 'kind', 'party_id', 'payee', 'item_id', 'description', 'amount', 'paid_by', 'requested_by',
-                 'status', 'reject_note'],
+                 'status', 'reject_note', 'branch', 'qty', 'uom'],
   CashFloat:    ['entry_id', 'date', 'amount', 'note', 'created_by', 'created_at'],
   CoffeeBatches: ['batch_id', 'date', 'green', 'green_kg', 'roasted_kg', 'bags', 'bag_g', 'bag_item', 'packed_kg', 'pouch', 'note',
                   'created_by', 'created_at', 'mode', 'ground_kg'],

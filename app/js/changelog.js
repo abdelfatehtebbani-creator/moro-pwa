@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.395', date: '2026-12-13',
+    ar: { news: ['المشتريات النقدية: خانات الإدخال صارت مثل نموذج «Petty Cash Request Form»: اسم المورد، الفرع، وصف الصنف، الكمية، الوحدة، المبلغ، ملاحظات.', 'الورقة المطبوعة صارت بنفس النموذج: الشعار، تاريخ الطلب، الجدول مع سطر فارغ بين الموردين، Total Amount و Cash on hand و Required Amount، وإمضاءا Procurement Manager و Finance Manager.'] },
+    en: { news: ['Cash purchases: the entry columns now follow the «Petty Cash Request Form»: supplier name, branch, item description, qty, UOM, total, remarks.', 'The printed sheet is the same form: logo, request date, the table with a blank row between suppliers, Total Amount, Cash on hand and Required Amount, and the Procurement Manager and Finance Manager signatures.'] } },
   { v: '0.9.394', date: '2026-12-12',
     ar: { news: ['الطلبيات: أُوقف مؤقتًا زر «تسليم للتوزيع» عند الأقسام المنتجة. عند اعتماد م.التوزيع للطلبية (أو تعديلها) تُعدّ أصنافها مسلّمة فورًا بالكمية المعتمدة، ويُسجَّل إنتاج ما ينقص. المخازن تسلّم كما كانت. مفتاح الإيقاف في إعدادات المستخدمين.'] },
     en: { news: ['Orders: «Hand to distribution» is paused for the producing departments. When distribution approves (or changes) an order, their items count as handed at once at the approved quantity, and what the stock lacks is recorded as made. The stores hand as before. The switch is in the Users screen settings.'] } },
