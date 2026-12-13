@@ -75,7 +75,8 @@ var Cash = {
 
   /**
    * p: {sheet_id?, date, note, submit,
-   *     lines: [{kind, party_id, payee, item_id, description, amount, paid_by, requested_by}]}
+   *     lines: [{kind, party_id, payee, item_id, description, amount, paid_by, requested_by, branch, qty, uom}]}
+   * Laid out like the paper «Petty Cash Request Form»: supplier, branch (Factory / House / a shop), item, qty, UOM, total, remarks (paid_by).
    * party_id: a supplier (required for a supplier payment); payee: a shop or person not in the list.
    */
   save: function (session, p) {
@@ -99,7 +100,8 @@ var Cash = {
         Util.require(desc, 'name_required', i + 1);
         return { line: i + 1, kind: kind, party_id: party ? party.party_id : '', payee: party ? '' : Util.clean(x.payee),
                  item_id: item ? item.item_id : '', description: desc, amount: Util.round(amount),
-                 paid_by: Util.clean(x.paid_by), requested_by: Util.clean(x.requested_by), status: '', reject_note: '' };
+                 paid_by: Util.clean(x.paid_by), requested_by: Util.clean(x.requested_by), status: '', reject_note: '',
+                 branch: Util.clean(x.branch), qty: Util.num(x.qty) > 0 ? Util.num(x.qty) : '', uom: Util.clean(x.uom) };
       });
       Util.require(lines.length > 0, 'nothing_to_save');
       var total = Util.round(lines.reduce(function (s, x) { return s + x.amount; }, 0));
