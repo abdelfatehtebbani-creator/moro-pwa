@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.404', date: '2026-12-13',
+    ar: { news: ['المشتريات النقدية: إمضاء «Procurement Manager» صار إمضاء من أرسل الورقة للاعتماد (لا كاتبها الأول بالضرورة).'] },
+    en: { news: ['Cash purchases: the «Procurement Manager» signature is now that of whoever sent the sheet for approval (not necessarily its first writer).'] } },
   { v: '0.9.403', date: '2026-12-13',
     ar: { news: ['المشتريات النقدية: إصلاح زر «عرض» لورقة عدّلها غير كاتبها (كانت لا تُفتح للاعتماد).'] },
     en: { news: ['Cash purchases: fixed «View» for a sheet edited by someone other than its writer (it did not open for approval).'] } },

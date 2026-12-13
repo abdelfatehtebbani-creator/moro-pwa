@@ -110,7 +110,8 @@ var Cash = {
       var row = { date: String(p.date), note: Util.clean(p.note), total: total, status: p.submit ? 'submitted' : 'draft',
         // the cash in hand when it was sent (printed as "cash on hand")
         opening: p.submit ? Cash.balance(cur ? cur.sheet_id : '') : '',
-        submitted_at: p.submit ? now : '', decided_by: '', decided_at: '', decision_note: '', approved_total: '', updated_at: now };
+        // who sent it for approval: their signature goes above «Procurement Manager»
+        submitted_at: p.submit ? now : '', submitted_by: p.submit ? session.user_id : '', decided_by: '', decided_at: '', decision_note: '', approved_total: '', updated_at: now };
       if (cur && cur.created_by !== session.user_id) { row.edited_by = session.user_id; row.edited_at = now; }
       var id;
       if (cur) {

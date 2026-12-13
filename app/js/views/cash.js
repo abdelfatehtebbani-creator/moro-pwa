@@ -425,7 +425,7 @@ async function printSheet(s, lines) {
       h('tr', h('td', 'Cash on hand'), h('td.cp-box', fmtNum(opening))),
       h('tr', h('td', 'Required Amount QAR'), h('td.cp-box', fmtNum(approved - opening))))),
     s.note ? h('div.cp-foot-note', s.note) : null,
-    signBlock(true, s.created_by, s.decided_by, s.signed === true, 'Procurement Manager'));
+    signBlock(true, s.submitted_by || s.edited_by || s.created_by, s.decided_by, s.signed === true, 'Procurement Manager'));
   document.body.append(area);
   const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);

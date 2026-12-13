@@ -137,3 +137,13 @@ test('cash: another user may edit a draft; the sheet is marked with who edited i
   assert.deepEqual([s.created_by, s.edited_by, s.note], [buyer, b2, 'fixed']);
   assert.ok(s.edited_at);
 });
+
+test('cash: whoever sends the sheet for approval is recorded (their signature prints as Procurement Manager)', () => {
+  const { g, tok } = env();
+  g.api('users.save', { username: 'buyer2', display_name: 'Buyer 2', role: 'purchasing', pin: '1357' }, tok.admin);
+  tok.b2 = g.api('auth.login', { username: 'buyer2', pin: '1357' }).data.token;
+  const r = g.api('cash.save', sheet(), tok.buyer).data;
+  g.api('cash.save', sheet({ sheet_id: r.sheet_id, submit: true }), tok.b2);
+  const b2 = g.rows('Users').find((u) => u.username === 'buyer2').user_id;
+  assert.equal(g.api('cash.get', { sheet_id: r.sheet_id }, tok.buyer).data.sheet.submitted_by, b2);
+});
