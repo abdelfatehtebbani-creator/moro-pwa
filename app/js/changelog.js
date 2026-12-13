@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.399', date: '2026-12-13',
+    ar: { news: ['المشتريات النقدية: على الحاسوب، Enter ينقلك إلى الخانة التالية في السطر، ومن آخر خانة إلى سطر جديد.'] },
+    en: { news: ['Cash purchases: on a computer, Enter moves to the next field of the line, and from the last field to a new line.'] } },
   { v: '0.9.398', date: '2026-12-13',
     ar: { news: ['استلام البضاعة حسب LPO: بعد الحفظ ترجع الشاشة كلها إلى وضعها الأول (المورد ورقم الفاتورة والتاريخ)، فلا يُحفظ الاستلام التالي برقم الفاتورة السابق.'] },
     en: { news: ['Receiving by LPO: after saving, the whole form goes back to its start (supplier, invoice number, date), so the next delivery is not saved under the previous invoice number.'] } },
