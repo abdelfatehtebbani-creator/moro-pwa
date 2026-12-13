@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.398', date: '2026-12-13',
+    ar: { news: ['استلام البضاعة حسب LPO: بعد الحفظ ترجع الشاشة كلها إلى وضعها الأول (المورد ورقم الفاتورة والتاريخ)، فلا يُحفظ الاستلام التالي برقم الفاتورة السابق.'] },
+    en: { news: ['Receiving by LPO: after saving, the whole form goes back to its start (supplier, invoice number, date), so the next delivery is not saved under the previous invoice number.'] } },
   { v: '0.9.397', date: '2026-12-13',
     ar: { news: ['استلام البضاعة حسب LPO: الجدول يبقى بما كتبته حتى يؤكد الخادم الحفظ، وإن رُفض الاستلام يظهر السبب ولا تُفقد البيانات.'] },
     en: { news: ['Receiving by LPO: the table keeps what was typed until the server confirms the save; if the receipt is refused, the reason is shown and nothing is lost.'] } },
