@@ -142,8 +142,8 @@ export async function render(root) {
       status.textContent = t('lpo_received', { n: movements.length, no: x[0] }) + ' ' + new Date().toLocaleTimeString('en-GB');
       status.className = 'form-status ok';
       toast(t('lpo_received', { n: movements.length, no: x[0] }), 'ok');
-      lpo.value = '';
-      closeBatch();
+      // the whole form back to its start (supplier, invoice number, date…): the next delivery is not saved under this invoice
+      reset(true);
       Data.refresh().catch(() => {});
       loadRecords();
     } catch (e) {
