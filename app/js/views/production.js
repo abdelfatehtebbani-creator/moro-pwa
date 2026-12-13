@@ -180,6 +180,7 @@ export function render(root) {
   async function post() {
     if (!product.value) { flash(product.input); product.input.focus(); return; }
     if (!(Number(qty.value) > 0)) { flash(qty); qty.focus(); return; }
+    if (/^COFFEE BAG /i.test(product.value.trim())) { toast(t('err.coffee_use_pack'), 'err'); flash(product.input); return; }
     if (!lines.length && !noRecipe()) { flash(product.input); return; }
     if ((Data.settings || {}).recipes_take_stock === '1' && lines.some((l) => !l.ok) && !doublePress('prod')) { flash(btn); summary.textContent = t('short_press_again'); summary.className = 'form-status warn'; return; }
     await Outbox.add('production.post', { product: product.value, qty: Number(qty.value), unit: unit.value.trim().toUpperCase() || 'KG',

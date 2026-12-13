@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.407', date: '2026-12-13',
+    ar: { news: ['شاشة «الإنتاج» لا تقبل أكياس القهوة بعد الآن: تُسجَّل من «أكياس القهوة ← تعبئة الأكياس» ليُخصم البن المطحون والأكياس الفارغة.'] },
+    en: { news: ['The Production screen no longer takes coffee bags: they are recorded in «Coffee bags → Pack bags», so the ground coffee and the empty pouches are taken.'] } },
   { v: '0.9.406', date: '2026-12-13',
     ar: { news: ['المشتريات النقدية: تمييز لوني خفيف سطرًا بسطر في جداول الأوراق، لتسهيل قراءة السطر.'] },
     en: { news: ['Cash purchases: a light shade on every other line in the sheet tables, easier to read across.'] } },

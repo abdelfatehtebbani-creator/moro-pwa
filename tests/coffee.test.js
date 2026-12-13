@@ -116,3 +116,10 @@ test('coffee in three steps on their own days: taken for roasting, ground coffee
   const p1 = g.api('coffee.list', {}, tok.store).data.batches.find((b) => b.batch_id === 'p1');
   assert.deepEqual([p1.estimated, p1.green_kg, p1.roast_loss_pct, p1.loss_pct], [true, 12.56, 18, 20.4]);
 });
+
+test('coffee: the Production screen refuses coffee bags (they are packed from the coffee screen, which takes the ground coffee and the pouches)', () => {
+  const { g, tok } = env();
+  g.api('coffee.pack', batch(), tok.admin);
+  const r = g.api('production.post', { product: 'COFFEE BAG 200G', qty: 10, unit: 'BAG', date: '2026-10-28' }, tok.admin);
+  assert.equal(r.error && r.error.code, 'coffee_use_pack', JSON.stringify(r));
+});
