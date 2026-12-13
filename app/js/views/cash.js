@@ -177,7 +177,7 @@ export async function render(root) {
         s.status === 'settled' ? fact(t('cash_settled_by'), userName(s.settled_by) + (s.settled_at ? ' · ' + whenOf(s.settled_at) : '')) : null,
         s.settle_note ? fact(t('note') + ' · ' + t('cash_settle'), s.settle_note) : null),
       s.status === 'approved' ? h('p.notice', t('cash_settle_pending')) : null,
-      h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
+      h('div.table-wrap', h('table.cash-zebra', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
         h('th', t('cash_total_qar')), showActual ? h('th', t('cash_actual')) : null, h('th', t('cash_remarks')), deciding ? h('th', '') : null)),
         h('tbody', lines.map(lineRow)),
         h('tfoot', h('tr', h('td', { colspan: 5 }, h('b', t('total') + ' (QR)')), h('td.num', totalCell),
@@ -337,7 +337,7 @@ export async function render(root) {
       s && s.edited_by ? h('p.muted', h('span.cash-edited', '✎ ' + t('cash_edited_by') + ' ' + userName(s.edited_by) + (s.edited_at ? ' · ' + whenOf(s.edited_at) : ''))) : null,
       h('div.lpo-form', field(t('date'), date), field(t('note'), note, { wide: true })),
       h('div.cash-sum', h('span', t('cash_on_hand') + ': ', h('b.num', money(onHand))), h('span', t('total') + ': ', totalEl), h('span', t('cash_after') + ': ', afterEl)),
-      h('div.table-wrap', h('table.lpo-edit.cash-edit', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')),
+      h('div.table-wrap', h('table.lpo-edit.cash-edit.cash-zebra', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_branch')), h('th', t('cash_item')),
         h('th', t('qty')), h('th', t('cash_uom')), h('th', t('cash_total_qar')), h('th', t('cash_remarks')), h('th', ''))), body)),
       h('div', h('button.btn.secondary', { type: 'button', onclick: () => addLine() }, '+ ' + t('lpo_add_line'))),
       h('small.muted', t('cash_help')), h('div', h('small.muted', '💾 ' + t('cash_autosave'))),
@@ -441,10 +441,10 @@ export async function render(root) {
       h('h2', t('cash_settle'), ' · ', t('cash_sheet'), ' ', s.sheet_id),
       h('small.muted', t('cash_settle_help')),
       h('div.cash-sum', h('span', t('cash_approved_col') + ': ', h('b.num', money(approvedTotal))), h('span', t('cash_actual') + ': ', actualEl), h('span', t('cash_diff') + ': ', diffEl)),
-      h('div.table-wrap', h('table.lpo-edit.cash-edit.cash-settle', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
+      h('div.table-wrap', h('table.lpo-edit.cash-edit.cash-settle.cash-zebra', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
         h('th', t('cash_approved_col')), h('th', t('cash_actual')), h('th', ''), h('th', ''))), body)),
       h('h3', t('cash_extra_lines')),
-      h('div.table-wrap', h('table.lpo-edit.cash-edit.cash-settle', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
+      h('div.table-wrap', h('table.lpo-edit.cash-edit.cash-settle.cash-zebra', h('thead', h('tr', h('th', t('cash_supplier')), h('th', t('cash_item')), h('th', t('qty')), h('th', t('cash_uom')),
         h('th', ''), h('th', t('cash_actual')), h('th', t('cash_remarks')), h('th', ''))), extraBody)),
       h('div', h('button.btn.secondary', { type: 'button', onclick: () => addExtra() }, '+ ' + t('cash_add_extra'))),
       h('div.lpo-form', field(t('note'), note, { wide: true })),
@@ -498,7 +498,7 @@ export async function render(root) {
       Data.can('cash.float') ? h('button.btn.secondary', { type: 'button', onclick: handOver }, t('cash_hand_over')) : null)),
     // the open sheet (new, edited or viewed) above the list
     detail,
-    h('div.card', h('div.table-wrap', h('table', h('thead', h('tr', h('th', 'ID'), h('th', t('date')), h('th', t('total') + ' (QR)'), h('th', ''), h('th', t('lpo_written_by')), h('th', ''))), list))));
+    h('div.card', h('div.table-wrap', h('table.cash-zebra', h('thead', h('tr', h('th', 'ID'), h('th', t('date')), h('th', t('total') + ' (QR)'), h('th', ''), h('th', t('lpo_written_by')), h('th', ''))), list))));
   await loadList();
   if (!canDecide) markSeen();
   // a new sheet left half written comes back open
