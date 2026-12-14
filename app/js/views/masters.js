@@ -270,7 +270,7 @@ function items(body, isAdmin) {
     const priceHelp = h('small.muted', t('store_price_help'));
     const priceField = h('div.field', priceLbl, finalPrice, priceHelp);
     // its own % of the price on the priced loading invoices (empty: the shop's %)
-    const invPct = trackFilled(h('input.input.num#e-invpct', { type: 'number', min: 1, max: 100, step: 'any', inputmode: 'decimal',
+    const invPct = trackFilled(h('input.input.num#e-invpct', { type: 'number', min: 1, max: 1000, step: 'any', inputmode: 'decimal',
       value: it && it.inv_pct !== undefined && it.inv_pct !== null ? it.inv_pct : '', disabled: !canFinal }));
     const finalField = h('div', h('div.field', h('label', t('cost_fold')), costBox),
       h('div.field', h('label', { for: 'e-invpct' }, t('item_inv_pct')), invPct, h('small.muted', t('item_inv_pct_help'))),
@@ -341,7 +341,7 @@ function items(body, isAdmin) {
         if (sd !== '' && !(Number(sd) >= 1 && Number.isInteger(Number(sd)))) return flash(shelf);
         p.shelf_days = sd;
         const ip = invPct.value.trim();
-        if (ip !== '' && !(Number(ip) > 0 && Number(ip) <= 100)) return flash(invPct);
+        if (ip !== '' && !(Number(ip) > 0 && Number(ip) <= 1000)) return flash(invPct);
         if (ip !== String(it && it.inv_pct !== undefined && it.inv_pct !== null ? it.inv_pct : '')) p.inv_pct = ip;
       }
       save('items.save', p, close, err, typeof after === 'function' ? after : null);
@@ -495,9 +495,9 @@ function parties(body, isAdmin) {
     // a shop: its loading invoice (printed by distribution for the driver) shows the unit price and the amount
     const invPrices = h('input#e-pinvprices', { type: 'checkbox', checked: !!(p && p.inv_prices === true), disabled: p && !isAdmin });
     // the share of the real price billed for its final products (empty = 100%); not printed on the invoice
-    const invPct = trackFilled(h('input.input.num#e-pinvpct', { type: 'number', min: 1, max: 100, step: 'any', inputmode: 'decimal',
+    const invPct = trackFilled(h('input.input.num#e-pinvpct', { type: 'number', min: 1, max: 1000, step: 'any', inputmode: 'decimal',
       value: p && p.inv_pct !== undefined && p.inv_pct !== null ? p.inv_pct : '', placeholder: '100', disabled: p && !isAdmin }));
-    const invPctStore = trackFilled(h('input.input.num#e-pinvpctstore', { type: 'number', min: 1, max: 100, step: 'any', inputmode: 'decimal',
+    const invPctStore = trackFilled(h('input.input.num#e-pinvpctstore', { type: 'number', min: 1, max: 1000, step: 'any', inputmode: 'decimal',
       value: p && p.inv_pct_store !== undefined && p.inv_pct_store !== null ? p.inv_pct_store : '', placeholder: '100', disabled: p && !isAdmin }));
     const pctField = h('div', h('div.field', h('label', { for: 'e-pinvpct' }, t('shop_inv_pct')), invPct, h('small.muted', t('shop_inv_pct_help'))),
       h('div.field', h('label', { for: 'e-pinvpctstore' }, t('shop_inv_pct_store')), invPctStore, h('small.muted', t('shop_inv_pct_store_help'))));
@@ -517,10 +517,10 @@ function parties(body, isAdmin) {
       if (kind.value === 'shop') {
         pl.inv_prices = invPrices.checked;
         const v = invPct.value.trim();
-        if (v !== '' && !(Number(v) > 0 && Number(v) <= 100)) return flash(invPct);
+        if (v !== '' && !(Number(v) > 0 && Number(v) <= 1000)) return flash(invPct);
         pl.inv_pct = v;
         const vs = invPctStore.value.trim();
-        if (vs !== '' && !(Number(vs) > 0 && Number(vs) <= 100)) return flash(invPctStore);
+        if (vs !== '' && !(Number(vs) > 0 && Number(vs) <= 1000)) return flash(invPctStore);
         pl.inv_pct_store = vs;
       }
       save('parties.save', pl, close, err);

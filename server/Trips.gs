@@ -55,7 +55,7 @@ var Trips = {
     var t = Repo.find('Trips', 'trip_id', p && p.trip_id);
     Util.require(t, 'not_found');
     var out = {}, want = [], pct = {}, pctStore = {};
-    var share = function (v) { return Number(v) > 0 && Number(v) < 100 ? Number(v) : 100; };
+    var share = function (v) { return Number(v) > 0 ? Number(v) : 100; };
     Repo.all('TripStops').forEach(function (s) {
       if (s.trip_id !== t.trip_id) return;
       var o = Repo.find('Orders', 'order_id', s.order_id) || {};
@@ -77,8 +77,8 @@ var Trips = {
         // at a share of the price (the % itself is not printed): a final product at its own %, else the shop's;
         // a store item (raw material) at the shop's % for the stores
         var fin = Stores.of(item) === 'FINAL';
-        var k = fin ? (Number(item.inv_pct) > 0 && Number(item.inv_pct) <= 100 ? Number(item.inv_pct) : pct[oid]) : pctStore[oid];
-        if (pr !== null && k < 100) pr = Util.round(pr * k / 100);
+        var k = fin ? (Number(item.inv_pct) > 0 ? Number(item.inv_pct) : pct[oid]) : pctStore[oid];
+        if (pr !== null && k !== 100) pr = Util.round(pr * k / 100);
         if (pr !== null) out[oid][l.item_id] = pr;
         else (missing[oid] = missing[oid] || []).push(item.name || l.item_id);
       });
