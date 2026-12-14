@@ -91,9 +91,12 @@ function items(body, isAdmin) {
       .map((f) => h('option', { value: f.family_id }, Data.nameOf(f) + ' (' + famCount[f.family_id] + ')')));
   const byFamily = (i) => !famFilter.value || (famFilter.value === '-' ? !i.family_id && Data.storeOf(i) !== 'FINAL' : String(i.family_id || '') === famFilter.value);
   const tb = h('tbody');
-  // the fixed price of a final product (the price list); other materials have none here
+  // the price as the loading invoice takes it: a final product's fixed price; a store item's last purchase price
+  // (per stock unit), else the price set on it
   const showPrice = Data.can('see_prices') || Data.can('final_price');
-  const priceOf = (i) => (i.final_price === '' || i.final_price === undefined || i.final_price === null ? '' : Number(i.final_price));
+  let lastCosts = {};
+  const set = (i) => (i.final_price === '' || i.final_price === undefined || i.final_price === null ? '' : Number(i.final_price));
+  const priceOf = (i) => (Data.storeOf(i) !== 'FINAL' && i.item_id in lastCosts ? Math.round(lastCosts[i.item_id] * 1000) / 1000 : set(i));
   // the price list of the department chosen (or of every department), printed
   // the columns printed are chosen first (remembered on this device)
   const PRINT_COLS = [['id', 'ID', (i) => i.item_id], ['name', 'Product', (i) => i.name], ['name_ar', 'الاسم', (i) => i.name_ar || ''],
@@ -138,6 +141,7 @@ function items(body, isAdmin) {
       h('td', i.active === true ? '' : h('span.pill.out', t('inactive'))))));
   };
   search.addEventListener('input', fill);
+  if (showPrice) call('items.lastCosts', {}).then((r) => { lastCosts = (r && r.costs) || {}; fill(); }).catch(() => {});
   showInactive.addEventListener('change', fill);
   noPicOnly.addEventListener('change', fill);
   deptFilter.addEventListener('change', fill);

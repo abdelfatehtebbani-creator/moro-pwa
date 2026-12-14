@@ -137,6 +137,12 @@ var ROUTES = {
   'settings.close':   function (s, p) { return Period.save(s, p); },
   'photos.get':       function (s, p) { return Photos.get(s, p); },
   // the photos of items (their picture), several at once: the cashier's cards show them faintly behind the name
+  // the store items' last purchase price per stock unit (the price the loading invoices use), for those who see prices
+  'items.lastCosts':  function (s) {
+    Util.require(Perm.has(s, 'see_prices') || Perm.has(s, 'final_price'), 'forbidden');
+    var ids = Repo.all('Items').filter(function (i) { return Stores.of(i) !== 'FINAL'; }).map(function (i) { return i.item_id; });
+    return { costs: Invoices.lastCosts(ids) };
+  },
   'items.photos':     function (s, p) {
     var mine = {};
     Repo.all('Items').forEach(function (i) { if (i.online_photo) mine[String(i.online_photo)] = true; });
