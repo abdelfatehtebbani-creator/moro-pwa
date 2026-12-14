@@ -1171,7 +1171,7 @@ test('the producing departments\' handing switched off: their products count as 
 
 test('items: the last purchase price of the store items, for those who see prices', () => {
   const { g, tok } = env();
-  g.seed('Movements', [{ movement_id: 'M9001', kind: 'RECEIPT', date: '2026-10-27', party_id: 'P001', item_id: 'I0001', qty: 10, amount: 30 }]);
+  g.seed('Movements', [{ movement_id: 'M9001', kind: 'RECEIPT', date: '2026-10-27', party_id: 'P001', item_id: 'I0001', qty: 10, unit: 'KG', amount: 30, status: 'active' }]);
   const r = g.api('items.lastCosts', {}, tok.admin);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.data.costs.I0001, 3);
