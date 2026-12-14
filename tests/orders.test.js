@@ -984,6 +984,14 @@ test('loading invoice prices: only for the shops set to show them; the admin set
   g.run("Repo.updateWhere('Items', function (i) { return i.item_id === 'I0001'; }, { final_price: 4 }); Repo.flush()");
   assert.deepEqual(g.api('trips.prices', { trip_id: 'T1' }, tok.dist).data, { prices: { OA: { I0002: 25, I0001: 4 } }, missing: {} });
   assert.equal(g.api('trips.prices', { trip_id: 'T1' }, tok.cashier).error.code, 'forbidden');
+  // the shop billed at 60% of the price of its final products (store items unchanged); an item marked full stays at 100%
+  assert.equal(g.api('parties.save', { party_id: 'P002', name: 'Shop A', kind: 'shop', inv_pct: 120 }, tok.admin).error.code, 'pct_invalid');
+  assert.equal(g.api('parties.save', { party_id: 'P002', name: 'Shop A', kind: 'shop', inv_pct: 60 }, tok.admin).ok, true);
+  assert.deepEqual(g.api('trips.prices', { trip_id: 'T1' }, tok.dist).data.prices, { OA: { I0002: 15, I0001: 4 } });
+  const it = g.rows('Items').find((i) => i.item_id === 'I0002');
+  const sv = g.api('items.save', { item_id: 'I0002', name: it.name, unit: it.unit, inv_full: true }, tok.admin);
+  assert.equal(sv.ok, true, JSON.stringify(sv));
+  assert.deepEqual(g.api('trips.prices', { trip_id: 'T1' }, tok.dist).data.prices, { OA: { I0002: 25, I0001: 4 } });
 });
 
 test('orders: two normal orders of one shop for the same day are merged by distribution into one (same item adds up)', () => {

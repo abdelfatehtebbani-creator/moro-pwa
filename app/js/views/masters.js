@@ -269,7 +269,10 @@ function items(body, isAdmin) {
     const priceLbl = h('label', { for: 'e-fprice' }, t('final_price'));
     const priceHelp = h('small.muted', t('store_price_help'));
     const priceField = h('div.field', priceLbl, finalPrice, priceHelp);
+    // billed at its full price on the loading invoices of the shops billed at a share of the price
+    const invFull = h('input#e-invfull', { type: 'checkbox', checked: !!(it && it.inv_full === true), disabled: !canFinal });
     const finalField = h('div', h('div.field', h('label', t('cost_fold')), costBox),
+      h('div.field', h('label.check', invFull, ' ', t('item_inv_full')), h('small.muted', t('item_inv_full_help'))),
       h('div.field', h('label', { for: 'e-shelf' }, t('shelf_days')), shelf, h('small.muted', t('shelf_days_help'))));
     const hasRecipe = it && Data.recipes.some((r) => String(r.product).trim().toUpperCase() === String(it.name).trim().toUpperCase());
     if (it && (!hasRecipe || !Data.can('recipes.cost'))) costBox.replaceChildren(h('span.muted', hasRecipe ? '—' : t('cost_no_recipe')));
@@ -336,6 +339,7 @@ function items(body, isAdmin) {
         const sd = shelf.value.trim();
         if (sd !== '' && !(Number(sd) >= 1 && Number.isInteger(Number(sd)))) return flash(shelf);
         p.shelf_days = sd;
+        if (invFull.checked !== (it ? it.inv_full === true : false)) p.inv_full = invFull.checked;
       }
       save('items.save', p, close, err, typeof after === 'function' ? after : null);
     };
@@ -487,7 +491,13 @@ function parties(body, isAdmin) {
     const producingBox = h('div', h('label.check', producing, ' ', t('dept_producing')), field(t('dept_at'), atShop), h('small.muted', t('dept_at_help')));
     // a shop: its loading invoice (printed by distribution for the driver) shows the unit price and the amount
     const invPrices = h('input#e-pinvprices', { type: 'checkbox', checked: !!(p && p.inv_prices === true), disabled: p && !isAdmin });
-    const shopBox = h('div', h('label.check', invPrices, ' ', t('shop_inv_prices')), h('small.muted', t('shop_inv_prices_help')));
+    // the share of the real price billed for its final products (empty = 100%); not printed on the invoice
+    const invPct = trackFilled(h('input.input.num#e-pinvpct', { type: 'number', min: 1, max: 100, step: 'any', inputmode: 'decimal',
+      value: p && p.inv_pct !== undefined && p.inv_pct !== null ? p.inv_pct : '', placeholder: '100', disabled: p && !isAdmin }));
+    const pctField = h('div.field', h('label', { for: 'e-pinvpct' }, t('shop_inv_pct')), invPct, h('small.muted', t('shop_inv_pct_help')));
+    const showPct = () => { pctField.hidden = !invPrices.checked; };
+    invPrices.addEventListener('change', showPct); showPct();
+    const shopBox = h('div', h('label.check', invPrices, ' ', t('shop_inv_prices')), h('small.muted', t('shop_inv_prices_help')), pctField);
     const showContact = () => { contactBox.hidden = kind.value !== 'supplier'; producingBox.hidden = kind.value !== 'section'; shopBox.hidden = kind.value !== 'shop'; };
     kind.addEventListener('change', showContact);
     showContact();
@@ -498,7 +508,12 @@ function parties(body, isAdmin) {
       if (p) { pl.party_id = p.party_id; pl.active = active.checked; }
       if (kind.value === 'supplier') Object.entries(contact).forEach(([c, el]) => { pl[c] = el.value; });
       if (kind.value === 'section') { pl.producing = producing.checked; pl.at_shop = atShop.value; }
-      if (kind.value === 'shop') pl.inv_prices = invPrices.checked;
+      if (kind.value === 'shop') {
+        pl.inv_prices = invPrices.checked;
+        const v = invPct.value.trim();
+        if (v !== '' && !(Number(v) > 0 && Number(v) <= 100)) return flash(invPct);
+        pl.inv_pct = v;
+      }
       save('parties.save', pl, close, err);
     };
     return [h('h3', p ? t('edit_party') : t('new_party')), field(t('name'), name), field(t('kind'), kind),
