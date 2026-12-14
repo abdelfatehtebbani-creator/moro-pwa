@@ -98,7 +98,8 @@ var Masters = {
                      final_price: p.final_price !== undefined && Perm.has(session, 'final_price') ? Masters.finalPrice(p.final_price) : '',
                      name_ar: Util.clean(p.name_ar), dept: store === 'FINAL' ? Masters.deptOf(p.dept) : '',
                      shelf_days: p.shelf_days !== undefined && store === 'FINAL' && Perm.has(session, 'final_price') ? Masters.shelfDays(p.shelf_days) : '',
-                     family_id: fam ? fam.family_id : '', family_factor: fam ? fam.factor : '' };
+                     family_id: fam ? fam.family_id : '', family_factor: fam ? fam.factor : '',
+                     inv_full: p.inv_full !== undefined && store === 'FINAL' && Perm.has(session, 'final_price') ? p.inv_full === true : false };
         Repo.append('Items', [item]);
         Audit.log(session.user_id, 'item_create', 'Items', item.item_id, null, item);
         return { item: item, version: Version.bump() };
@@ -158,6 +159,11 @@ var Masters = {
         Perm.require(session, 'final_price');
         ch.final_price = Masters.finalPrice(p.final_price);
       }
+      // a final product billed at its full price on the loading invoices (not the shop's share)
+      if (p.inv_full !== undefined && (p.inv_full === true) !== (cur.inv_full === true)) {
+        Perm.require(session, 'final_price');
+        ch.inv_full = p.inv_full === true;
+      }
       // a final product's shelf life in days: its expiry is worked out when it is produced (set with its price)
       if (p.shelf_days !== undefined && String(p.shelf_days) !== String(cur.shelf_days === undefined ? '' : cur.shelf_days)) {
         Perm.require(session, 'final_price');
@@ -202,6 +208,14 @@ var Masters = {
 
   /** payload: {party_id?, name, kind, active} */
   /** payload: {party_id?, name, kind, active, tel, fax, email, contact, contact_phone} */
+  /** The % of the real price billed for final products on a shop's loading invoice: '' (100%) or 1..100. */
+  invPct: function (v) {
+    if (v === '' || v === null || v === undefined) return '';
+    var n = Util.num(v);
+    Util.require(n !== null && n > 0 && n <= 100, 'pct_invalid');
+    return n === 100 ? '' : Util.round(n);
+  },
+
   saveParty: function (session, p) {
     return withLock(function () {
       var name = Util.clean(p.name);
@@ -213,7 +227,8 @@ var Masters = {
         var n = 0;
         Repo.column('Parties', 'party_id').forEach(function (id) { n = Math.max(n, Number(String(id).slice(1)) || 0); });
         var party = { party_id: 'P' + Util.pad(n + 1, 3), name: name, kind: p.kind, active: true, producing: p.kind === 'section' && p.producing === true,
-                      at_shop: p.kind === 'section' ? Masters.atShop(p.at_shop) : '', inv_prices: p.kind === 'shop' && p.inv_prices === true };
+                      at_shop: p.kind === 'section' ? Masters.atShop(p.at_shop) : '', inv_prices: p.kind === 'shop' && p.inv_prices === true,
+                      inv_pct: p.kind === 'shop' && p.inv_pct !== undefined ? Masters.invPct(p.inv_pct) : '' };
         PARTY_CONTACT.forEach(function (c) { if (p[c] !== undefined) party[c] = Util.clean(p[c]); });
         Repo.append('Parties', [party]);
         Audit.log(session.user_id, 'party_create', 'Parties', party.party_id, null, party);
@@ -248,6 +263,11 @@ var Masters = {
       if (p.inv_prices !== undefined && (p.kind || cur.kind) === 'shop' && (p.inv_prices === true) !== (cur.inv_prices === true)) {
         Perm.require(session, 'rename.parties');
         ch.inv_prices = p.inv_prices === true;
+      }
+      // the share of the real price billed for the final products on that invoice (empty: 100%)
+      if (p.inv_pct !== undefined && (p.kind || cur.kind) === 'shop' && String(Masters.invPct(p.inv_pct)) !== String(cur.inv_pct === undefined || cur.inv_pct === null ? '' : cur.inv_pct)) {
+        Perm.require(session, 'rename.parties');
+        ch.inv_pct = Masters.invPct(p.inv_pct);
       }
       // a supplier's contact details (printed on the LPO): whoever may add suppliers keeps them up to date
       PARTY_CONTACT.forEach(function (c) { if (p[c] !== undefined && Util.clean(p[c]) !== String(cur[c] || '')) ch[c] = Util.clean(p[c]); });

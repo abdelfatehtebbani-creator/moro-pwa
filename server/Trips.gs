@@ -54,13 +54,14 @@ var Trips = {
   invoicePrices: function (session, p) {
     var t = Repo.find('Trips', 'trip_id', p && p.trip_id);
     Util.require(t, 'not_found');
-    var out = {}, want = [];
+    var out = {}, want = [], pct = {};
     Repo.all('TripStops').forEach(function (s) {
       if (s.trip_id !== t.trip_id) return;
       var o = Repo.find('Orders', 'order_id', s.order_id) || {};
       var shop = Repo.find('Parties', 'party_id', o.shop_party_id) || {};
       if (shop.inv_prices !== true) return;
       out[s.order_id] = {};
+      pct[s.order_id] = Number(shop.inv_pct) > 0 && Number(shop.inv_pct) < 100 ? Number(shop.inv_pct) : 100;
       (Repo.groupBy('ShopOrderLines', 'order_id')[s.order_id] || []).forEach(function (l) { if (l.item_id) want.push(l.item_id); });
     });
     if (!want.length) return { prices: out, missing: {} };
@@ -71,6 +72,8 @@ var Trips = {
         if (!l.item_id || !(Util.round((Number(l.handed_qty) || 0) - (Number(l.returned_qty) || 0)) > 0) || l.direct === true) return;
         var item = Repo.find('Items', 'item_id', l.item_id) || { item_id: l.item_id };
         var pr = Invoices.priceOf(item, costs);
+        // final products at the shop's share of their price (the % itself is not printed), unless billed in full
+        if (pr !== null && Stores.of(item) === 'FINAL' && item.inv_full !== true && pct[oid] < 100) pr = Util.round(pr * pct[oid] / 100);
         if (pr !== null) out[oid][l.item_id] = pr;
         else (missing[oid] = missing[oid] || []).push(item.name || l.item_id);
       });
