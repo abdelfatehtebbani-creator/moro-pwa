@@ -497,7 +497,10 @@ function parties(body, isAdmin) {
     // the share of the real price billed for its final products (empty = 100%); not printed on the invoice
     const invPct = trackFilled(h('input.input.num#e-pinvpct', { type: 'number', min: 1, max: 100, step: 'any', inputmode: 'decimal',
       value: p && p.inv_pct !== undefined && p.inv_pct !== null ? p.inv_pct : '', placeholder: '100', disabled: p && !isAdmin }));
-    const pctField = h('div.field', h('label', { for: 'e-pinvpct' }, t('shop_inv_pct')), invPct, h('small.muted', t('shop_inv_pct_help')));
+    const invPctStore = trackFilled(h('input.input.num#e-pinvpctstore', { type: 'number', min: 1, max: 100, step: 'any', inputmode: 'decimal',
+      value: p && p.inv_pct_store !== undefined && p.inv_pct_store !== null ? p.inv_pct_store : '', placeholder: '100', disabled: p && !isAdmin }));
+    const pctField = h('div', h('div.field', h('label', { for: 'e-pinvpct' }, t('shop_inv_pct')), invPct, h('small.muted', t('shop_inv_pct_help'))),
+      h('div.field', h('label', { for: 'e-pinvpctstore' }, t('shop_inv_pct_store')), invPctStore, h('small.muted', t('shop_inv_pct_store_help'))));
     const showPct = () => { pctField.hidden = !invPrices.checked; };
     invPrices.addEventListener('change', showPct); showPct();
     const shopBox = h('div', h('label.check', invPrices, ' ', t('shop_inv_prices')), h('small.muted', t('shop_inv_prices_help')), pctField);
@@ -516,6 +519,9 @@ function parties(body, isAdmin) {
         const v = invPct.value.trim();
         if (v !== '' && !(Number(v) > 0 && Number(v) <= 100)) return flash(invPct);
         pl.inv_pct = v;
+        const vs = invPctStore.value.trim();
+        if (vs !== '' && !(Number(vs) > 0 && Number(vs) <= 100)) return flash(invPctStore);
+        pl.inv_pct_store = vs;
       }
       save('parties.save', pl, close, err);
     };
