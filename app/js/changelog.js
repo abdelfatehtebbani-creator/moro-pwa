@@ -3,8 +3,8 @@
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
   { v: '0.9.408', date: '2026-12-14',
-    ar: { news: ['فاتورة التحميل بالأسعار: لكل محل نسبة من السعر الحقيقي للمنتجات النهائية (مثلًا 60%)، مع خيار «تُفوتر بالسعر الكامل» لأصناف معيّنة. النسبة لا تُطبع على الفاتورة.'] },
-    en: { news: ['Priced loading invoice: each shop can be billed a share of the real price of final products (e.g. 60%), with «billed at the full price» for chosen items. The % is not printed.'] } },
+    ar: { news: ['فاتورة التحميل بالأسعار: لكل محل نسبة من السعر الحقيقي للمنتجات النهائية (مثلًا 60%)، ولكل صنف نهائي نسبته الخاصة إن احتجت (مثلًا 80% أو 100%). النسبة لا تُطبع على الفاتورة.'] },
+    en: { news: ['Priced loading invoice: each shop can be billed a share of the real price of final products (e.g. 60%), and any final product can have its own % (e.g. 80% or 100%). The % is not printed.'] } },
   { v: '0.9.407', date: '2026-12-13',
     ar: { news: ['شاشة «الإنتاج» لا تقبل أكياس القهوة بعد الآن: تُسجَّل من «أكياس القهوة ← تعبئة الأكياس» ليُخصم البن المطحون والأكياس الفارغة.'] },
     en: { news: ['The Production screen no longer takes coffee bags: they are recorded in «Coffee bags → Pack bags», so the ground coffee and the empty pouches are taken.'] } },

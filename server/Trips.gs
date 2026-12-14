@@ -72,8 +72,9 @@ var Trips = {
         if (!l.item_id || !(Util.round((Number(l.handed_qty) || 0) - (Number(l.returned_qty) || 0)) > 0) || l.direct === true) return;
         var item = Repo.find('Items', 'item_id', l.item_id) || { item_id: l.item_id };
         var pr = Invoices.priceOf(item, costs);
-        // final products at the shop's share of their price (the % itself is not printed), unless billed in full
-        if (pr !== null && Stores.of(item) === 'FINAL' && item.inv_full !== true && pct[oid] < 100) pr = Util.round(pr * pct[oid] / 100);
+        // final products at a share of their price: the item's own %, else the shop's (the % itself is not printed)
+        var share = Number(item.inv_pct) > 0 && Number(item.inv_pct) <= 100 ? Number(item.inv_pct) : pct[oid];
+        if (pr !== null && Stores.of(item) === 'FINAL' && share < 100) pr = Util.round(pr * share / 100);
         if (pr !== null) out[oid][l.item_id] = pr;
         else (missing[oid] = missing[oid] || []).push(item.name || l.item_id);
       });

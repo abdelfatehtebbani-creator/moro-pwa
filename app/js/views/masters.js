@@ -269,10 +269,11 @@ function items(body, isAdmin) {
     const priceLbl = h('label', { for: 'e-fprice' }, t('final_price'));
     const priceHelp = h('small.muted', t('store_price_help'));
     const priceField = h('div.field', priceLbl, finalPrice, priceHelp);
-    // billed at its full price on the loading invoices of the shops billed at a share of the price
-    const invFull = h('input#e-invfull', { type: 'checkbox', checked: !!(it && it.inv_full === true), disabled: !canFinal });
+    // its own % of the price on the priced loading invoices (empty: the shop's %)
+    const invPct = trackFilled(h('input.input.num#e-invpct', { type: 'number', min: 1, max: 100, step: 'any', inputmode: 'decimal',
+      value: it && it.inv_pct !== undefined && it.inv_pct !== null ? it.inv_pct : '', disabled: !canFinal }));
     const finalField = h('div', h('div.field', h('label', t('cost_fold')), costBox),
-      h('div.field', h('label.check', invFull, ' ', t('item_inv_full')), h('small.muted', t('item_inv_full_help'))),
+      h('div.field', h('label', { for: 'e-invpct' }, t('item_inv_pct')), invPct, h('small.muted', t('item_inv_pct_help'))),
       h('div.field', h('label', { for: 'e-shelf' }, t('shelf_days')), shelf, h('small.muted', t('shelf_days_help'))));
     const hasRecipe = it && Data.recipes.some((r) => String(r.product).trim().toUpperCase() === String(it.name).trim().toUpperCase());
     if (it && (!hasRecipe || !Data.can('recipes.cost'))) costBox.replaceChildren(h('span.muted', hasRecipe ? '—' : t('cost_no_recipe')));
@@ -339,7 +340,9 @@ function items(body, isAdmin) {
         const sd = shelf.value.trim();
         if (sd !== '' && !(Number(sd) >= 1 && Number.isInteger(Number(sd)))) return flash(shelf);
         p.shelf_days = sd;
-        if (invFull.checked !== (it ? it.inv_full === true : false)) p.inv_full = invFull.checked;
+        const ip = invPct.value.trim();
+        if (ip !== '' && !(Number(ip) > 0 && Number(ip) <= 100)) return flash(invPct);
+        if (ip !== String(it && it.inv_pct !== undefined && it.inv_pct !== null ? it.inv_pct : '')) p.inv_pct = ip;
       }
       save('items.save', p, close, err, typeof after === 'function' ? after : null);
     };

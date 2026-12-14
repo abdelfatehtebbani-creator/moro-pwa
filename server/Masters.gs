@@ -99,7 +99,7 @@ var Masters = {
                      name_ar: Util.clean(p.name_ar), dept: store === 'FINAL' ? Masters.deptOf(p.dept) : '',
                      shelf_days: p.shelf_days !== undefined && store === 'FINAL' && Perm.has(session, 'final_price') ? Masters.shelfDays(p.shelf_days) : '',
                      family_id: fam ? fam.family_id : '', family_factor: fam ? fam.factor : '',
-                     inv_full: p.inv_full !== undefined && store === 'FINAL' && Perm.has(session, 'final_price') ? p.inv_full === true : false };
+                     inv_pct: p.inv_pct !== undefined && store === 'FINAL' && Perm.has(session, 'final_price') ? Masters.invPct(p.inv_pct, true) : '' };
         Repo.append('Items', [item]);
         Audit.log(session.user_id, 'item_create', 'Items', item.item_id, null, item);
         return { item: item, version: Version.bump() };
@@ -159,10 +159,10 @@ var Masters = {
         Perm.require(session, 'final_price');
         ch.final_price = Masters.finalPrice(p.final_price);
       }
-      // a final product billed at its full price on the loading invoices (not the shop's share)
-      if (p.inv_full !== undefined && (p.inv_full === true) !== (cur.inv_full === true)) {
+      // a final product's own % of its price on the priced loading invoices (empty: the shop's %)
+      if (p.inv_pct !== undefined && String(Masters.invPct(p.inv_pct, true)) !== String(cur.inv_pct === undefined || cur.inv_pct === null ? '' : cur.inv_pct)) {
         Perm.require(session, 'final_price');
-        ch.inv_full = p.inv_full === true;
+        ch.inv_pct = Masters.invPct(p.inv_pct, true);
       }
       // a final product's shelf life in days: its expiry is worked out when it is produced (set with its price)
       if (p.shelf_days !== undefined && String(p.shelf_days) !== String(cur.shelf_days === undefined ? '' : cur.shelf_days)) {
@@ -208,12 +208,15 @@ var Masters = {
 
   /** payload: {party_id?, name, kind, active} */
   /** payload: {party_id?, name, kind, active, tel, fax, email, contact, contact_phone} */
-  /** The % of the real price billed for final products on a shop's loading invoice: '' (100%) or 1..100. */
-  invPct: function (v) {
+  /**
+   * The % of the real price billed for final products on a priced loading invoice: '' or 1..100.
+   * A shop's 100 is kept as '' (the full price); an item's 100 is kept (it overrides the shop's %).
+   */
+  invPct: function (v, item) {
     if (v === '' || v === null || v === undefined) return '';
     var n = Util.num(v);
     Util.require(n !== null && n > 0 && n <= 100, 'pct_invalid');
-    return n === 100 ? '' : Util.round(n);
+    return n === 100 && !item ? '' : Util.round(n);
   },
 
   saveParty: function (session, p) {
