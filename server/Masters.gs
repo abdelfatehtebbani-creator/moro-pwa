@@ -231,7 +231,8 @@ var Masters = {
         Repo.column('Parties', 'party_id').forEach(function (id) { n = Math.max(n, Number(String(id).slice(1)) || 0); });
         var party = { party_id: 'P' + Util.pad(n + 1, 3), name: name, kind: p.kind, active: true, producing: p.kind === 'section' && p.producing === true,
                       at_shop: p.kind === 'section' ? Masters.atShop(p.at_shop) : '', inv_prices: p.kind === 'shop' && p.inv_prices === true,
-                      inv_pct: p.kind === 'shop' && p.inv_pct !== undefined ? Masters.invPct(p.inv_pct) : '' };
+                      inv_pct: p.kind === 'shop' && p.inv_pct !== undefined ? Masters.invPct(p.inv_pct) : '',
+                      inv_pct_store: p.kind === 'shop' && p.inv_pct_store !== undefined ? Masters.invPct(p.inv_pct_store) : '' };
         PARTY_CONTACT.forEach(function (c) { if (p[c] !== undefined) party[c] = Util.clean(p[c]); });
         Repo.append('Parties', [party]);
         Audit.log(session.user_id, 'party_create', 'Parties', party.party_id, null, party);
@@ -271,6 +272,11 @@ var Masters = {
       if (p.inv_pct !== undefined && (p.kind || cur.kind) === 'shop' && String(Masters.invPct(p.inv_pct)) !== String(cur.inv_pct === undefined || cur.inv_pct === null ? '' : cur.inv_pct)) {
         Perm.require(session, 'rename.parties');
         ch.inv_pct = Masters.invPct(p.inv_pct);
+      }
+      // the same for the store items (the raw materials: every store but the final products')
+      if (p.inv_pct_store !== undefined && (p.kind || cur.kind) === 'shop' && String(Masters.invPct(p.inv_pct_store)) !== String(cur.inv_pct_store === undefined || cur.inv_pct_store === null ? '' : cur.inv_pct_store)) {
+        Perm.require(session, 'rename.parties');
+        ch.inv_pct_store = Masters.invPct(p.inv_pct_store);
       }
       // a supplier's contact details (printed on the LPO): whoever may add suppliers keeps them up to date
       PARTY_CONTACT.forEach(function (c) { if (p[c] !== undefined && Util.clean(p[c]) !== String(cur[c] || '')) ch[c] = Util.clean(p[c]); });

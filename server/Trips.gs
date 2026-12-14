@@ -54,14 +54,16 @@ var Trips = {
   invoicePrices: function (session, p) {
     var t = Repo.find('Trips', 'trip_id', p && p.trip_id);
     Util.require(t, 'not_found');
-    var out = {}, want = [], pct = {};
+    var out = {}, want = [], pct = {}, pctStore = {};
+    var share = function (v) { return Number(v) > 0 && Number(v) < 100 ? Number(v) : 100; };
     Repo.all('TripStops').forEach(function (s) {
       if (s.trip_id !== t.trip_id) return;
       var o = Repo.find('Orders', 'order_id', s.order_id) || {};
       var shop = Repo.find('Parties', 'party_id', o.shop_party_id) || {};
       if (shop.inv_prices !== true) return;
       out[s.order_id] = {};
-      pct[s.order_id] = Number(shop.inv_pct) > 0 && Number(shop.inv_pct) < 100 ? Number(shop.inv_pct) : 100;
+      pct[s.order_id] = share(shop.inv_pct);
+      pctStore[s.order_id] = share(shop.inv_pct_store);
       (Repo.groupBy('ShopOrderLines', 'order_id')[s.order_id] || []).forEach(function (l) { if (l.item_id) want.push(l.item_id); });
     });
     if (!want.length) return { prices: out, missing: {} };
@@ -72,9 +74,11 @@ var Trips = {
         if (!l.item_id || !(Util.round((Number(l.handed_qty) || 0) - (Number(l.returned_qty) || 0)) > 0) || l.direct === true) return;
         var item = Repo.find('Items', 'item_id', l.item_id) || { item_id: l.item_id };
         var pr = Invoices.priceOf(item, costs);
-        // final products at a share of their price: the item's own %, else the shop's (the % itself is not printed)
-        var share = Number(item.inv_pct) > 0 && Number(item.inv_pct) <= 100 ? Number(item.inv_pct) : pct[oid];
-        if (pr !== null && Stores.of(item) === 'FINAL' && share < 100) pr = Util.round(pr * share / 100);
+        // at a share of the price (the % itself is not printed): a final product at its own %, else the shop's;
+        // a store item (raw material) at the shop's % for the stores
+        var fin = Stores.of(item) === 'FINAL';
+        var k = fin ? (Number(item.inv_pct) > 0 && Number(item.inv_pct) <= 100 ? Number(item.inv_pct) : pct[oid]) : pctStore[oid];
+        if (pr !== null && k < 100) pr = Util.round(pr * k / 100);
         if (pr !== null) out[oid][l.item_id] = pr;
         else (missing[oid] = missing[oid] || []).push(item.name || l.item_id);
       });
