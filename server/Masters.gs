@@ -209,13 +209,13 @@ var Masters = {
   /** payload: {party_id?, name, kind, active} */
   /** payload: {party_id?, name, kind, active, tel, fax, email, contact, contact_phone} */
   /**
-   * The % of the real price billed for final products on a priced loading invoice: '' or 1..100.
+   * The % of the real price billed for final products on a priced loading invoice: '' or above 0 (up to 1000; above 100 bills more than the price).
    * A shop's 100 is kept as '' (the full price); an item's 100 is kept (it overrides the shop's %).
    */
   invPct: function (v, item) {
     if (v === '' || v === null || v === undefined) return '';
     var n = Util.num(v);
-    Util.require(n !== null && n > 0 && n <= 100, 'pct_invalid');
+    Util.require(n !== null && n > 0 && n <= 1000, 'pct_invalid');
     return n === 100 && !item ? '' : Util.round(n);
   },
 
