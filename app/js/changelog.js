@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.409', date: '2026-12-14',
+    ar: { news: ['فاتورة التحميل بالأسعار: لكل صنف نهائي خانة نسبته الخاصة في بطاقته (مثلًا 80 أو 100) بدل نسبة المحل؛ فارغة = نسبة المحل.'] },
+    en: { news: ['Priced loading invoice: each final product has its own % field on its card (e.g. 80 or 100) instead of the shop\u2019s; empty = the shop\u2019s.'] } },
   { v: '0.9.408', date: '2026-12-14',
     ar: { news: ['فاتورة التحميل بالأسعار: لكل محل نسبة من السعر الحقيقي للمنتجات النهائية (مثلًا 60%)، ولكل صنف نهائي نسبته الخاصة إن احتجت (مثلًا 80% أو 100%). النسبة لا تُطبع على الفاتورة.'] },
     en: { news: ['Priced loading invoice: each shop can be billed a share of the real price of final products (e.g. 60%), and any final product can have its own % (e.g. 80% or 100%). The % is not printed.'] } },
