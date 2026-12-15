@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.413', date: '2026-12-15',
+    ar: { news: ['فاتورة التحميل بالأسعار: المنتج النهائي الذي ليس له سعر يُفوتر بتكلفته (من وصفته بآخر أسعار الشراء) ثم تُطبَّق نسبة المحل. وتظهر هذه التكلفة أيضًا في عمود «السعر» في جدول المواد.'] },
+    en: { news: ['Priced loading invoice: a final product with no price set is billed at its cost (its recipe at the latest prices), then the shop %. The items table shows that cost in the Price column too.'] } },
   { v: '0.9.412', date: '2026-12-14',
     ar: { news: ['المواد والموردون: عمود «السعر» يعرض لأصناف المخازن سعر آخر شراء (للوحدة الأساسية)، وللمنتجات النهائية سعرها المحدَّد، كما تحسبه فاتورة التحميل.'] },
     en: { news: ['Items and suppliers: the Price column shows the last purchase price (per base unit) for store items and the set price for final products, as the loading invoice takes it.'] } },

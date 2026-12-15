@@ -628,6 +628,17 @@ Masters.recipeCost = function (product, costs) {
     cost_only: Repo.all('Recipes').some(function (r) { return Util.key(r.product) === k && r.cost_only === true; }) };
 };
 
+/**
+ * A final product's price for the loading invoices and the items table when none is set: its cost
+ * (with the running costs when known), from its recipe at the latest prices paid; null when unknown.
+ */
+Masters.costPrice = function (item, costs) {
+  if (!item || Stores.of(item) !== 'FINAL') return null;
+  var c = Masters.recipeCost(item.name, costs);
+  var v = c.total !== '' ? c.total : c.cost;
+  return v === '' || !(Number(v) > 0) ? null : Number(v);
+};
+
 /** Final products whose recipe now costs more than the price set (a purchase made dearer since). */
 Masters.costOverPrice = function () {
   var costs = Masters.lastCosts(), seen = {}, n = 0;
