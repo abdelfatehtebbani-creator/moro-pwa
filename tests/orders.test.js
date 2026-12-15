@@ -1177,3 +1177,20 @@ test('items: the last purchase price of the store items, for those who see price
   assert.equal(r.data.costs.I0001, 3);
   assert.equal(g.api('items.lastCosts', {}, tok.cashier).error.code, 'forbidden');
 });
+
+test('loading invoice: a final product with no price set is billed at its cost (recipe at the latest prices), then the shop %', () => {
+  const { g, tok } = env();
+  g.seed('Movements', [{ movement_id: 'M9002', kind: 'RECEIPT', date: '2026-10-27', party_id: 'P001', item_id: 'I0001', qty: 10, unit: 'BAG', amount: 40, status: 'active' }]);
+  g.seed('Recipes', [{ product: 'BAKLAVA BOX', item_id: 'I0001', qty_per_unit: 2 }]);
+  g.api('parties.save', { party_id: 'P002', name: 'Shop A', kind: 'shop', inv_prices: true, inv_pct: 110 }, tok.admin);
+  g.seed('Orders', [{ order_id: 'OA', order_no: 'O1', shop_party_id: 'P002', status: 'in_trip' }]);
+  g.seed('ShopOrderLines', [{ line_id: 'SL1', order_id: 'OA', item_id: 'I0002', qty: 2, handed_qty: 2 }]);
+  g.seed('Trips', [{ trip_id: 'T1', driver_id: 'x', status: 'open' }]);
+  g.seed('TripStops', [{ trip_id: 'T1', order_id: 'OA', seq: 1 }]);
+  const cost = JSON.parse(g.run("JSON.stringify(Masters.costPrice(Repo.find('Items', 'item_id', 'I0002')))"));
+  assert.ok(cost >= 8, String(cost));
+  const r = g.api('trips.prices', { trip_id: 'T1' }, tok.dist).data;
+  assert.deepEqual(r.missing, {});
+  assert.equal(r.prices.OA.I0002, Math.round(cost * 1.1 * 1e6) / 1e6);
+  assert.equal(g.api('items.lastCosts', {}, tok.admin).data.final_costs.I0002, cost);
+});

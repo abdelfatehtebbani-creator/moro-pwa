@@ -141,7 +141,14 @@ var ROUTES = {
   'items.lastCosts':  function (s) {
     Util.require(Perm.has(s, 'see_prices') || Perm.has(s, 'final_price'), 'forbidden');
     var ids = Repo.all('Items').filter(function (i) { return Stores.of(i) !== 'FINAL'; }).map(function (i) { return i.item_id; });
-    return { costs: Invoices.lastCosts(ids) };
+    // and the final products with no price set: their cost (as the loading invoice takes it)
+    var rc = Masters.lastCosts(), fin = {};
+    Repo.all('Items').forEach(function (i) {
+      if (Stores.of(i) !== 'FINAL' || i.active !== true || !(i.final_price === '' || i.final_price === null || i.final_price === undefined)) return;
+      var c = Masters.costPrice(i, rc);
+      if (c !== null) fin[i.item_id] = c;
+    });
+    return { costs: Invoices.lastCosts(ids), final_costs: fin };
   },
   'items.photos':     function (s, p) {
     var mine = {};

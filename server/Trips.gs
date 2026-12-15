@@ -67,13 +67,15 @@ var Trips = {
       (Repo.groupBy('ShopOrderLines', 'order_id')[s.order_id] || []).forEach(function (l) { if (l.item_id) want.push(l.item_id); });
     });
     if (!want.length) return { prices: out, missing: {} };
-    var costs = Invoices.lastCosts(want), missing = {};
+    var costs = Invoices.lastCosts(want), missing = {}, recipeCosts = null;
     Object.keys(out).forEach(function (oid) {
       (Repo.groupBy('ShopOrderLines', 'order_id')[oid] || []).forEach(function (l) {
         // only what goes on the invoice: what is loaded for the shop
         if (!l.item_id || !(Util.round((Number(l.handed_qty) || 0) - (Number(l.returned_qty) || 0)) > 0) || l.direct === true) return;
         var item = Repo.find('Items', 'item_id', l.item_id) || { item_id: l.item_id };
         var pr = Invoices.priceOf(item, costs);
+        // a final product with no price set: its cost (recipe at the latest prices), then the shop's %
+        if (pr === null) pr = Masters.costPrice(item, recipeCosts || (recipeCosts = Masters.lastCosts()));
         // at a share of the price (the % itself is not printed): a final product at its own %, else the shop's;
         // a store item (raw material) at the shop's % for the stores
         var fin = Stores.of(item) === 'FINAL';
