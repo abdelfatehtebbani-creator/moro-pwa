@@ -72,6 +72,13 @@ const serial = (iso) => (Date.parse(iso + 'T00:00:00Z') / 86400000) + 25569;
  * report: {title, subtitle, columns: [{label, type: 't'|'n'|'m'|'d'|'p'}], rows: [[...]], company}
  * Returns a Blob (.xlsx).
  */
+/** The records of a report: its rows less the total rows ("Total", or "Total <store>" beside its store; English or
+ *  Arabic). An item merely named "Total …" is still counted. */
+export function recordCount(rows) {
+  const total = (r) => r.some((v) => typeof v === 'string' && ['Total', 'الإجمالي', 'Total ' + r[0], 'إجمالي ' + r[0]].includes(v.trim()));
+  return rows.filter((r) => !total(r)).length;
+}
+
 export function reportToXlsx(report) {
   const cols = report.columns;
   const n = cols.length;
@@ -102,7 +109,7 @@ export function reportToXlsx(report) {
     }));
   });
   const endRow = H + report.rows.length;
-  line(endRow + 2, [cell('A' + (endRow + 2), (L.records || 'Number of records: ') + report.rows.length, 4, 't')]);
+  line(endRow + 2, [cell('A' + (endRow + 2), (L.records || 'Number of records: ') + recordCount(report.rows), 4, 't')]);
   // lines under the table (a review, a signature)
   const foot = report.foot || [];
   foot.forEach((text, k) => line(endRow + 3 + k, span(endRow + 3 + k, text, 4), 30));

@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.418', date: '2026-12-16',
+    ar: { news: ['التقارير: «عدد السجلات» لا يحسب صفوف الإجمالي، في الشاشة والطباعة وملف Excel.'] },
+    en: { news: ['Reports: the number of records leaves out the total rows, on screen, in print and in Excel.'] } },
   { v: '0.9.417', date: '2026-12-16',
     ar: { news: ['تقرير «قيمة المخزون في تاريخ»: عمود رقم الصنف قبل اسمه، في الطباعة والتصدير.'] },
     en: { news: ['Stock value on a date report: an item number column before the name, printed and exported.'] } },
