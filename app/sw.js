@@ -1,12 +1,12 @@
 /* Service worker: keeps the app shell available offline. Data never goes through here –
    it is cached in IndexedDB by the app (js/db.js). Bump VERSION on every release. */
-const VERSION = 'moro-v0.9.413';
+const VERSION = 'moro-v0.9.414';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/config.js', 'js/api.js', 'js/db.js', 'js/i18n.js', 'js/ui.js', 'js/data.js',
   'js/views/login.js', 'js/views/home.js', 'js/disc.js', 'css/disc.css', 'js/views/dashboard.js', 'js/views/soon.js', 'js/components.js', 'js/outbox.js',
   'js/views/receive.js', 'js/views/issue.js', 'js/views/production.js', 'js/views/requests.js', 'js/views/masters.js', 'js/views/users.js',
-  'js/reports.js', 'js/xlsx.js', 'js/xlsx-read.js', 'js/views/reports.js', 'js/movstore.js', 'js/views/shoporders.js', 'js/views/counts.js', 'js/views/lpo.js', 'js/views/cash.js', 'js/views/coffee.js', 'js/views/online.js', 'js/views/fleet.js', 'js/gps.js', 'js/activity.js', 'js/drivermap.js', 'js/views/orders.js', 'js/views/trips.js', 'js/views/loading.js', 'js/views/itemguide.js', 'js/views/invoices.js', 'js/views/returns.js', 'js/photos.js', 'js/itempics.js', 'js/reports-ar.js', 'js/groups.js', 'js/views/accounts.js', 'js/views/exec.js', 'js/views/branches.js', 'js/views/guide.js', 'js/views/batches.js', 'js/guide.js', 'js/views/analysis.js', 'js/charts.js', 'js/changelog.js', 'js/push.js', 'js/sigs.js',
+  'js/reports.js', 'js/xlsx.js', 'js/xlsx-read.js', 'js/views/reports.js', 'js/movstore.js', 'js/views/shoporders.js', 'js/views/counts.js', 'js/views/lpo.js', 'js/views/cash.js', 'js/views/coffee.js', 'js/views/online.js', 'js/views/fleet.js', 'js/gps.js', 'js/activity.js', 'js/drivermap.js', 'js/views/orders.js', 'js/views/trips.js', 'js/views/loading.js', 'js/views/itemguide.js', 'js/views/invoices.js', 'js/views/returns.js', 'js/photos.js', 'js/itempics.js', 'js/reports-ar.js', 'js/groups.js', 'js/views/accounts.js', 'js/views/exec.js', 'js/views/branches.js', 'js/views/guide.js', 'js/views/batches.js', 'js/guide.js', 'js/views/analysis.js', 'js/charts.js', 'js/changelog.js', 'js/push.js', 'js/sigs.js', 'js/sound.js',
   'kiosk.html', 'js/kiosk.js', 'css/kiosk.css',
   'order.html', 'js/order.js', 'css/order.css', 'order.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/logo.png', 'icons/lpo-logo.svg', 'icons/alaker-logo.svg', 'icons/tray.svg'
@@ -43,13 +43,19 @@ self.addEventListener('push', (e) => {
   try { p = e.data ? e.data.json() : {}; } catch { p = {}; }
   const d = p.data || p;
   const badge = Number(d.badge || 0);
-  const shown = self.registration.showNotification(d.title || 'MORO', {
-    body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'moro-' + (d.page || 'app'), renotify: true, vibrate: [200, 100, 200],
-    data: { page: d.page || '' },
-  });
+  // with sound and vibration (the phone's own notification sound); when the app is open on the screen it plays
+  // its own chime instead, so the notification is shown silently (not twice)
+  const done = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const seen = list.some((c) => c.visibilityState === 'visible');
+    list.forEach((c) => c.postMessage({ type: 'push', page: d.page || '', sound: seen }));
+    return self.registration.showNotification(d.title || 'MORO', {
+      body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'moro-' + (d.page || 'app'), renotify: true,
+      silent: seen, vibrate: seen ? undefined : [300, 120, 300, 120, 300],
+      data: { page: d.page || '' },
+    });
+  }).catch(() => self.registration.showNotification(d.title || 'MORO', { body: d.body || '', icon: 'icons/icon-192.png', data: { page: d.page || '' } }));
   const counted = badge > 0 && self.navigator.setAppBadge ? self.navigator.setAppBadge(badge).catch(() => {}) : Promise.resolve();
-  const told = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: 'push', page: d.page || '' }))).catch(() => {});
-  e.waitUntil(Promise.all([shown, counted, told]));
+  e.waitUntil(Promise.all([done, counted]));
 });
 
 // a tap opens the app on the screen the notification is about, reusing an open window
