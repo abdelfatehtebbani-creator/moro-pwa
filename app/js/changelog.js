@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.416', date: '2026-12-16',
+    ar: { news: ['الفاتورة النهائية: المنتج النهائي الذي ليس له سعر يُفوتر بتكلفته (من وصفته بآخر أسعار الشراء)، كما في فاتورة التحميل وعمود «السعر»، فلا تتوقف الفاتورة.'] },
+    en: { news: ['Final invoice: a final product with no price set is billed at its cost (its recipe at the latest prices), as on the loading invoice and in the Price column, so the invoice is not stopped.'] } },
   { v: '0.9.415', date: '2026-12-16',
     ar: { news: ['تسليم الطلبيات: بعد تسليم جزء من السطر للتوزيع تقترح الشاشة ما بقي منه (مثلًا 2 من 5 بعد تسليم 3)، لا الرقم الذي كُتب قبل التسليم.'] },
     en: { news: ['Handing shop orders: after part of a line is handed, the screen offers what is left (e.g. 2 of 5 after handing 3), not the number typed before.'] } },

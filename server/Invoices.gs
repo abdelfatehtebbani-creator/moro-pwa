@@ -50,7 +50,7 @@ var Invoices = {
       Util.require(!Repo.find('Invoices', 'order_id', o.order_id), 'already_invoiced');
       var lines = Orders.view(o).lines.filter(function (l) { return Number(l.received_qty) > 0; });
       Util.require(lines.length, 'nothing_to_save');
-      var missing = [];
+      var missing = [], recipeCosts = null;
       var costs = Invoices.lastCosts(lines.map(function (l) { return l.item_id; }).filter(String));
       var rows = lines.map(function (l, i) {
         if (!l.item_id) {
@@ -60,6 +60,8 @@ var Invoices = {
         }
         var item = Repo.find('Items', 'item_id', l.item_id);
         var price = Invoices.priceOf(item, costs);
+        // a final product with no price set: its cost (recipe at the latest prices), as on the loading invoice
+        if (price === null) price = Masters.costPrice(item, recipeCosts || (recipeCosts = Masters.lastCosts()));
         if (price === null) missing.push(item ? item.name : l.item_id);
         var q = Number(l.received_qty);
         return { line_no: i + 1, item_id: l.item_id, section: Stores.of(item) === 'FINAL' ? 'final' : 'store', qty: q, unit: l.unit,
