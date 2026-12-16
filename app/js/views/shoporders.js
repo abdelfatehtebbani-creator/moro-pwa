@@ -115,7 +115,8 @@ export async function render(root) {
       // a department's product made for this order: the whole quantity is offered; what the stock lacks is recorded as made
       const makes = !l.special && l.store === 'FINAL' && !!l.dept && Data.can('production.post');
       const start = l.special || makes ? left : Math.min(left, l.reserved_qty);   // base unit
-      const inp = open ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, 'data-key': l.line_id, value: start ? r6(start / suOf(l).f) : '' })) : null;
+      // keyed with what was handed: a value typed before a handing is not put back after it (the rest is offered)
+      const inp = open ? trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, 'data-key': l.line_id + '|' + l.handed_qty, value: start ? r6(start / suOf(l).f) : '' })) : null;
       // distribution may prepare in another unit of the item (BOX or PC): the box converts, the server keeps the base unit
       const sw = inp && !l.special && l.item_id && Data.can('orders.approve') ? unitSwitch(Data.items.get(l.item_id), inp, suOf(l).u) : null;
       if (sw && sw.el) sw.el.dataset.key = 'u:' + l.line_id;
