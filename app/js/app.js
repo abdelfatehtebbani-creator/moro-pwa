@@ -1,5 +1,6 @@
 // App start: service worker, sign-in, the shell (side menu / phone bottom bar), routing and sync.
 import { call, session, ApiError } from './api.js';
+import { chime } from './sound.js';
 import { APP_VERSION, IDLE_HOME_MINUTES } from './config.js';
 import { CHANGELOG, cmpVersion } from './changelog.js';
 import { Outbox } from './outbox.js';
@@ -98,7 +99,12 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {});
   let reloaded = false;
   // a notification arrived while the app is open: the screen it is about reads its data again
-  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'push') window.dispatchEvent(new CustomEvent('moro:push', { detail: e.data })); });
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (!(e.data && e.data.type === 'push')) return;
+    // the app on the screen: its own chime (the notification itself is silent then)
+    if (e.data.sound && document.visibilityState === 'visible') chime();
+    window.dispatchEvent(new CustomEvent('moro:push', { detail: e.data }));
+  });
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloaded) return;
     reloaded = true;

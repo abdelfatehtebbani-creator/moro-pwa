@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.414', date: '2026-12-16',
+    ar: { news: ['الإشعارات بصوت: إشعار الهاتف يصدر صوت التنبيه مع اهتزاز، والتطبيق المفتوح يصدر نغمة قصيرة عند وصول إشعار جديد. صوت الإشعار والتطبيق مغلق يتبع إعدادات الهاتف.'] },
+    en: { news: ['Notifications with sound: the phone notification rings and vibrates, and the open app plays a short chime when one arrives. With the app closed, the sound follows the phone settings.'] } },
   { v: '0.9.413', date: '2026-12-15',
     ar: { news: ['فاتورة التحميل بالأسعار: المنتج النهائي الذي ليس له سعر يُفوتر بتكلفته (من وصفته بآخر أسعار الشراء) ثم تُطبَّق نسبة المحل. وتظهر هذه التكلفة أيضًا في عمود «السعر» في جدول المواد.'] },
     en: { news: ['Priced loading invoice: a final product with no price set is billed at its cost (its recipe at the latest prices), then the shop %. The items table shows that cost in the Price column too.'] } },
