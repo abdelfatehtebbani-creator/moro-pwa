@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.415', date: '2026-12-16',
+    ar: { news: ['تسليم الطلبيات: بعد تسليم جزء من السطر للتوزيع تقترح الشاشة ما بقي منه (مثلًا 2 من 5 بعد تسليم 3)، لا الرقم الذي كُتب قبل التسليم.'] },
+    en: { news: ['Handing shop orders: after part of a line is handed, the screen offers what is left (e.g. 2 of 5 after handing 3), not the number typed before.'] } },
   { v: '0.9.414', date: '2026-12-16',
     ar: { news: ['الإشعارات بصوت: إشعار الهاتف يصدر صوت التنبيه مع اهتزاز، والتطبيق المفتوح يصدر نغمة قصيرة عند وصول إشعار جديد. صوت الإشعار والتطبيق مغلق يتبع إعدادات الهاتف.'] },
     en: { news: ['Notifications with sound: the phone notification rings and vibrates, and the open app plays a short chime when one arrives. With the app closed, the sound follows the phone settings.'] } },
