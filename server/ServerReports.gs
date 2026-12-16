@@ -84,14 +84,14 @@ var SRep = {
       var st = SREP_STORES[c.storeOf(it)];
       if (v !== '') by[st] = SRep.money((by[st] || 0) + v);
       var r = c.ru(id, q);
-      rows.push([st, c.name(id), r[0], r[1], u === undefined || !r[0] ? '' : SRep.money(v / r[0]), v]);
+      rows.push([st, id, c.name(id), r[0], r[1], u === undefined || !r[0] ? '' : SRep.money(v / r[0]), v]);
     });
-    rows.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1])); });
+    rows.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])); });
     var sts = Object.keys(by).sort();
-    sts.forEach(function (st) { rows.push([st, 'Total ' + st, '', '', '', by[st]]); });
-    if (sts.length) rows.push(['', 'Total', '', '', '', SRep.money(sts.reduce(function (a, st) { return a + by[st]; }, 0))]);
+    sts.forEach(function (st) { rows.push([st, '', 'Total ' + st, '', '', '', by[st]]); });
+    if (sts.length) rows.push(['', '', 'Total', '', '', '', SRep.money(sts.reduce(function (a, st) { return a + by[st]; }, 0))]);
     return { title: 'Stock value on ' + at, subtitle: 'Balance on that day at the last purchase price before it' + c.storesText() + '  ·  No price: never bought',
-      columns: SRep.cols([['Store', 't'], ['Item', 't'], ['Quantity', 'n'], ['Unit', 't'], ['Unit cost (QR)', 'm'], ['Value (QR)', 'm']]), rows: rows };
+      columns: SRep.cols([['Store', 't'], ['Item no.', 't'], ['Item', 't'], ['Quantity', 'n'], ['Unit', 't'], ['Unit cost (QR)', 'm'], ['Value (QR)', 'm']]), rows: rows };
   },
 
   // ---------- cost and margin of what was invoiced to the shops
@@ -257,7 +257,7 @@ var SREP_AR = {
   'Takings: the cash its cashiers declared; takings − invoiced below zero: it sold less than it received': 'المقبوضات: ما صرّح به كاشيرو المحل؛ المقبوضات − المفوتر تحت الصفر: باع أقل مما استلم',
   'Difference = received − declared (negative: short)': 'الفرق = المستلم − المصرّح به (السالب: عجز)',
   'Cash: the shifts of the day; the other channels: the daily sales sheet': 'النقد: نوبات اليوم؛ بقية القنوات: يومية المبيعات',
-  'Store': 'المخزن', 'Item': 'الصنف', 'Quantity': 'الكمية', 'Unit': 'الوحدة', 'Unit cost': 'تكلفة الوحدة', 'Value': 'القيمة', 'Total': 'الإجمالي',
+  'Store': 'المخزن', 'Item': 'الصنف', 'Item no.': 'رقم الصنف', 'Quantity': 'الكمية', 'Unit': 'الوحدة', 'Unit cost': 'تكلفة الوحدة', 'Value': 'القيمة', 'Total': 'الإجمالي',
   'Line': 'السطر', 'Item / shop': 'الصنف / المحل', 'Sales': 'المبيعات', 'Cost': 'التكلفة', 'Margin': 'الهامش', 'Margin %': 'الهامش %',
   'Takings': 'المقبوضات', 'Takings − invoiced': 'المقبوضات − المفوتر', 'Shop': 'المحل', 'Date': 'التاريخ', 'Cashier': 'الكاشير', 'Shifts': 'النوبات',
   'Declared': 'المصرّح به', 'Received': 'المستلم', 'Difference': 'الفرق', 'Not received yet': 'لم يُستلم بعد', 'Cash': 'النقد', 'Status': 'الحالة',

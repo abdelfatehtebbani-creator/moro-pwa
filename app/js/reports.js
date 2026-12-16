@@ -206,13 +206,13 @@ function valuation(p, movs) {
     const st = STORE_NAMES[Data.storeOf(it)];
     if (v !== '') by.set(st, money((by.get(st) || 0) + v));
     const [rq, u] = ru(it.item_id, q);
-    rows.push([st, Data.nameOf(it), rq, u, c === undefined || !rq ? '' : money(v / rq), v]);
+    rows.push([st, it.item_id, Data.nameOf(it), rq, u, c === undefined || !rq ? '' : money(v / rq), v]);
   }
-  rows.sort((a, b) => byName(a[0], b[0]) || byName(a[1], b[1]));
-  [...by].sort((a, b) => byName(a[0], b[0])).forEach(([st, v]) => rows.push([st, 'Total ' + st, '', '', '', v]));
-  if (by.size) rows.push(['', 'Total', '', '', '', money([...by.values()].reduce((a, b) => a + b, 0))]);
+  rows.sort((a, b) => byName(a[0], b[0]) || byName(a[2], b[2]));
+  [...by].sort((a, b) => byName(a[0], b[0])).forEach(([st, v]) => rows.push([st, '', 'Total ' + st, '', '', '', v]));
+  if (by.size) rows.push(['', '', 'Total', '', '', '', money([...by.values()].reduce((a, b) => a + b, 0))]);
   return { title: 'Stock value on ' + at, subtitle: 'Balance on that day at the last purchase price before it' + storesText(p) + '  ·  No price: never bought',
-    columns: cols(['Store', 't'], ['Item', 't'], ['Quantity', 'n'], ['Unit', 't'], ['Unit cost (QR)', 'm'], ['Value (QR)', 'm']), rows };
+    columns: cols(['Store', 't'], ['Item no.', 't'], ['Item', 't'], ['Quantity', 'n'], ['Unit', 't'], ['Unit cost (QR)', 'm'], ['Value (QR)', 'm']), rows };
 }
 
 // ---------- cost and margin of what was invoiced to the shops

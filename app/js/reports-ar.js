@@ -33,7 +33,7 @@ const W = {
   'Received on': 'تاريخ الاستلام', 'Reason / document': 'السبب / المستند', 'Ready': 'جاهزة', 'Product': 'المنتج', 'Price type': 'نوع السعر',
   'Price (QR)': 'السعر (ر.ق)', 'Period': 'الفترة', 'Per': 'لكل', 'Note': 'ملاحظة', 'Month': 'الشهر', 'Minimum stock': 'الحد الأدنى', 'Margin (QR)': 'الهامش (ر.ق)',
   'Margin %': 'الهامش %', 'Loaded': 'التحميل', 'Line': 'السطر', 'Last issue': 'آخر صرف', 'Item / shop': 'الصنف / المحل', 'Issue slip': 'إذن الصرف',
-  'Invoices': 'الفواتير', 'Invoice no.': 'رقم الفاتورة', 'Hours sent → received': 'الساعات من الإرسال إلى الاستلام', 'Handed': 'سُلّم',
+  'Invoices': 'الفواتير', 'Invoice no.': 'رقم الفاتورة', 'Item no.': 'رقم الصنف', 'Hours sent → received': 'الساعات من الإرسال إلى الاستلام', 'Handed': 'سُلّم',
   'Final products (QR)': 'المنتج النهائي (ر.ق)', 'Expiry': 'الصلاحية', 'Direction': 'الاتجاه', 'Department / store': 'القسم / المخزن', 'Delivered': 'التسليم',
   'Days without issue': 'أيام بلا صرف', 'Days of cover': 'أيام التغطية', 'Days left': 'الأيام المتبقية', 'Date issued': 'تاريخ الصرف', 'Daily average': 'المعدل اليومي',
   'Current balance': 'الرصيد الحالي', 'Cost (QR)': 'التكلفة (ر.ق)', 'Batch source': 'مصدر الدفعة', 'Balance': 'الرصيد', 'Available': 'المتاح', 'Approved': 'الاعتماد',
