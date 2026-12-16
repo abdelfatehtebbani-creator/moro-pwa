@@ -28,3 +28,10 @@ test('every app script parses', () => {
   fs.rmSync(tmp, { recursive: true, force: true });
   assert.deepEqual(bad, []);
 });
+
+test('reports: the number of records leaves out the total rows (English and Arabic)', async () => {
+  const { recordCount } = await import(require('node:url').pathToFileURL(path.join(APP, 'js', 'xlsx.js')).href);
+  const rows = [['FINAL', 'I0001', 'A', 1], ['FINAL', 'I0002', 'Total Cheese', 2], ['FINAL', '', 'Total FINAL', 3], ['', '', 'Total', 4],
+    ['مخزن', 'I0003', 'ب', 1], ['مخزن', '', 'إجمالي مخزن', 1], ['', 'الإجمالي', '', 2]];
+  assert.equal(recordCount(rows), 3, 'an item merely named Total… is still counted');
+});
