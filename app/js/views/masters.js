@@ -132,11 +132,16 @@ function items(body, isAdmin) {
     window.addEventListener('afterprint', done);
     window.print();
   };
+  const counts = h('div.item-counts');
   const fill = () => {
     const q = search.value.trim().toLowerCase();
     const rows = [...Data.items.values()].filter((i) => (showInactive.checked || i.active === true) && (!q || (i.name + ' ' + (i.name_ar || '')).toLowerCase().includes(q))
       && byFilter(i) && byFamily(i) && (!noPicOnly.checked || !i.online_photo))
-      .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 400);
+      .sort((a, b) => a.name.localeCompare(b.name));
+    // how many items are shown, in each store and in all
+    const per = {}; rows.forEach((i) => { const s = Data.storeOf(i); per[s] = (per[s] || 0) + 1; });
+    counts.replaceChildren(...STORES.filter((s) => per[s]).map((s) => h('span.item-count', t('store_' + s), ': ', h('b', fmtNum(per[s])))),
+      h('span.item-count', t('items_total'), ': ', h('b', fmtNum(rows.length))));
     tb.replaceChildren(...rows.map((i) => h('tr.click', { onclick: () => edit(i) },
       h('td.num', i.item_id), h('td.wrap', star(i), h('bdi', i.name), ' ', picMark(i), i.name_ar ? h('small.muted.name-ar', h('bdi', i.name_ar)) : null), h('td', storePill(Data.storeOf(i))),
       h('td', i.unit), h('td.nowrap', (() => { const s = Data.storeUnit(i); return s.f === 1 ? h('span.muted', '—') : h('span', s.u, h('small.muted', ' = ' + fmtNum(Math.round(s.f * 1e6) / 1e6) + ' ' + i.unit)); })()), showPrice ? h('td.num', priceOf(i) === '' ? '' : fmtNum(priceOf(i))) : null, h('td.num', fmtNum(Data.qty(i.item_id))),
@@ -460,7 +465,7 @@ function items(body, isAdmin) {
       Data.can('items.import') ? h('button.btn.secondary', { type: 'button', onclick: importItems }, t('import_items')) : null,
       Data.can('items.importRaw') ? h('button.btn.secondary', { type: 'button', onclick: importRaw }, t('raw_import')) : null,
       showPrice ? h('button.btn.secondary', { type: 'button', onclick: choosePrint }, t('price_list_print')) : null),
-    h('label.check', showInactive, ' ', t('show_inactive')), h('label.check', noPicOnly, ' ', t('no_pic_only')),
+    h('label.check', showInactive, ' ', t('show_inactive')), h('label.check', noPicOnly, ' ', t('no_pic_only')), counts,
     h('div.table-wrap.tall', h('table', h('thead', h('tr', h('th', 'ID'), h('th', t('item')), h('th', t('store')), h('th', t('unit')), h('th', t('store_unit_col')),
       showPrice ? h('th', t('price')) : null, h('th', t('balance')), h('th', ''))), tb)));
   fill();

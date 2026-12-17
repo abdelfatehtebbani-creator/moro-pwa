@@ -39,7 +39,7 @@ export const REPORTS = [
   { id: 'slow', group: 'stock', opts: ['days', 'stores'], build: slowMoving },
   { id: 'cover', group: 'stock', opts: ['days', 'stores'], build: daysOfCover },
   { id: 'losses', group: 'move', opts: ['dates', 'stores'], needs: 'losses', build: losses },
-  { id: 'valuation', group: 'stock', opts: ['asof', 'stores'], prices: true, build: valuation },
+  { id: 'valuation', group: 'stock', opts: ['asof', 'stores', 'zero'], prices: true, build: valuation },
   { id: 'margin', group: 'orders', opts: ['dates'], needs: 'margin', prices: true, build: margin },
   { id: 'takings', group: 'orders', opts: ['dates'], needs: 'takings', prices: true, build: takings },
   { id: 'salesChannels', group: 'orders', opts: ['dates'], needs: 'salesChannels', prices: true, build: salesChannels },
@@ -200,18 +200,19 @@ function valuation(p, movs) {
   for (const it of Data.items.values()) {
     if (!inStores(p, it.item_id)) continue;
     const q = r6(Data.qty(it.item_id) - (after.get(it.item_id) || 0));
-    if (!q) continue;
+    // a zero balance: left out, unless asked for (then every active item shows)
+    if (!q && !(p.zero && it.active === true)) continue;
     const c = cost.get(it.item_id);
     const v = c === undefined ? '' : money(q * c);
     const st = STORE_NAMES[Data.storeOf(it)];
     if (v !== '') by.set(st, money((by.get(st) || 0) + v));
     const [rq, u] = ru(it.item_id, q);
-    rows.push([st, it.item_id, Data.nameOf(it), rq, u, c === undefined || !rq ? '' : money(v / rq), v]);
+    rows.push([st, it.item_id, Data.nameOf(it), rq, u, c === undefined ? '' : !rq ? money(c / (ru(it.item_id, 1)[0] || 1)) : money(v / rq), v]);
   }
   rows.sort((a, b) => byName(a[0], b[0]) || byName(a[2], b[2]));
   [...by].sort((a, b) => byName(a[0], b[0])).forEach(([st, v]) => rows.push([st, '', 'Total ' + st, '', '', '', v]));
   if (by.size) rows.push(['', '', 'Total', '', '', '', money([...by.values()].reduce((a, b) => a + b, 0))]);
-  return { title: 'Stock value on ' + at, subtitle: 'Balance on that day at the last purchase price before it' + storesText(p) + '  ·  No price: never bought',
+  return { title: 'Stock value on ' + at, subtitle: 'Balance on that day at the last purchase price before it' + storesText(p) + (p.zero ? '  ·  With zero balances' : '') + '  ·  No price: never bought',
     columns: cols(['Store', 't'], ['Item no.', 't'], ['Item', 't'], ['Quantity', 'n'], ['Unit', 't'], ['Unit cost (QR)', 'm'], ['Value (QR)', 'm']), rows };
 }
 
