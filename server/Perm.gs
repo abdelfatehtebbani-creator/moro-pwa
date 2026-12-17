@@ -28,7 +28,7 @@ var PERM_TREE = [
   { key: 'dashboard', children: [{ leaf: 'dash.view' }, { leaf: 'dash.min' }, { leaf: 'dash.takings' }, { leaf: 'dash.dayorders' }] },
   { key: 'receive', children: [{ leaf: 'receive.view' }, { leaf: 'receive.save' }, { leaf: 'receive.return' },
     { leaf: 'receive.edit_own' }, { leaf: 'receive.edit_all' }, { leaf: 'receive.delete' }] },
-  { key: 'issue', children: [{ leaf: 'issue.view' }, { leaf: 'issue.post' }, { leaf: 'issue.dept_return' }, { leaf: 'issue.disposal' },
+  { key: 'issue', children: [{ leaf: 'issue.view' }, { leaf: 'issue.post' }, { leaf: 'issue.dept_return' }, { leaf: 'issue.disposal' }, { leaf: 'issue.disposal_approve' },
     { leaf: 'issue.edit_own' }, { leaf: 'issue.edit_all' }, { leaf: 'issue.delete' }] },
   { key: 'production', children: [{ leaf: 'production.view' }, { leaf: 'production.post' }, { leaf: 'production.edit' }] },
   { key: 'requests', children: [{ leaf: 'requests.view' }, { leaf: 'requests.create' }, { leaf: 'requests.fulfil' }] },
@@ -101,6 +101,8 @@ var CAPS = (function () {
     // who takes returns back into a store also confirms the shops' returns sent back to it
     'issue.dept_return': ['nav.issue', 'movements.save', 'kind.DEPT_RETURN', 'nav.returns', 'returns.list', 'returns.receive'],
     'issue.disposal':    ['nav.issue', 'movements.save', 'kind.DISPOSAL', 'stock.disposeExpired'],
+    // distribution approves throwing away the expired stock the storekeeper asked for (on the dashboard)
+    'issue.disposal_approve': ['nav.dashboard', 'stock.disposalDecide'],
     'shop.view':         ['nav.shoporders', 'shop.list'],
     // every department's lines (and the stores', to see): records for the departments (the production manager)
     'shop.depts':        ['nav.shoporders', 'shop.list', 'shop.depts', 'shop.hand', 'shop.unavailable', 'kind.ISSUE'],
@@ -270,7 +272,7 @@ var ROLE_CAPS = {
   // sending needs the orders.send tick
   shop_assistant: ['orders.create', 'orders.receive'],
   distribution: ['dash.dayorders', 'orders.approve', 'shop.view', 'loading.view', 'loading.reply', 'trips.manage', 'invoices.manage', 'reports.view', 'report.orderTimes', 'report.receiptShort',
-                 'report.unavailable', 'report.shopSales', 'report.dispatch', 'prices.see'],
+                 'report.unavailable', 'report.shopSales', 'report.dispatch', 'prices.see', 'issue.disposal_approve'],
   // the distribution manager's helpers: they load the shops' orders for the drivers
   dist_helper: ['loading.view', 'loading.note', 'loading.mark'],
   driver:      ['trips.drive', 'online.drive', 'fleet.log'],

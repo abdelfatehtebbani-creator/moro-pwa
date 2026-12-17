@@ -123,14 +123,47 @@ export async function render(root) {
     try { await call('stock.fixExpiry', { item_id: r.item.item_id, from: r.expiry, to }); toast(t('saved'), 'ok'); await Data.refresh(); refill(); }
     catch (e) { toast(errText(e), 'err'); }
   }
+  // the storekeeper asks; distribution approves, then the quantity leaves the stock
+  const waiting = () => (Data.boot || {}).disposals || [];
+  const waitingOf = (r) => waiting().find((d) => d.item_id === r.item.item_id);
   async function disposeExpired(r) {
+    const note = h('input.input', { type: 'text', maxlength: 200 });
     const ok = await dialog((close) => [h('h3', t('exp_dispose_title')), h('p', h('bdi', Data.nameOf(r.item)), ' · ', Data.fmtStore(r.item, r.qty, fmtNum), ' · ', fmtDate(r.expiry)),
-      h('p.err-text', t('exp_dispose_help')),
+      h('p.err-text', t('exp_dispose_help')), h('label.field', h('span', t('note_optional')), note),
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
         h('button.btn.danger', { type: 'button', onclick: () => close(true) }, t('exp_dispose_go')))]);
     if (!ok) return;
-    try { await call('stock.disposeExpired', { item_id: r.item.item_id, expiry: r.expiry, client_id: 'expdisp-' + r.item.item_id + '-' + r.expiry + '-' + Data.todayIso() }); toast(t('saved'), 'ok'); await Data.refresh(); refill(); }
+    try { await call('stock.disposeExpired', { item_id: r.item.item_id, expiry: r.expiry, note: note.value, client_id: 'expdisp-' + r.item.item_id + '-' + r.expiry + '-' + Date.now() }); toast(t('exp_dispose_sent'), 'ok'); await Data.refresh(); refill(); drawDisposals(); }
     catch (e) { toast(errText(e), 'err'); }
+  }
+  // distribution: the requests waiting, approved or refused here
+  const canDecide = Data.can('stock.disposalDecide');
+  const disposalsCard = h('div.card.disposals', { hidden: true });
+  async function decide(d, approve) {
+    let note = '';
+    if (!approve) {
+      const inp = h('input.input', { type: 'text', maxlength: 200 });
+      note = await dialog((close) => [h('h3', t('disp_refuse_title')), h('p', h('bdi', Data.nameOf(Data.items.get(d.item_id) || { name: d.item_id })), ' · ', fmtNum(d.qty) + ' ' + d.unit),
+        h('label.field', h('span', t('return_reason')), inp),
+        h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
+          h('button.btn.danger', { type: 'button', onclick: () => (inp.value.trim() ? close(inp.value.trim()) : flash(inp)) }, t('disp_refuse')))]);
+      if (!note) return;
+    }
+    try { await call('stock.disposalDecide', { disposal_id: d.disposal_id, approve, note }); toast(t('saved'), 'ok'); await Data.refresh(); drawDisposals(); refill(); }
+    catch (e) { toast(errText(e), 'err'); await Data.refresh(); drawDisposals(); }
+  }
+  function drawDisposals() {
+    const list = canDecide ? waiting() : [];
+    disposalsCard.hidden = !list.length;
+    disposalsCard.replaceChildren(h('div.card-head', h('h2', t('disp_waiting')), h('b.num', String(list.length))),
+      h('p.muted', t('disp_waiting_help')),
+      h('div.table-wrap', h('table', h('tbody', list.map((d) => {
+        const it = Data.items.get(d.item_id) || { name: d.item_id };
+        return h('tr', h('td.wrap', h('bdi', Data.nameOf(it)), ' ', it.store ? storePill(Data.storeOf(it)) : '', d.note ? h('small.muted', ' · ' + d.note) : ''),
+          h('td.num', fmtNum(d.qty) + ' ' + d.unit), h('td', fmtDate(d.expiry)), h('td', h('small.muted', d.requested_name)),
+          h('td.exp-acts', h('button.btn.small', { type: 'button', onclick: () => decide(d, true) }, t('disp_approve')),
+            h('button.btn.secondary.small', { type: 'button', onclick: () => decide(d, false) }, t('disp_refuse'))));
+      })))));
   }
   function showAlerts(tab) {
     alertTitle.textContent = t(tab === 'low' ? 'kpi_low' : 'kpi_exp');
@@ -151,7 +184,8 @@ export async function render(root) {
         h('td', fmtDate(r.expiry), ' ', h('span', { class: 'pill ' + (r.left < 0 ? 'low' : 'soon') }, r.left < 0 ? t('expired') : t('days_left', { n: r.left })),
           r.left < 0 && (canFix || canDispose) ? h('span.exp-acts',
             canFix ? h('button.btn.secondary.small', { type: 'button', onclick: () => fixExpiry(r) }, t('exp_fix')) : '',
-            canDispose ? h('button.btn.danger.small', { type: 'button', onclick: () => disposeExpired(r) }, t('exp_dispose')) : '') : '')))
+            canDispose ? (waitingOf(r) ? h('span.pill.soon', t('exp_dispose_waiting'))
+              : h('button.btn.danger.small', { type: 'button', onclick: () => disposeExpired(r) }, t('exp_dispose'))) : '') : '')))
         : [h('tr', h('td.empty', { colspan: 3 }, t('no_exp')))]));
     }
   }
@@ -236,7 +270,8 @@ export async function render(root) {
       h('td.wrap', h('bdi', (Data.parties.get(x.shop_party_id) || {}).name || x.shop_party_id)), h('td.num', money(x.amount) + ' QR'),
       h('td', h('small.muted', (x.sheet ? t('takings_sheet') : t('takings_shifts', { n: x.shifts })) + (x.open ? ' · ' + t('takings_open', { n: x.open }) : ''))))))))), 'takings') : null;
   const dayCard = Data.can('dash.dayorders') ? fold(dayOrders(), 'dayo') : null;
-  root.replaceChildren(...[requestsNote, choices.length ? storeBar : '', kpis, takingsCard, dayCard, hint, panelBox].filter((x) => x !== null));
+  drawDisposals();
+  root.replaceChildren(...[requestsNote, disposalsCard, choices.length ? storeBar : '', kpis, takingsCard, dayCard, hint, panelBox].filter((x) => x !== null));
   fillLookup();
   open(panel);
 

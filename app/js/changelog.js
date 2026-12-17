@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.422', date: '2026-12-17',
+    ar: { news: ['إتلاف المنتهي الصلاحية صار طلبًا: يضغط أمين المخزن «إتلاف» فيُرسل الطلب، ويعتمده مسؤول التوزيع من لوحة التحكم ← طلبات إتلاف بانتظار اعتمادك. بعد الاعتماد تُحذف الكمية من المخزون نهائيًا.'] },
+    en: { news: ['Throwing away expired stock is now a request: the storekeeper presses Dispose, and the distribution manager approves it on the Dashboard → Disposals awaiting your approval. Once approved, the quantity leaves the stock for good.'] } },
   { v: '0.9.421', date: '2026-12-17',
     ar: { news: ['الأصناف المنتهية الصلاحية لا تُصرف للأقسام ولا تُسلَّم للمحلات. في لوحة التحكم ← صلاحية خلال 30 يومًا: «تصحيح التاريخ» إن كان مكتوبًا خطأ، أو «إتلاف» فتُحذف الكمية من المخزون نهائيًا. شاشة الصرف تعرض الكمية المنتهية بالأحمر.'] },
     en: { news: ['Expired stock is not issued to departments or handed to shops. On the Dashboard → Expiring within 30 days: Correct the date if it was typed wrong, or Dispose to remove it from the stock for good. The issue screen shows the expired quantity in red.'] } },

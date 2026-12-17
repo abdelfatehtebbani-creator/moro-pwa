@@ -352,6 +352,13 @@ CREATE TABLE returns (                       -- goods back from the shops, in qu
   created_by text REFERENCES users(user_id), created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE disposals (                     -- expired stock the storekeeper asks to throw away; distribution approves
+  disposal_id text PRIMARY KEY, item_id text REFERENCES items(item_id), expiry date, qty numeric(16,6), unit text, note text,
+  status text NOT NULL DEFAULT 'pending', requested_by text REFERENCES users(user_id), requested_at timestamptz NOT NULL DEFAULT now(),
+  decided_by text REFERENCES users(user_id), decided_at timestamptz, decision_note text,
+  movement_id text REFERENCES movements(movement_id), client_id text UNIQUE
+);
+
 -- ---------- the shops' cash and sales ---------------------------------------------------------------
 
 CREATE TABLE shifts (

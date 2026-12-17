@@ -528,6 +528,8 @@ var Masters = {
       hr_counts: Hr.counts(session),
       hr_live: Hr.live(),
       maint_todo: Maint.todo(session),
+      // expired stock asked to be thrown away, waiting for distribution
+      disposals: Batches.disposals(session),
       orders_pending: (Perm.has(session, 'orders.approve') ? Orders.pending() : 0) + (Perm.has(session, 'orders.route') ? Orders.pendingSpecial() : 0),
       follow_late: Perm.has(session, 'orders.follow') ? Orders.followLate() : 0,
       // customers' orders from their phones: the shop that makes them sees the screen, with the new ones on the menu
