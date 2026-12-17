@@ -56,7 +56,7 @@ async function save(action, payload, close, err, after) {
 
 function items(body, isAdmin) {
   const canMin = Data.can('min_stock');
-  const search = trackFilled(h('input.input#m-search', { type: 'search', placeholder: t('lookup_hint') }));
+  const search = trackFilled(h('input.input#m-search', { type: 'search', placeholder: t('items_search_hint') }));
   const showInactive = h('input#m-inactive', { type: 'checkbox' });
   // final products without a picture (the picture behind their card in the order)
   const noPicOnly = h('input#m-nopic', { type: 'checkbox' });
@@ -133,9 +133,11 @@ function items(body, isAdmin) {
     window.print();
   };
   const counts = h('div.item-counts');
+  // the search finds the item number (ID) too: I0689, or the number alone (689)
+  const byId = (i, q) => /^\d+$/.test(q) && Number(String(i.item_id).replace(/\D/g, '')) === Number(q);
   const fill = () => {
     const q = search.value.trim().toLowerCase();
-    const rows = [...Data.items.values()].filter((i) => (showInactive.checked || i.active === true) && (!q || (i.name + ' ' + (i.name_ar || '')).toLowerCase().includes(q))
+    const rows = [...Data.items.values()].filter((i) => (showInactive.checked || i.active === true) && (!q || (i.name + ' ' + (i.name_ar || '') + ' ' + i.item_id).toLowerCase().includes(q) || byId(i, q))
       && byFilter(i) && byFamily(i) && (!noPicOnly.checked || !i.online_photo))
       .sort((a, b) => a.name.localeCompare(b.name));
     // how many items are shown, in each store and in all
