@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.425', date: '2026-12-17',
+    ar: { news: ['المواد والموردون ← المواد: البحث يجد رقم الصنف أيضًا، مثل I0689 أو 689.'] },
+    en: { news: ['Materials and suppliers → Materials: the search finds the item ID too, as I0689 or 689.'] } },
   { v: '0.9.424', date: '2026-12-17',
     ar: { news: ['محل سلوى حين يطلب أصناف إنتاج سلوى: طلبية عادية تمر بمسؤول التوزيع، لا طلبية سلوى منفصلة.'] },
     en: { news: ['Salwa ordering Salwa Production items: an ordinary order through distribution, not a separate Salwa order.'] } },
