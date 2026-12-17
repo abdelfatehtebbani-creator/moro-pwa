@@ -152,6 +152,15 @@ html[dir=rtl] td.num, html[dir=rtl] th.num { text-align: right; }
 .kpi { border: 0; border-radius: var(--radius); padding: 14px 16px; color: #fff; text-align: start; cursor: pointer; display: grid; gap: 2px; }
 .kpi b { font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .kpi span { font-size: 13.5px; opacity: .92; }
+/* a card's table opens under the row of that card, across the whole row */
+.kpis > .panel-box { grid-column: 1 / -1; }
+.kpis > .panel-box > .card { margin: 0; }
+/* the folding parts of the dashboard: a press on the title opens it */
+details.fold > summary { cursor: pointer; list-style: none; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary h2::before { content: '▸ '; display: inline-block; transition: transform .15s; }
+html[dir=rtl] details.fold > summary h2::before { content: '◂ '; }
+details.fold[open] > summary h2::before { content: '▾ '; }
 .kpi.k1 { background: var(--teal); } .kpi.k2 { background: var(--danger); } .kpi.k3 { background: var(--pack); } .kpi.k4 { background: #2f6fae; }
 .kpi:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 .kpi.on { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--navy); }

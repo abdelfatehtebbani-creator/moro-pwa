@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.420', date: '2026-12-17',
+    ar: { news: ['لوحة التحكم: كل البطاقات مطوية، وتُفتح بالضغط عليها، وتُغلق بالضغط خارجها أو بفتح غيرها. جدول كل بطاقة من البطاقات الأربع يُفتح تحتها مباشرة.'] },
+    en: { news: ['Dashboard: every part is folded; a press opens it, and a press outside or opening another folds it. Each of the four cards opens its table right under it.'] } },
   { v: '0.9.419', date: '2026-12-17',
     ar: { news: ['تقرير «قيمة المخزون في تاريخ»: خيار «إظهار الرصيد الصفري» يضيف كل الأصناف النشطة التي رصيدها صفر؛ دونه يعرض ما رصيده ليس صفرًا فقط.', 'جدول «المواد» يعرض كل الأصناف (كان يتوقف عند 400)، وفوقه عدد الأصناف الظاهرة في كل مخزن والإجمالي.'] },
     en: { news: ['Stock value on a date: "Show zero balances" adds every active item with a zero balance; without it only non-zero balances show.', 'The Items table shows every item (it stopped at 400), with the number shown in each store and the total above it.'] } },
