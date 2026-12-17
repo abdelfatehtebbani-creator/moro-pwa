@@ -8,15 +8,15 @@ import { h, toast, flash, trackFilled, fmtNum, fmtDate, dialog } from '../ui.js'
 import { getLang } from '../i18n.js';
 import { reportToXlsx } from '../xlsx.js';
 
-// the table shown under the four cards (none at first) and the store chosen in the quick search;
-// kept while the app is open, so a refresh of the data does not close what the user opened
+// the one part of the dashboard unfolded (none at first): a card's table (items, low, exp, today), today's takings
+// ('takings') or the day's orders ('dayo'); opening one folds the others, and a press outside folds it.
+// Kept while the app is open, so a refresh of the data does not close what the user opened
 let panel = '';
 let lookStore = '';
 // the latest-movements filter: '' all, 'in' receipts (and supplier returns), 'out' issues (and department returns)
 let recentKind = '';
-// the day's orders of every shop (the day shown, and whether the part is unfolded)
+// the day's orders of every shop (the day shown)
 let dayDate = '';
-let dayOpen = false;
 const RECENT_KINDS = { in: ['RECEIPT', 'SUPPLIER_RETURN'], out: ['ISSUE', 'DEPT_RETURN', 'DISPOSAL'] };
 const money = (n) => (n === '' || n === null || n === undefined ? '' : Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
@@ -161,26 +161,53 @@ export async function render(root) {
   };
 
   const requestsNote = h('div');
+  // the folding parts below the cards (today's takings, the day's orders): one open at a time with the cards' tables
+  const folds = [];
+  const fold = (det, key) => {
+    det.dataset.panel = key;
+    det.addEventListener('toggle', () => { if (det.open && panel !== key) open(key); else if (!det.open && panel === key) open(''); });
+    folds.push(det);
+    return det;
+  };
   function open(key) {
     panel = key;
     kpis.querySelectorAll('.kpi').forEach((b) => { b.classList.toggle('on', b.dataset.panel === key); b.setAttribute('aria-expanded', String(b.dataset.panel === key)); });
+    folds.forEach((d) => { if (d.open !== (d.dataset.panel === key)) d.open = d.dataset.panel === key; });
+    const card = kpis.querySelector('.kpi[data-panel="' + key + '"]');
     hint.hidden = !!key;
     if (key === 'low' || key === 'exp') showAlerts(key);
     panelBox.replaceChildren(...(key === 'items' ? [lookup] : key === 'low' || key === 'exp' ? [alerts] : key === 'today' ? [recentCard] : []));
+    // a card's table opens right under the row of that card (2 cards a row on a phone, 4 on a computer)
+    if (card) {
+      const cards = [...kpis.querySelectorAll('.kpi')];
+      const cols = Math.max(1, getComputedStyle(kpis).gridTemplateColumns.split(' ').filter(Boolean).length);
+      const i = cards.indexOf(card);
+      cards[Math.min(cards.length, (Math.floor(i / cols) + 1) * cols) - 1].after(panelBox);
+      panelBox.hidden = false;
+    } else panelBox.hidden = true;
     if (key === 'items') search.focus();
-    if (key) panelBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (card) panelBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
+  // a press anywhere outside the open part folds it (not in a dialog it opened, nor on the store buttons)
+  const outside = (e) => {
+    // this drawing of the dashboard was replaced (the screen opened again): its listener goes
+    if (!kpis.isConnected) { document.removeEventListener('click', outside, true); return; }
+    if (!panel || !e.isTrusted || !e.target.isConnected) return;
+    if (e.target.closest('.dialog-back, .toast, .dash-stores, .kpi, .panel-box, details[open]')) return;
+    open('');
+  };
+  document.addEventListener('click', outside, true);
   drawStoreTabs();
   updateCards();
   // today's takings per shop: the cash of the shifts ended today, and the shifts still open
   const tk = (Data.boot || {}).takings_today || [];
   const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const takingsCard = tk.length ? h('div.card.takings-today', h('div.card-head', h('h2', t('takings_today')),
+  const takingsCard = tk.length ? fold(h('details.card.takings-today.fold', h('summary.card-head', h('h2', t('takings_today')),
     h('b.num', money(tk.reduce((a, x) => a + x.amount, 0)) + ' QR')),
     h('div.table-wrap', h('table', h('tbody', tk.sort((a, b) => b.amount - a.amount).map((x) => h('tr',
       h('td.wrap', h('bdi', (Data.parties.get(x.shop_party_id) || {}).name || x.shop_party_id)), h('td.num', money(x.amount) + ' QR'),
-      h('td', h('small.muted', (x.sheet ? t('takings_sheet') : t('takings_shifts', { n: x.shifts })) + (x.open ? ' · ' + t('takings_open', { n: x.open }) : ''))))))))) : null;
-  const dayCard = Data.can('dash.dayorders') ? dayOrders() : null;
+      h('td', h('small.muted', (x.sheet ? t('takings_sheet') : t('takings_shifts', { n: x.shifts })) + (x.open ? ' · ' + t('takings_open', { n: x.open }) : ''))))))))), 'takings') : null;
+  const dayCard = Data.can('dash.dayorders') ? fold(dayOrders(), 'dayo') : null;
   root.replaceChildren(...[requestsNote, choices.length ? storeBar : '', kpis, takingsCard, dayCard, hint, panelBox].filter((x) => x !== null));
   fillLookup();
   open(panel);
@@ -237,7 +264,7 @@ function dayOrders() {
   const box = h('div.table-wrap.dayo-box', h('p.empty', '…'));
   let last = null;
   const xlsBtn = h('button.btn.secondary.small', { type: 'button', disabled: true, onclick: () => excel() }, t('save_excel'));
-  const det = h('details.card.dayo', { open: dayOpen, ontoggle: () => { dayOpen = det.open; if (det.open && !last) load(); } },
+  const det = h('details.card.dayo.fold', { ontoggle: () => { if (det.open && !last) load(); } },
     h('summary.card-head', h('h2', t('dayo_title')), sum),
     h('div.dayo-bar', h('label', t('dayo_date'), ' ', date), xlsBtn), box);
   const item = (r) => (r.item_id ? Data.items.get(r.item_id) : null);
@@ -296,6 +323,5 @@ function dayOrders() {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
-  if (dayOpen) load();
   return det;
 }
