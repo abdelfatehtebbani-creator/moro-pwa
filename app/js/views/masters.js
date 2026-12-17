@@ -7,6 +7,7 @@ import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js'
 import { combo, field, storePill } from '../components.js';
 import { STORES } from '../data.js';
 import { readXlsx } from '../xlsx-read.js';
+import { reportToXlsx } from '../xlsx.js';
 import { shrink } from '../photos.js';
 
 let tab = 'items';
@@ -110,16 +111,33 @@ function items(body, isAdmin) {
     const cols = await dialog((close) => [h('h3', t('price_list_print')), h('p', t('price_list_cols')),
       h('div.pcols', PRINT_COLS.map(([k, label], ix) => h('label.check', boxes[ix], ' ', t('pcol_' + k)))),
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
-        h('button.btn', { type: 'button', onclick: () => { const on = PRINT_COLS.filter((c, ix) => boxes[ix].checked).map((c) => c[0]); if (on.length) close(on); else flash(boxes[0]); } }, t('print')))]);
+        ...['xlsx', 'print'].map((mode) => h('button.btn' + (mode === 'xlsx' ? '.secondary' : ''), { type: 'button', onclick: () => { const on = PRINT_COLS.filter((c, ix) => boxes[ix].checked).map((c) => c[0]); if (on.length) close({ on, mode }); else flash(boxes[0]); } },
+          mode === 'xlsx' ? t('save_excel') : t('print'))))]);
     if (!cols) return;
-    try { localStorage.setItem('moro.priceCols', JSON.stringify(cols)); } catch (e) { /* private mode */ }
-    printPrices(PRINT_COLS.filter((c) => cols.includes(c[0])));
+    try { localStorage.setItem('moro.priceCols', JSON.stringify(cols.on)); } catch (e) { /* private mode */ }
+    (cols.mode === 'xlsx' ? excelPrices : printPrices)(PRINT_COLS.filter((c) => cols.on.includes(c[0])));
   };
-  const printPrices = (cols) => {
+  // the products of the department chosen (or of every department), or of a store
+  const priceGroups = () => {
     const st = deptFilter.value.startsWith('st:') ? deptFilter.value.slice(3) : '';
     const depts = st ? [{ party_id: '', name: t('store_' + st) }] : deptFilter.value ? [Data.parties.get(deptFilter.value)].filter(Boolean) : Data.producingDepts();
-    const groups = depts.map((d) => ({ d, rows: [...Data.items.values()].filter((i) => i.active === true && (st ? Data.storeOf(i) === st : String(i.dept || '') === d.party_id))
+    return depts.map((d) => ({ d, rows: [...Data.items.values()].filter((i) => i.active === true && (st ? Data.storeOf(i) === st : String(i.dept || '') === d.party_id))
       .sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.rows.length);
+  };
+  // the same list as an Excel file: one sheet, the department in the first column
+  const excelPrices = (cols) => {
+    const groups = priceGroups();
+    if (!groups.length) { toast(t('price_list_empty'), 'err'); return; }
+    const rows = [];
+    groups.forEach((g) => g.rows.forEach((i) => rows.push([g.d.name, ...cols.map(([k, , v]) => (k === 'price' ? (priceOf(i) === '' ? '' : priceOf(i)) : v(i)))])));
+    const blob = reportToXlsx({ title: 'Price list', subtitle: deptFilter.value ? groups[0].d.name : 'All departments', company: 'ALAKER SWEETS',
+      columns: [{ label: 'Department', type: 't' }].concat(cols.map(([k, label]) => ({ label, type: k === 'price' ? 'm' : 't' }))), rows });
+    const a = h('a', { href: URL.createObjectURL(blob), download: 'price-list_' + Data.todayIso() + '.xlsx' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  const printPrices = (cols) => {
+    const groups = priceGroups();
     if (!groups.length) { toast(t('price_list_empty'), 'err'); return; }
     const area = h('div#print-area', { dir: 'ltr' }, h('div.pr-company', 'ALAKER SWEETS'), h('div.pr-sub', 'Inventory Management System'),
       h('div.pr-title', 'Price list'), h('div.pr-meta', h('b', deptFilter.value ? groups[0].d.name : 'All departments'), h('span', 'Printed: ' + new Date().toLocaleString('en-GB'))),

@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.426', date: '2026-12-17',
+    ar: { news: ['المواد والموردون ← المواد ← «قائمة الأسعار»: زر «حفظ Excel» بجانب الطباعة. اختر من القائمة «منتجات نهائية» أو قسمًا لتنزيل أصنافه وأسعارها.'] },
+    en: { news: ['Materials and suppliers → Materials → Price list: a Save Excel button beside Print. Choose Final products or a department to download its items and prices.'] } },
   { v: '0.9.425', date: '2026-12-17',
     ar: { news: ['المواد والموردون ← المواد: البحث يجد رقم الصنف أيضًا، مثل I0689 أو 689.'] },
     en: { news: ['Materials and suppliers → Materials: the search finds the item ID too, as I0689 or 689.'] } },
