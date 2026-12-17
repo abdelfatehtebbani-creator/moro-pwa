@@ -101,14 +101,34 @@ test('expired stock is not issued: the date is corrected, or what expired is dis
   assert.equal(a.g.api('stock.fixExpiry', { item_id: 'I0001', from: '2026-10-24', to: '2099-02-01' }, a.tok).ok, true);
   assert.deepEqual(a.boot().batches.I0001, [['2099-01-01', 1], ['2099-02-01', 100]]);
   assert.equal(issue(a.g, a.tok, 'x2').ok, true);
-  // or it is thrown away: one disposal of what expired, the rest goes out
+  // or it is thrown away: the storekeeper asks, distribution approves; then one disposal of what expired, the rest goes out
   const b = env(101);
   b.g.run("Repo.update('Movements', 'movement_id', 'M000002', { expiry: '2099-01-01' }); Repo.reset();");
-  const d = b.g.api('stock.disposeExpired', { item_id: 'I0001', expiry: '2026-10-24', client_id: 'd1' }, b.tok);
-  assert.equal(d.ok, true, JSON.stringify(d));
-  assert.equal(b.g.api('stock.disposeExpired', { item_id: 'I0001', expiry: '2026-10-24', client_id: 'd1' }, b.tok).error.code, 'nothing_to_save');
+  const req = b.g.api('stock.disposeExpired', { item_id: 'I0001', expiry: '2026-10-24', client_id: 'd1', note: 'swollen tins' }, b.tok);
+  assert.equal(req.ok, true, JSON.stringify(req));
+  assert.equal(req.data.disposal.status, 'pending');
+  assert.equal(b.g.api('stock.disposeExpired', { item_id: 'I0001', expiry: '2026-10-24', client_id: 'd2' }, b.tok).data.duplicate, true);
+  assert.equal(b.g.rows('Movements').filter((m) => m.kind === 'DISPOSAL').length, 0);
+  assert.equal(issue(b.g, b.tok, 'x3').error.code, 'stock_expired');
+  assert.deepEqual(b.boot().disposals.map((d) => [d.qty, d.expiry]), [[100, '2026-10-24']]);
+  // a refusal needs its reason
+  assert.equal(b.g.api('stock.disposalDecide', { disposal_id: req.data.disposal.disposal_id, approve: false }, b.tok).error.code, 'reason_required');
+  const ok = b.g.api('stock.disposalDecide', { disposal_id: req.data.disposal.disposal_id, approve: true }, b.tok);
+  assert.equal(ok.data.disposal.status, 'approved');
+  assert.equal(b.g.api('stock.disposalDecide', { disposal_id: req.data.disposal.disposal_id, approve: true }, b.tok).error.code, 'disposal_decided');
   const disp = b.g.rows('Movements').filter((m) => m.kind === 'DISPOSAL');
-  assert.deepEqual(disp.map((m) => [m.qty, m.purpose]), [[-100, 'Expired 2026-10-24']]);
+  assert.deepEqual(disp.map((m) => [m.qty, m.purpose]), [[-100, 'Expired 2026-10-24 (' + req.data.disposal.disposal_id + ')']]);
   assert.deepEqual(b.boot().batches.I0001, [['2099-01-01', 1]]);
-  assert.equal(issue(b.g, b.tok, 'x3').ok, true);
+  assert.equal(b.boot().disposals.length, 0);
+  assert.equal(issue(b.g, b.tok, 'x4').ok, true);
+});
+
+test('the disposal request: only distribution (or the admin) approves it; a corrected date cancels it', () => {
+  const { g, tok } = env(101);
+  g.run("Repo.update('Movements', 'movement_id', 'M000002', { expiry: '2099-01-01' }); Repo.reset();");
+  const caps = g.run("Perm.capsOf({ role: 'storekeeper' }).indexOf('issue.disposal') >= 0 && Perm.capsOf({ role: 'storekeeper' }).indexOf('issue.disposal_approve') < 0 && Perm.capsOf({ role: 'distribution' }).indexOf('issue.disposal_approve') >= 0");
+  assert.equal(caps, true);
+  const id = g.api('stock.disposeExpired', { item_id: 'I0001', client_id: 'd1' }, tok).data.disposal.disposal_id;
+  g.api('stock.fixExpiry', { item_id: 'I0001', from: '2026-10-24', to: '2099-02-01' }, tok);
+  assert.equal(g.rows('Disposals').find((d) => d.disposal_id === id).status, 'cancelled');
 });

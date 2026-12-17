@@ -25,6 +25,7 @@ var ROUTES = {
   'movements.delete': function (s, p) { return Movements.remove(s, p); },
   'stock.fixExpiry':  function (s, p) { return Batches.fixExpiry(s, p); },
   'stock.disposeExpired': function (s, p) { return Batches.disposeExpired(s, p); },
+  'stock.disposalDecide': function (s, p) { return Batches.decideDisposal(s, p); },
   'items.save':       function (s, p) { return Masters.saveItem(s, p); },
   'items.namesAr':    function (s, p) { return Masters.namesAr(s, p); },
   'items.import':     function (s, p) { return Masters.importItems(s, p); },
@@ -340,7 +341,7 @@ function handleRequest(body) {
 }
 
 /** Adds sheets/columns introduced by a newer version once, the first time a request reaches it. */
-var SCHEMA_VERSION = '83';
+var SCHEMA_VERSION = '84';
 function ensureSchema() {
   if (Settings.get('stores_list', '') !== STORES.join(',')) {
     withLock(function () { Stores.addDropdowns(); Settings.set('stores_list', STORES.join(',')); });
@@ -396,6 +397,8 @@ function ensureSchema() {
     if (Number(Settings.get('schema_version', '0')) < 82) Perm.addLeafWith('orders.create', 'orders.send');
     // the branch managers review, change and send their shops' drafts (the user's decision 2026-12-06)
     if (Number(Settings.get('schema_version', '0')) < 83) Perm.addRoleLeaves({ branch_manager: ['orders.create', 'orders.send'] });
+    // expired stock thrown away: the storekeeper asks, distribution approves (the user's decision 2026-12-17)
+    if (Number(Settings.get('schema_version', '0')) < 84) Perm.addRoleLeaves({ admin: ['issue.disposal_approve'], distribution: ['issue.disposal_approve'] });
     // the accounts start the day they are installed: what came before is the opening balance the accountant writes (0 until then)
     if (!Settings.get('accounts_start', '')) Settings.set('accounts_start', Util.today());
     Settings.set('schema_version', SCHEMA_VERSION);
