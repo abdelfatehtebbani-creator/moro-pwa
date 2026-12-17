@@ -49,6 +49,70 @@ var Batches = {
     return out;
   },
 
+  /** What is in stock past its expiry: {item_id: {qty, expiry (the oldest)}} (only the items that have some). */
+  expired: function (batches) {
+    var b = batches || Batches.all(), today = Util.today(), out = {};
+    Object.keys(b).forEach(function (id) {
+      b[id].forEach(function (x) {
+        if (!x.expiry || x.expiry >= today || !(x.qty > 0)) return;
+        var o = out[id] = out[id] || { qty: 0, expiry: x.expiry };
+        o.qty = Util.round(o.qty + x.qty);
+        if (x.expiry < o.expiry) o.expiry = x.expiry;
+      });
+    });
+    return out;
+  },
+
+  /**
+   * Expired stock is not handed out (to a department or a shop): the oldest stock goes out first, and it is past
+   * its date. The storekeeper checks the date: corrects it when it was typed wrong (fixExpiry), or records the
+   * disposal of what expired (disposeExpired); then the item goes out again.
+   */
+  requireFresh: function (ids, expired) {
+    var ex = expired || Batches.expired();
+    (ids || []).forEach(function (id) {
+      var x = ex[id];
+      if (!x) return;
+      var it = Repo.find('Items', 'item_id', id) || { name: id, unit: '' };
+      throw new AppError('stock_expired', it.name + ' (' + x.qty + ' ' + (it.unit || '') + ', ' + x.expiry + ')');
+    });
+  },
+
+  /** The storekeeper's correction of an expiry typed wrong: every inflow of the item with that date. p: {item_id, from, to} */
+  fixExpiry: function (session, p) {
+    Util.require(Util.isDate(String(p.from || '')) && Util.isDate(String(p.to || '')) && p.from !== p.to, 'expiry_invalid');
+    Stores.requireItem(session, p.item_id, 'receive');
+    return withLock(function () {
+      var n = 0, now = Util.nowIso();
+      Repo.all('Movements').forEach(function (m) {
+        if (m.item_id !== p.item_id || m.status === 'deleted' || String(m.expiry) !== p.from || INFLOW_KINDS.indexOf(m.kind) < 0 || !(Number(m.qty) > 0)) return;
+        Repo.update('Movements', 'movement_id', m.movement_id, { expiry: p.to, updated_by: session.user_id, updated_at: now });
+        n++;
+      });
+      var b = Repo.find('Balances', 'item_id', p.item_id);
+      var ch = {};
+      if (b && String(b.expiry_reset) === p.from) ch.expiry_reset = p.to;
+      if (b && String(b.last_expiry) === p.from) ch.last_expiry = p.to;
+      if (Object.keys(ch).length) { Repo.update('Balances', 'item_id', p.item_id, ch); n++; }
+      Util.require(n, 'not_found');
+      Audit.log(session.user_id, 'expiry_fix', 'Items', p.item_id, { expiry: p.from }, { expiry: p.to, rows: n });
+      return { changed: n, version: Version.bump() };
+    });
+  },
+
+  /** What expired of an item is thrown away: one disposal of the quantity past that date. p: {item_id, expiry, client_id} */
+  disposeExpired: function (session, p) {
+    var x = Batches.expired()[p.item_id];
+    Util.require(x, 'nothing_to_save');
+    var b = Batches.all()[p.item_id] || [];
+    var q = Util.round(b.filter(function (y) { return y.expiry && y.expiry <= String(p.expiry || x.expiry) && y.expiry < Util.today(); })
+      .reduce(function (a, y) { return a + y.qty; }, 0));
+    Util.require(q > 0, 'nothing_to_save');
+    var it = Repo.find('Items', 'item_id', p.item_id);
+    return Movements.save(session, { movements: [{ client_id: p.client_id || '', kind: 'DISPOSAL', date: Util.today(), party_id: '',
+      item_id: p.item_id, qty: q, unit: it.unit, expiry: String(p.expiry || x.expiry), purpose: 'Expired ' + String(p.expiry || x.expiry) }] });
+  },
+
   /** Nearest expiry of the stock on hand of each item ('' when none). */
   nearest: function (batches) {
     var out = {};

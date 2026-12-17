@@ -260,6 +260,14 @@ export const Data = {
     return b && Number(b.qty) > 0 ? [{ expiry: b.last_expiry || '', qty: Number(b.qty) }] : [];
   },
 
+  /** What is in stock past its expiry: {qty, expiry (the oldest)} or null. It is not handed out until the storekeeper
+   *  corrects the date or records the disposal (the server refuses it too). */
+  expiredOf(id) {
+    const today = this.todayIso();
+    const x = this.batchesOf(id).filter((b) => b.expiry && b.expiry < today && b.qty > 0);
+    return x.length ? { qty: Math.round(x.reduce((a, b) => a + b.qty, 0) * 1e6) / 1e6, expiry: x.map((b) => b.expiry).sort()[0] } : null;
+  },
+
   /** Quantities in stock whose expiry is within `days` (expired ones included), one line per expiry date. */
   expiring(days) {
     const today = this.todayIso();
