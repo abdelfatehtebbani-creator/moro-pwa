@@ -23,6 +23,8 @@ var ROUTES = {
   'coffee.defaults':  function (s, p) { return Coffee.saveDefaults(s, p); },
   'movements.update': function (s, p) { return Movements.update(s, p); },
   'movements.delete': function (s, p) { return Movements.remove(s, p); },
+  'stock.fixExpiry':  function (s, p) { return Batches.fixExpiry(s, p); },
+  'stock.disposeExpired': function (s, p) { return Batches.disposeExpired(s, p); },
   'items.save':       function (s, p) { return Masters.saveItem(s, p); },
   'items.namesAr':    function (s, p) { return Masters.namesAr(s, p); },
   'items.import':     function (s, p) { return Masters.importItems(s, p); },

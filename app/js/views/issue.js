@@ -82,9 +82,12 @@ export async function render(root) {
     if (!it) { info.textContent = ''; return; }
     const q = Data.qty(id);
     const low = Number(it.min_stock) > 0 && q <= Number(it.min_stock);
-    info.className = 'item-info' + (low ? ' low' : '');
+    // expired stock: shown apart from the balance, and not issued until the date is corrected or the disposal recorded
+    const ex = Data.expiredOf(id);
+    info.className = 'item-info' + (low || ex ? ' low' : '');
     info.textContent = t('available') + ': ' + fmtNum(q) + ' ' + it.unit + (Number(it.min_stock) > 0 ? '   |   ' + t('min_stock') + ': ' + fmtNum(it.min_stock) : '') +
-      (Data.packsOf(it).length ? '   |   ' + Data.packsText(it) : '');
+      (Data.packsOf(it).length ? '   |   ' + Data.packsText(it) : '') +
+      (ex ? '\n⚠ ' + t('expired_held', { n: fmtNum(ex.qty) + ' ' + it.unit, d: fmtDate(ex.expiry) }) : '');
   }
 
   function drawLines() {

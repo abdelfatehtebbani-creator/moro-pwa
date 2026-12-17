@@ -430,6 +430,8 @@ var Shop = {
       movs.push({ client_id: (p.client_id || l.line_id) + '-' + l.line_id, kind: 'ISSUE', date: p.date || Util.today(),
         party_id: l.shop_party_id, item_id: l.item_id, qty: q, unit: l.unit, purpose: 'Shop order ' + (l.order_no || l.order_id) });
     });
+    // nothing expired goes out (checked before anything is made for the order)
+    Batches.requireFresh(movs.map(function (m) { return m.item_id; }));
     // made for this order: the department hands it at once, and what the stock lacks is recorded as made
     // (its production record, batch and expiry, as from the production screen). Who cannot record production
     // (a storekeeper) still needs it made first.

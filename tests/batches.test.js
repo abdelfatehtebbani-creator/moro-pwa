@@ -88,3 +88,27 @@ test('the final products store keeps a record only of the products received into
   const tok = g.api('auth.login', { username: 'admin', pin: '1234' }).data.token;
   assert.deepEqual(g.api('data.bootstrap', {}, tok).data.received_final, ['I0001']);
 });
+
+test('expired stock is not issued: the date is corrected, or what expired is disposed of; then it goes out', () => {
+  const issue = (g, tok, cid) => g.api('movements.save', { movements: [{ client_id: cid, kind: 'ISSUE', date: g.run('Util.today()'), party_id: 'P002', item_id: 'I0001', qty: 1, unit: 'TIN' }] }, tok);
+  // 100 tins past 24-Oct-26 (as old as the oldest batch), 1 tin to 23-Nov-26: all of it is past today's date in these tests
+  const a = env(101);
+  a.g.run("Repo.update('Movements', 'movement_id', 'M000002', { expiry: '2099-01-01' }); Repo.reset();");
+  const r = issue(a.g, a.tok, 'x1');
+  assert.equal(r.error.code, 'stock_expired');
+  assert.match(r.error.detail, /MILK \(100 TIN, 2026-10-24\)/);
+  // the date was typed wrong: corrected on every receipt with that date, and the item goes out
+  assert.equal(a.g.api('stock.fixExpiry', { item_id: 'I0001', from: '2026-10-24', to: '2099-02-01' }, a.tok).ok, true);
+  assert.deepEqual(a.boot().batches.I0001, [['2099-01-01', 1], ['2099-02-01', 100]]);
+  assert.equal(issue(a.g, a.tok, 'x2').ok, true);
+  // or it is thrown away: one disposal of what expired, the rest goes out
+  const b = env(101);
+  b.g.run("Repo.update('Movements', 'movement_id', 'M000002', { expiry: '2099-01-01' }); Repo.reset();");
+  const d = b.g.api('stock.disposeExpired', { item_id: 'I0001', expiry: '2026-10-24', client_id: 'd1' }, b.tok);
+  assert.equal(d.ok, true, JSON.stringify(d));
+  assert.equal(b.g.api('stock.disposeExpired', { item_id: 'I0001', expiry: '2026-10-24', client_id: 'd1' }, b.tok).error.code, 'nothing_to_save');
+  const disp = b.g.rows('Movements').filter((m) => m.kind === 'DISPOSAL');
+  assert.deepEqual(disp.map((m) => [m.qty, m.purpose]), [[-100, 'Expired 2026-10-24']]);
+  assert.deepEqual(b.boot().batches.I0001, [['2099-01-01', 1]]);
+  assert.equal(issue(b.g, b.tok, 'x3').ok, true);
+});

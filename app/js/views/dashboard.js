@@ -108,10 +108,33 @@ export async function render(root) {
   const alertTitle = h('h2', '');
   const alertHead = h('thead');
   const alertBody = h('tbody');
-  const alerts = h('div.card', h('div.card-head', alertTitle),
+  const alertNote = h('p.exp-note', { hidden: true });
+  const alerts = h('div.card', h('div.card-head', alertTitle), alertNote,
     h('div.table-wrap', h('table', alertHead, alertBody)));
+  // expired stock is not handed out: the storekeeper corrects a date typed wrong, or records the disposal
+  const canFix = Data.can('stock.fixExpiry'), canDispose = Data.can('stock.disposeExpired');
+  async function fixExpiry(r) {
+    const inp = h('input.input', { type: 'date', value: r.expiry });
+    const to = await dialog((close) => [h('h3', t('exp_fix_title')), h('p', h('bdi', Data.nameOf(r.item)), ' · ', Data.fmtStore(r.item, r.qty, fmtNum)),
+      h('p.muted', t('exp_fix_help', { d: fmtDate(r.expiry) })), h('label.field', h('span', t('expiry')), inp),
+      h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
+        h('button.btn', { type: 'button', onclick: () => (inp.value && inp.value !== r.expiry ? close(inp.value) : flash(inp)) }, t('save')))]);
+    if (!to) return;
+    try { await call('stock.fixExpiry', { item_id: r.item.item_id, from: r.expiry, to }); toast(t('saved'), 'ok'); await Data.refresh(); refill(); }
+    catch (e) { toast(errText(e), 'err'); }
+  }
+  async function disposeExpired(r) {
+    const ok = await dialog((close) => [h('h3', t('exp_dispose_title')), h('p', h('bdi', Data.nameOf(r.item)), ' · ', Data.fmtStore(r.item, r.qty, fmtNum), ' · ', fmtDate(r.expiry)),
+      h('p.err-text', t('exp_dispose_help')),
+      h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
+        h('button.btn.danger', { type: 'button', onclick: () => close(true) }, t('exp_dispose_go')))]);
+    if (!ok) return;
+    try { await call('stock.disposeExpired', { item_id: r.item.item_id, expiry: r.expiry, client_id: 'expdisp-' + r.item.item_id + '-' + r.expiry + '-' + Data.todayIso() }); toast(t('saved'), 'ok'); await Data.refresh(); refill(); }
+    catch (e) { toast(errText(e), 'err'); }
+  }
   function showAlerts(tab) {
     alertTitle.textContent = t(tab === 'low' ? 'kpi_low' : 'kpi_exp');
+    alertNote.hidden = true;
     if (tab === 'low') {
       alertHead.replaceChildren(h('tr', h('th', t('item')), h('th', t('available')), h('th', t('min_stock'))));
       const rows = Data.lowStock().filter((r) => inStore(r.item));
@@ -121,9 +144,14 @@ export async function render(root) {
     } else {
       alertHead.replaceChildren(h('tr', h('th', t('item')), h('th', t('balance')), h('th', t('expiry'))));
       const rows = Data.expiring(30).filter((r) => inStore(r.item));
-      alertBody.replaceChildren(...(rows.length ? rows.map((r) => h('tr',
+      alertNote.hidden = !rows.some((r) => r.left < 0);
+      alertNote.textContent = '⚠ ' + t('exp_held_note');
+      alertBody.replaceChildren(...(rows.length ? rows.map((r) => h('tr', { class: r.left < 0 ? 'exp-row' : '' },
         h('td.wrap', h('bdi', Data.nameOf(r.item)), ' ', storePill(Data.storeOf(r.item))), h('td.num', Data.fmtStore(r.item, r.qty, fmtNum)),
-        h('td', fmtDate(r.expiry), ' ', h('span', { class: 'pill ' + (r.left < 0 ? 'low' : 'soon') }, r.left < 0 ? t('expired') : t('days_left', { n: r.left })))))
+        h('td', fmtDate(r.expiry), ' ', h('span', { class: 'pill ' + (r.left < 0 ? 'low' : 'soon') }, r.left < 0 ? t('expired') : t('days_left', { n: r.left })),
+          r.left < 0 && (canFix || canDispose) ? h('span.exp-acts',
+            canFix ? h('button.btn.secondary.small', { type: 'button', onclick: () => fixExpiry(r) }, t('exp_fix')) : '',
+            canDispose ? h('button.btn.danger.small', { type: 'button', onclick: () => disposeExpired(r) }, t('exp_dispose')) : '') : '')))
         : [h('tr', h('td.empty', { colspan: 3 }, t('no_exp')))]));
     }
   }

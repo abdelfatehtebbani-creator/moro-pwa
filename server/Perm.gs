@@ -90,7 +90,8 @@ var CAPS = (function () {
     // the day's orders of every shop added up item by item: requested, approved, issued, loaded, received
     'dash.dayorders':    ['nav.dashboard', 'orders.daySum', 'dash.dayorders'],
     'receive.view':      ['nav.receive'],
-    'receive.save':      ['nav.receive', 'movements.save', 'kind.RECEIPT', 'items.complete', 'lpo.closeReceipt'],
+    // who receives corrects an expiry date typed wrong (the expired stock on the dashboard)
+    'receive.save':      ['nav.receive', 'movements.save', 'kind.RECEIPT', 'items.complete', 'lpo.closeReceipt', 'stock.fixExpiry'],
     'receive.return':    ['nav.receive', 'movements.save', 'kind.SUPPLIER_RETURN'],
     'receive.edit_own':  ['movements.update', 'edit_own.receive'],
     'receive.edit_all':  ['movements.update', 'edit_own.receive', 'edit_all.receive'],
@@ -99,7 +100,7 @@ var CAPS = (function () {
     'issue.post':        ['nav.issue', 'movements.save', 'kind.ISSUE', 'items.complete'],
     // who takes returns back into a store also confirms the shops' returns sent back to it
     'issue.dept_return': ['nav.issue', 'movements.save', 'kind.DEPT_RETURN', 'nav.returns', 'returns.list', 'returns.receive'],
-    'issue.disposal':    ['nav.issue', 'movements.save', 'kind.DISPOSAL'],
+    'issue.disposal':    ['nav.issue', 'movements.save', 'kind.DISPOSAL', 'stock.disposeExpired'],
     'shop.view':         ['nav.shoporders', 'shop.list'],
     // every department's lines (and the stores', to see): records for the departments (the production manager)
     'shop.depts':        ['nav.shoporders', 'shop.list', 'shop.depts', 'shop.hand', 'shop.unavailable', 'kind.ISSUE'],

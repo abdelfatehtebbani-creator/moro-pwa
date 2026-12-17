@@ -163,7 +163,7 @@ var Movements = {
     return withLock(function () {
       var known = {};
       Repo.all('Movements').forEach(function (r) { if (r.client_id) known[r.client_id] = r; });
-      var rows = [], out = [], deltas = {}, expiries = {}, slip = {};
+      var rows = [], out = [], deltas = {}, expiries = {}, slip = {}, expired = null;
       list.forEach(function (src) {
         if (src.client_id && known[src.client_id]) {
           var k = known[src.client_id];
@@ -190,6 +190,8 @@ var Movements = {
           m.doc_no = slip[sk];
         }
         Util.require(m.kind !== 'ISSUE' || m.doc_no, 'doc_required');
+        // expired stock is not handed out: the storekeeper corrects the date or records the disposal first
+        if (m.kind === 'ISSUE') Batches.requireFresh([m.item_id], expired || (expired = Batches.expired()));
         // an issue typed in «Issue goods» (not a request, not a shop order): only to whom direct issuing is open
         if (m.kind === 'ISSUE' && !storeOp) Util.require(Masters.issueDirectOk(Repo.find('Parties', 'party_id', m.party_id)), 'issue_direct_closed', (Repo.find('Parties', 'party_id', m.party_id) || {}).name);
         m.movement_id = Movements.nextId();
