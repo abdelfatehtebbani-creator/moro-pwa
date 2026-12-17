@@ -6,7 +6,9 @@ const { createGas } = require('./helpers/gas');
 
 test('server reports: the tick decides; stock value at the last purchase price; Arabic words', () => {
   const g = createGas();
-  g.seed('Items', [{ item_id: 'I0001', name: 'SUGAR', name_ar: 'سكر', category: 'Food', unit: 'KG', min_stock: 0, active: true, store: 'DRY' }]);
+  g.seed('Items', [{ item_id: 'I0001', name: 'SUGAR', name_ar: 'سكر', category: 'Food', unit: 'KG', min_stock: 0, active: true, store: 'DRY' },
+    { item_id: 'I0002', name: 'SALT', category: 'Food', unit: 'KG', min_stock: 0, active: true, store: 'DRY' },
+    { item_id: 'I0003', name: 'OLD', category: 'Food', unit: 'KG', min_stock: 0, active: false, store: 'DRY' }]);
   g.seed('Parties', [{ party_id: 'P001', name: 'Supplier A', kind: 'supplier', active: true }]);
   g.api('auth.setup', { username: 'admin', display_name: 'Admin', pin: '1234' });
   const admin = g.api('auth.login', { username: 'admin', pin: '1234' }).data.token;
@@ -19,6 +21,10 @@ test('server reports: the tick decides; stock value at the last purchase price; 
   const row = v.rows.find((r) => r[2] === 'SUGAR');
   assert.ok(row, JSON.stringify(v.rows));
   assert.deepEqual([row[1], row[3], row[5], row[6]], ['I0001', 10, 5, 50]);
+  // zero balances: left out, unless asked for (every active item)
+  const ids = (d) => d.rows.map((r) => r[1]).filter(Boolean);
+  const nz = ids(v), all = ids(g.api('report.build', { id: 'valuation', zero: true }, admin).data);
+  assert.deepEqual([nz, all.sort()], [['I0001'], ['I0001', 'I0002']], 'an inactive item with nothing left stays out');
   const ar = g.api('report.build', { id: 'valuation', lang: 'ar' }, admin).data;
   assert.ok(ar.title.startsWith('قيمة المخزون في'));
   assert.ok(ar.rows.some((r) => r[2] === 'سكر'));

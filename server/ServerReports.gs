@@ -78,13 +78,13 @@ var SRep = {
       var it = c.items[id];
       if (!c.inStores(id)) return;
       var q = SRep.r6((c.bal[id] || 0) - (after[id] || 0));
-      if (!q) return;
+      if (!q && !(p.zero === true && it.active === true)) return;
       var u = cost[id];
       var v = u === undefined ? '' : SRep.money(q * u);
       var st = SREP_STORES[c.storeOf(it)];
       if (v !== '') by[st] = SRep.money((by[st] || 0) + v);
       var r = c.ru(id, q);
-      rows.push([st, id, c.name(id), r[0], r[1], u === undefined || !r[0] ? '' : SRep.money(v / r[0]), v]);
+      rows.push([st, id, c.name(id), r[0], r[1], u === undefined ? '' : !r[0] ? SRep.money(u / (c.ru(id, 1)[0] || 1)) : SRep.money(v / r[0]), v]);
     });
     rows.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])); });
     var sts = Object.keys(by).sort();

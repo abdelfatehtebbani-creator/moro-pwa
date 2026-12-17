@@ -243,6 +243,9 @@ tr.req-none .pill.low { margin-inline-start: 6px; background: var(--danger); col
 .empty { color: var(--muted); text-align: center; padding: 24px 8px; }
 .search { display: flex; gap: 10px; align-items: center; }
 .search .input { flex: 1; }
+.item-counts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 4px; font-size: .92em; color: var(--muted, #666); }
+.item-counts b { color: var(--text, inherit); }
+.item-counts .item-count:last-child { font-weight: 600; }
 
 .toast { position: fixed; inset-inline: 16px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); margin-inline: auto; max-width: 460px; background: var(--navy); color: #fff; border-radius: var(--radius); padding: 11px 16px; text-align: center; z-index: 50; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 .toast.err { background: var(--danger); }
