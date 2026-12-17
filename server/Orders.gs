@@ -644,6 +644,11 @@ var Orders = {
         Branches.tell(shop, session, ['نوبة أُغلقت دون مبلغ', party.name + ': ' + taken.display_name + ' لم يُنهِ نوبته'], ['A shift closed without its amount', party.name + ': ' + taken.display_name + ' did not end the shift']);
       }
       Repo.update('Users', 'user_id', session.user_id, { shop: shop });
+      // one open shift per cashier: chosen twice (a double press, the shop chosen again) it stays the same shift;
+      // one left open in another shop is closed without its amount (the accountant writes what was received)
+      var mine = Repo.all('Shifts').filter(function (s) { return s.user_id === session.user_id && !s.closed_at; });
+      if (mine.some(function (s) { return s.shop_party_id === shop; })) return { shop: shop, version: Version.bump() };
+      mine.forEach(function (s) { Repo.update('Shifts', 'shift_id', s.shift_id, { closed_at: now, amount: '', note: 'Left open: closed when the cashier opened a shift in another shop', closed_by: session.user_id }); });
       Repo.append('Shifts', [{ shift_id: 'SH' + Util.pad(Settings.next('seq_shift', 0), 5), user_id: session.user_id, shop_party_id: shop,
         opened_at: Util.nowIso(), closed_at: '', amount: '', note: '', closed_by: '', client_id: '' }]);
       Audit.log(session.user_id, 'shift_open', 'Users', session.user_id, null, { shop: shop });

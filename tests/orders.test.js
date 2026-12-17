@@ -251,6 +251,18 @@ test('cashier shift: the cashier chooses the shop they work in; another cashier 
   assert.equal(g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.cash2).data.order.shop_party_id, 'P002');
 });
 
+test('one open shift per cashier: a double press keeps one shift; ending it leaves none open', () => {
+  const { g, tok, user } = env();
+  user('cash2', 'cashier');
+  g.api('orders.shiftEnd', { amount: 0 }, tok.cashier);
+  assert.equal(g.api('orders.shift', { shop: 'P002' }, tok.cash2).ok, true);
+  assert.equal(g.api('orders.shift', { shop: 'P002' }, tok.cash2).ok, true);
+  const mine = () => g.rows('Shifts').filter((s) => s.user_id === g.rows('Users').find((u) => u.username === 'cash2').user_id);
+  assert.equal(mine().length, 1);
+  assert.equal(g.api('orders.shiftEnd', { amount: 50 }, tok.cash2).ok, true);
+  assert.deepEqual(mine().map((s) => [Boolean(s.closed_at), s.amount]), [[true, 50]]);
+});
+
 test('distribution accepts what was handed and closes the rest: the order goes on to the trips; nothing handed: closed', () => {
   const { g, tok } = env();
   const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 4 }, { item_id: 'I0002', qty: 2 }], send: true }, tok.cashier).data.order;
