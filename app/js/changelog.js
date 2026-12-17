@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.424', date: '2026-12-17',
+    ar: { news: ['محل سلوى حين يطلب أصناف إنتاج سلوى: طلبية عادية تمر بمسؤول التوزيع، لا طلبية سلوى منفصلة.'] },
+    en: { news: ['Salwa ordering Salwa Production items: an ordinary order through distribution, not a separate Salwa order.'] } },
   { v: '0.9.423', date: '2026-12-17',
     ar: { news: ['نوبة واحدة مفتوحة لكل كاشير: الضغط مرتين على اختيار المحل لا يفتح نوبتين بعد الآن.'] },
     en: { news: ['One open shift per cashier: choosing the shop twice no longer opens two shifts.'] } },

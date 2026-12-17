@@ -243,6 +243,8 @@ var Orders = {
       var it = x.item_id ? Repo.find('Items', 'item_id', x.item_id) : null;
       var d = it && it.dept ? Repo.find('Parties', 'party_id', it.dept) : null;
       var s = d && d.at_shop && d.active === true ? String(d.at_shop) : '';
+      // the shop where the department works (Salwa) ordering its products: an order like any other, through distribution
+      if (s === String(o.shop_party_id)) s = '';
       if (!at[s]) { at[s] = []; if (s) places.push(s); }
       at[s].push(x);
     });

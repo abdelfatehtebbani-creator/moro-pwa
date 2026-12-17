@@ -812,6 +812,15 @@ test('a department that works in a shop (Salwa): set by the admin; never a depar
   assert.equal(g.rows('Parties').find((x) => x.party_id === 'P001').at_shop, '');
 });
 
+test('Salwa ordering its own products: no order of its own, the lines go through distribution like any other', () => {
+  const { g, tok, user } = env();
+  g.api('parties.save', { party_id: 'P001', name: 'Baklava section', at_shop: 'P002' }, tok.admin);
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }, { item_id: 'I0002', qty: 2 }], send: true }, tok.cashier).data.order;
+  assert.equal(o.shop_party_id, 'P002');
+  assert.deepEqual([o.lines.map((l) => l.item_id), o.made_at || '', o.status], [['I0001', 'I0002'], '', 'sent']);
+  assert.equal(g.rows('Orders').filter((x) => x.parent_id === o.order_id).length, 0);
+});
+
 test('the Salwa branch manager also heads its production: records and hands its products only, never the stores lines', () => {
   const { g, tok, user } = env();
   g.api('parties.save', { party_id: 'P001', name: 'Baklava section', at_shop: 'P003' }, tok.admin);
