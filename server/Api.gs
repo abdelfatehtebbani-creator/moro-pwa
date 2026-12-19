@@ -272,6 +272,7 @@ var ROUTES = {
   'shortfall.list':   function (s, p) { return Shortfalls.list(s, p); },
   'shortfall.buy':    function (s, p) { return Shortfalls.buy(s, p); },
   'shortfall.fail':   function (s, p) { return Shortfalls.fail(s, p); },
+  'shortfall.suggest': function (s, p) { return Shortfalls.suggest(s, p); },
   'shop.return':      function (s, p) { return Shop.returnLine(s, p); },
   'special.list':     function (s, p) { return Shop.listSpecial(s, p); },
   'special.decide':   function (s, p) { return Shop.decideSpecial(s, p); }

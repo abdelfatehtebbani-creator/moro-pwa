@@ -59,7 +59,7 @@ export async function render(root) {
       const got = tab === 'special'
         ? await Promise.all([call('special.list', { status: 'pending' }), call('shop.list', { status: 'open', native: true })]).then(([reqs, open]) => ({ reqs, open }))
         : tab === 'shortage' && Data.can('shortfall.list')
-          ? await Promise.all([call('shop.list', { status: tab, native: true }), call('shortfall.list', { status: sfView })]).then(([lines, sf]) => ({ lines, sf }))
+          ? await Promise.all([call('shortfall.list', { status: sfView }), call('shortfall.suggest', {})]).then(([sf, sug]) => ({ sf, sug }))
           : { lines: await call('shop.list', { status: tab, native: true }) };
       if (key !== keyOf()) return;
       last[key] = got;
@@ -115,7 +115,21 @@ export async function render(root) {
           : h('small.muted', s.note ? s.note + ' · ' : '', fmtDate(String(s.closed_at).slice(0, 10)), s.closed_by_name ? ' · ' + s.closed_by_name : '')));
       parts.push(h('h3', t('sf_title')), h('small.muted', t('sf_help')), sub,
         ...(cards.length ? cards : [h('p.empty', sfView === 'open' ? t('sf_none') : t('no_rows'))]),
-        h('h3', t('sf_watch')));
+        h('h3', t('sf_suggest_title')));
+    }
+    // purchasing: the store items that move and will soon run out (not every item at zero: nobody may need it)
+    if (got.sug) {
+      const rows = got.sug.rows || [];
+      const qs = (x, n) => { const s0 = itemSu(x); return fmtNum(r6((Number(n) || 0) / s0.f)) + ' ' + s0.u; };
+      body.replaceChildren(...parts, h('small.muted', t('sf_watch_help', { d: got.sug.days, c: got.sug.cover, a: got.sug.ahead })),
+        rows.length ? h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('balance')), h('th', t('sf_used', { d: got.sug.days })),
+          h('th', t('sf_cover')), h('th', t('sf_orders')), h('th', t('sf_suggest')))),
+          h('tbody', rows.map((x) => h('tr', h('td.wrap', h('bdi', Data.nameOf(itemOf(x.item_id))), ' ', storePill(x.store)),
+            h('td.num', { class: x.free <= 0 ? 'qty-neg' : '' }, qs(x, x.free)), h('td.num', qs(x, x.used)),
+            h('td.num', { class: x.cover < 3 ? 'qty-neg' : '' }, String(x.cover)), h('td.num', x.orders ? String(x.orders) : '—'),
+            h('td.num', h('b', qs(x, x.suggest)), x.waiting ? h('small.muted', ' (' + t('sf_waiting') + ' ' + qs(x, x.waiting) + ')') : ''))))))
+          : h('p.empty', t('no_rows')));
+      return;
     }
     const lines = got.lines || [];
     if (!lines.length) { body.replaceChildren(...parts, h('p.empty', t('no_rows'))); return; }
@@ -272,22 +286,32 @@ export async function render(root) {
       const total = h('b.num', '');
       const upd = () => { total.textContent = qty.value !== '' && price.value !== '' ? fmtNum(Math.round(Number(qty.value) * Number(price.value) * 100) / 100) + ' QR' : ''; };
       [qty, price].forEach((x) => x.addEventListener('input', upd));
+      // bought now from a supplier (in and out together), or bought earlier into the store (handed from its stock)
+      let source = 'bought';
+      const free = Math.max(0, Data.qty(s.item_id));
+      const boughtBox = h('div');
+      const srcBar = h('div.tabs', ['bought', 'stock'].map((k) => h('button', { type: 'button', class: k === source ? 'on' : '', onclick: (e) => {
+        source = k; [...srcBar.children].forEach((b) => b.classList.toggle('on', b === e.currentTarget)); boughtBox.hidden = k !== 'bought';
+      } }, k === 'bought' ? t('sf_src_bought') : t('sf_src_stock') + ' (' + fmtNum(r6(free / su.f)) + ' ' + su.u + ')')));
       const ok = () => {
-        if (!sup.value) return flash(sup.input);
         const base = r6((Number(qty.value) || 0) * sw.factor());
         if (!(base > 0) || base > s.left + 1e-6) return flash(qty);
+        if (source === 'stock') return close({ source, qty: Number(qty.value), unit: unitNow(), date: date.value || Data.todayIso() });
+        if (!sup.value) return flash(sup.input);
         if (price.value === '' || Number(price.value) < 0) return flash(price);
         if (exp && !exp.value) return flash(exp);
         close({ party_id: sup.value, qty: Number(qty.value), unit: unitNow(), price: Number(price.value), doc_no: inv.value.trim(),
           expiry: exp ? exp.value : '', date: date.value || Data.todayIso() });
       };
       const childNo = 'P-' + s.order_no;
+      boughtBox.append(field(t('supplier'), sup, { wide: true }), field(t('price') + ' / ' + t('unit'), price), h('p', t('amount'), ': ', total),
+        exp ? field(t('expiry'), exp) : '', field(t('sf_invoice_opt'), inv));
       return [h('h3', t('sf_buy'), ': ', h('bdi', Data.nameOf(it))),
         h('p', h('bdi', shopName(s.shop_party_id)), ' · ', t('sf_from'), ' ', s.order_no, ' · ', t('sf_left'), ': ', h('b', fmtNum(r6(s.left / su0.f)) + ' ' + su0.u)),
-        h('small.muted', t('sf_buy_help', { n: childNo })),
-        field(t('supplier'), sup, { wide: true }), field(t('qty'), qty), sw.el ? field(t('unit'), sw.el) : '',
-        field(t('price') + ' / ' + t('unit'), price), h('p', t('amount'), ': ', total),
-        exp ? field(t('expiry'), exp) : '', field(t('sf_invoice_opt'), inv), field(t('date'), date),
+        h('small.muted', t('sf_buy_help', { n: childNo })), srcBar,
+        field(t('qty'), qty), sw.el ? field(t('unit'), sw.el) : '',
+        boughtBox,
+        field(t('date'), date),
         h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('save')))];
     });
     if (!res) return;

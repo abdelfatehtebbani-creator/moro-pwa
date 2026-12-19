@@ -350,6 +350,7 @@ var Shop = {
         Repo.update('ShopOrderLines', 'line_id', l.line_id, { item_id: it.item_id, unit: it.unit, qty: q, description: '', dept: '',
           reserved_qty: 0, note: 'Special order: ' + l.description + (l.deadline ? ' – ' + l.deadline : ''), updated_at: now });
         Shop.rebalance([it.item_id]);
+        Shortfalls.split(session, o.order_id);
         Shop.notifyNew(o, [{ item_id: it.item_id }]);
       } else if (p.choice === 'buy') {
         var pr = Util.num(p.price);

@@ -570,6 +570,47 @@ export async function render(root, name) {
     setTimeout(() => loadList(true), 0);
   };
   const onOutbox = () => { if (!listBox.hidden) loadList(true); };
+  // lines distribution adds to a sent order before approving it (asked by phone…), kept until the approval is sent
+  const pendingAdd = new Map();
+
+  /** One line to add before approval: an item of MORO, or a new product (bought by purchasing). */
+  async function addBefore(o) {
+    const res = await dialog((close) => {
+      let mode = 'item';
+      const pick = combo({ id: 'ab-item', placeholder: t('lookup_hint'),
+        options: () => Data.activeItems().filter((i) => !o.lines.some((l) => l.item_id === i.item_id) && !(pendingAdd.get(o.order_id) || []).some((a) => a.item_id === i.item_id))
+          .map((i) => ({ value: i.item_id, label: Data.nameOf(i), alt: i.name, hint: su(i).u })) });
+      const desc = trackFilled(h('input.input#ab-desc', { placeholder: t('add_new_desc') }));
+      const unit = trackFilled(h('input.input.small#ab-unit', { value: 'PC' }));
+      const price = trackFilled(h('input.input.num.small#ab-price', { type: 'number', step: 'any', min: 0, placeholder: t('price_estimate') }));
+      const q = trackFilled(h('input.input.num#ab-qty', { type: 'number', step: 'any', min: 0, inputmode: 'decimal' }));
+      const uBox = h('span');
+      let sw = null;
+      pick.input.addEventListener('change', () => { const it = Data.items.get(pick.value); sw = it ? unitSwitch(it, q, su(it).u) : null; uBox.replaceChildren(sw && sw.el ? sw.el : it ? h('small', su(it).u) : ''); });
+      const known = h('div', field(t('item'), pick, { wide: true }));
+      const fresh = h('div', { hidden: true }, field(t('add_new_desc'), desc, { wide: true }), field(t('unit'), unit), field(t('price_estimate'), price), h('small.muted', t('add_new_help')));
+      const modes = h('div.tabs', ['item', 'new'].map((k) => h('button', { type: 'button', class: k === mode ? 'on' : '', onclick: (e) => {
+        mode = k; [...modes.children].forEach((b) => b.classList.toggle('on', b === e.currentTarget)); known.hidden = k !== 'item'; fresh.hidden = k !== 'new';
+      } }, t(k === 'item' ? 'add_known' : 'add_new'))));
+      const ok = () => {
+        if (!(Number(q.value) > 0)) return flash(q);
+        if (mode === 'item') {
+          if (!pick.value) return flash(pick.input);
+          const it = Data.items.get(pick.value);
+          return close({ item_id: pick.value, qty: r6(Number(q.value) * (sw ? sw.factor() : su(it).f)), unit: sw && sw.el ? sw.el.value : '', show: Number(q.value) + ' ' + (sw && sw.el ? sw.el.value : su(it).u) });
+        }
+        if (!desc.value.trim()) return flash(desc);
+        close({ description: desc.value.trim(), qty: Number(q.value), unit: unit.value.trim().toUpperCase() || 'PC', price: price.value === '' ? '' : Number(price.value),
+          show: Number(q.value) + ' ' + (unit.value.trim().toUpperCase() || 'PC') });
+      };
+      return [h('h3', t('add_before'), ' · ', o.order_no, ' · ', h('bdi', shopName(o.shop_party_id))), modes, known, fresh,
+        h('div.field', h('label', { for: 'ab-qty' }, t('qty')), h('span.qty-unit', q, uBox)),
+        h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, '+ ' + t('add_before')))];
+    });
+    if (!res) return false;
+    pendingAdd.set(o.order_id, (pendingAdd.get(o.order_id) || []).concat([res]));
+    return true;
+  }
   window.addEventListener('moro:outbox', onOutbox);
 
   /** The change of an approved order (distribution): each item line's quantity in its store unit, and items to add. */
@@ -682,8 +723,13 @@ export async function render(root, name) {
         // less in red ▼, more in blue ▲
         mk(l, l.approved_qty, sq), mk(l, l.issued_qty || l.handed_qty ? (l.issued_qty || l.handed_qty) : '', sq),
         mk(l, (l.issued_qty || 0) !== (l.handed_qty || 0) ? l.handed_qty : '', sq),
-        h('td', state, l.reason ? h('small.muted', ' ' + l.reason) : ''), h('td', inp ? h('span.qty-unit', inp, sw && sw.el ? sw.el : '') : recv || (route && route.sel) || received));
+        h('td', state, l.reason && l.reason !== 'عند المشتريات' ? h('small.muted', ' ' + l.reason) : '', l.purchase_qty > 0 ? h('small.pill.soon', ' ' + t('with_purchasing') + ' ' + sq(l.purchase_qty)) : ''), h('td', inp ? h('span.qty-unit', inp, sw && sw.el ? sw.el : '') : recv || (route && route.sel) || received));
     });
+    if (approving) (pendingAdd.get(o.order_id) || []).forEach((a, i) => rows.push(h('tr.added-before',
+      h('td.wrap', a.item_id ? h('bdi', Data.nameOf(Data.items.get(a.item_id) || { name: a.item_id })) : h('span', h('span.pill.soon', t('route_purchase')), ' ', h('bdi', a.description)),
+        h('small.pill.soon', ' ' + t('added_by_dist'))),
+      h('td.num', a.show), h('td'), h('td'), h('td'), h('td'),
+      h('td', h('button.link', { type: 'button', onclick: (e) => { const card0 = e.currentTarget.closest('.req-card'); const list = pendingAdd.get(o.order_id) || []; list.splice(i, 1); card0.replaceWith(card(o)); } }, t('delete'))))));
     const actions = h('div.form-actions');
     // distribution changes an approved order before its trip: quantities, and items added
     if (!going && approveMode && Data.can('orders.amend') && ['approved', 'ready'].includes(o.status) && o.kind !== 'special' && !o.made_at) {
@@ -735,9 +781,11 @@ export async function render(root, name) {
             if (choice === 'merge') { mergeInto(o); return; }
           }
           btn.disabled = true;
-          try { await act('orders.approve', { order_id: o.order_id, lines: ls }); toast(t('order_approved'), 'ok'); }
+          const add = (pendingAdd.get(o.order_id) || []).map((a) => (a.item_id ? { item_id: a.item_id, qty: a.qty, unit: a.unit } : { description: a.description, qty: a.qty, unit: a.unit, price: a.price }));
+          try { await act('orders.approve', Object.assign({ order_id: o.order_id, lines: ls }, add.length ? { add } : {})); pendingAdd.delete(o.order_id); toast(t('order_approved'), 'ok'); }
           catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
         } }, t('order_approve')),
+        h('button.btn.secondary', { type: 'button', onclick: async (e) => { const c0 = e.currentTarget.closest('.req-card'); if (await addBefore(o)) c0.replaceWith(card(o)); } }, '+ ' + t('add_before')),
         rejectBtn());
       // another normal order of this shop for the same day waits too: one order, one invoice
       if (mergeable(o) && (sentGroups[groupKey(o)] || []).length > 1) {
