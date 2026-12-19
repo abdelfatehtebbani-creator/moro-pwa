@@ -71,7 +71,7 @@ var Orders = {
       var s = shop[o.order_id + '-' + x.line_no];
       var direct = !!(s && s.direct === true);
       return { line_no: Number(x.line_no), item_id: x.item_id, qty: Number(x.qty), unit: x.unit, approved_qty: x.approved_qty === '' ? '' : Number(x.approved_qty),
-        status: s ? s.status : x.status, handed_qty: s ? Util.round((Number(s.handed_qty) || 0) - (Number(s.returned_qty) || 0)) : 0,
+        status: s ? s.status : x.status, purchase_qty: s ? Number(s.purchase_qty) || 0 : 0, handed_qty: s ? Util.round((Number(s.handed_qty) || 0) - (Number(s.returned_qty) || 0)) : 0,
         issued_qty: s ? Number(s.handed_qty) || 0 : 0, target_qty: s ? Number(s.qty) : '', reason: s ? s.reason : '',
         received_qty: x.received_qty === '' || x.received_qty === undefined ? '' : Number(x.received_qty), short_reason: x.short_reason || '', short_note: x.short_note || '',
         short_decision: x.short_decision || '', description: x.description || '', price: x.price === '' || x.price === undefined ? '' : Number(x.price),
@@ -299,7 +299,10 @@ var Orders = {
       Util.require(o, 'not_found');
       Util.require(o.status === 'sent', 'order_decided', o.status);
       Util.require(o.kind !== 'special', 'special_needs_route');
-      Orders.decide(session, o, p.lines, {});
+      var depts = Orders.addBeforeApproval(session, o, p.add);
+      Orders.decide(session, o, p.lines, depts);
+      // what the stock cannot give goes to purchasing at once (store items)
+      Shortfalls.split(session, o.order_id);
       Shop.autoHand(session, o.order_id);
       return { order: Orders.view(Repo.find('Orders', 'order_id', o.order_id)), version: Version.bump() };
     });
@@ -376,6 +379,42 @@ var Orders = {
     return item && Packs.factor(item, u) ? u : null;
   },
 
+  /**
+   * Distribution adds lines to a sent order before approving it (asked by phone…): an item of MORO, or a product
+   * MORO does not know (a description, bought by purchasing). Returns the departments of the new described lines.
+   * add: [{item_id, qty, unit}] | [{description, qty, unit, price}]
+   */
+  addBeforeApproval: function (session, o, add) {
+    var depts = {};
+    if (!add || !add.length) return depts;
+    var items = Repo.all('OrderItems').filter(function (x) { return x.order_id === o.order_id; });
+    var next = items.reduce(function (m, x) { return Math.max(m, Number(x.line_no) || 0); }, 0);
+    add.forEach(function (a) {
+      var q = Util.num(a.qty);
+      Util.require(q !== null && q > 0, 'qty_invalid', a.item_id || a.description);
+      if (a.item_id) {
+        var item = Repo.find('Items', 'item_id', a.item_id);
+        Util.require(item && item.active === true, 'item_unknown', a.item_id);
+        var same = items.filter(function (x) { return x.item_id === item.item_id; })[0];
+        Util.require(!same, 'item_in_order', item.name);
+        next++;
+        Repo.append('OrderItems', [{ order_id: o.order_id, line_no: next, item_id: item.item_id, qty: Util.round(q), unit: item.unit, approved_qty: '',
+          status: '', added_by: session.user_id, show_unit: Orders.showUnit(item.item_id, a.unit) || '' }]);
+      } else {
+        var d = Util.clean(a.description);
+        Util.require(d, 'description_required');
+        var pr = Util.num(a.price);
+        next++;
+        Repo.append('OrderItems', [{ order_id: o.order_id, line_no: next, item_id: '', description: d, qty: Util.round(q), unit: Util.clean(a.unit).toUpperCase() || 'PC',
+          approved_qty: '', status: '', price: pr !== null && pr >= 0 ? Util.round(pr) : '', added_by: session.user_id }]);
+        depts[next] = PURCHASE;
+      }
+    });
+    // a line not in lineList keeps its own quantity in decide (an added line: the quantity given here)
+    Audit.log(session.user_id, 'order_add_before_approval', 'Orders', o.order_id, null, { add: add });
+    return depts;
+  },
+
   /** Approves (inside the lock): the quantities, and for a special line its department. */
   decide: function (session, o, lineList, depts) {
       var want = {}, units = {};
@@ -440,7 +479,7 @@ var Orders = {
         var same = items.filter(function (x) { return x.item_id === a.item_id; })[0];
         if (same) {
           var ssl = Repo.find('ShopOrderLines', 'order_item_id', o.order_id + '-' + same.line_no);
-          var base = Number(same.line_no) in want ? want[Number(same.line_no)] : ssl ? Number(ssl.qty) : Number(same.approved_qty === '' ? same.qty : same.approved_qty);
+          var base = Number(same.line_no) in want ? want[Number(same.line_no)] : ssl ? Util.round(Number(ssl.qty) + (Number(ssl.purchase_qty) || 0)) : Number(same.approved_qty === '' ? same.qty : same.approved_qty);
           want[Number(same.line_no)] = Util.round(base + q);
         }
         else added.push({ item_id: String(a.item_id), qty: Util.round(q), unit: a.unit });
@@ -452,8 +491,17 @@ var Orders = {
         q = Util.round(q);
         var oid = o.order_id + '-' + x.line_no;
         var sl = Repo.find('ShopOrderLines', 'order_item_id', oid);
-        var was = sl ? Number(sl.qty) : Number(x.approved_qty === '' ? x.qty : x.approved_qty);
+        // part of the line may be with purchasing (the stock lacked it): the order's quantity is both parts
+        var pq = sl ? Number(sl.purchase_qty) || 0 : 0;
+        var was = sl ? Util.round(Number(sl.qty) + pq) : Number(x.approved_qty === '' ? x.qty : x.approved_qty);
         if (q === was) return;
+        var full = q;
+        if (sl && pq > 0) {
+          // lowered: what purchasing has not bought yet goes down first
+          if (q < was) { Shortfalls.lower(session, sl, was - q); sl = Repo.find('ShopOrderLines', 'line_id', sl.line_id); pq = Number(sl.purchase_qty) || 0; }
+          q = Math.max(0, Util.round(q - pq));
+          was = Number(sl.qty);
+        }
         var issued = sl ? Number(sl.handed_qty) || 0 : 0;
         var handed = sl ? Util.round((Number(sl.handed_qty) || 0) - (Number(sl.returned_qty) || 0)) : 0;
         if (q < handed) {
@@ -498,7 +546,7 @@ var Orders = {
           }
         }
         Repo.updateWhere('OrderItems', function (r) { return r.order_id === o.order_id && Number(r.line_no) === Number(x.line_no); },
-          issued > 0 ? { status: q > 0 ? 'open' : 'removed' } : { approved_qty: q, status: q > 0 ? 'open' : 'removed' });
+          issued > 0 ? { status: full > 0 ? 'open' : 'removed' } : { approved_qty: full, status: full > 0 ? 'open' : 'removed' });
         if (sl) {
           var left = Util.round(q - (Number(sl.handed_qty) || 0) + (Number(sl.returned_qty) || 0));
           var st = left > 0 ? ((Number(sl.handed_qty) || 0) > 0 ? 'partial' : 'open') : (handed > 0 ? 'handed' : 'cancelled');
@@ -522,6 +570,8 @@ var Orders = {
       if (newLines.length) { Shop.addLines(o, newLines, now); Shop.notifyNew(o, newLines); }
       Shop.rebalance(Object.keys(touched));
       Repo.update('Orders', 'order_id', o.order_id, { updated_at: now });
+      // raised or added beyond the free stock: to purchasing
+      Shortfalls.split(session, o.order_id);
       Shop.autoHand(session, o.order_id);
       Audit.log(session.user_id, 'order_amend', 'Orders', o.order_id, null, { changed: changed, added: added });
       if ((changed || newLines.length) && o.created_by && o.created_by !== session.user_id) {

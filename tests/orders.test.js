@@ -480,8 +480,10 @@ test('shortages: a storekeeper sees their own store only, purchasing sees all', 
   tok.store = g.api('auth.login', { username: 'store', pin: '5678' }).data.token;
   const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 50 }, { item_id: 'I0002', qty: 50 }], send: true }, tok.cashier).data.order;
   g.api('orders.approve', { order_id: o.order_id }, tok.dist);
-  assert.deepEqual(g.api('shop.list', { status: 'shortage' }, tok.store).data.map((l) => l.item_id), ['I0001']);
-  assert.deepEqual(g.api('shop.list', { status: 'shortage' }, tok.buyer).data.map((l) => l.item_id).sort(), ['I0001', 'I0002']);
+  // the store item's missing part went to purchasing at approval (the shortfalls); the department's product is still short
+  assert.deepEqual(g.api('shop.list', { status: 'shortage' }, tok.store).data.map((l) => l.item_id), []);
+  assert.deepEqual(g.api('shop.list', { status: 'shortage' }, tok.buyer).data.map((l) => l.item_id).sort(), ['I0002']);
+  assert.deepEqual(g.api('shortfall.list', {}, tok.buyer).data.map((x) => [x.item_id, x.qty]), [['I0001', 40]]);
 });
 
 test('a special product sent to purchasing: from the store, bought at a final price, or not available', () => {
@@ -932,6 +934,7 @@ test('a normal order is for the day after the cashier’s shift began, even when
 test('distribution changes an approved order before the trip: a quantity, an added item; never below what was handed', () => {
   const { g, tok } = env();
   g.seed('Items', [{ item_id: 'I0003', name: 'SUGAR', category: 'Food', unit: 'BAG', min_stock: 0, active: true, store: 'DRY' }]);
+  g.seed('Balances', [{ item_id: 'I0003', qty: 20, unit: 'BAG' }]);   // in stock (what the stock lacks goes to purchasing)
   const o = g.api('orders.save', { client_id: 'am1', lines: [{ item_id: 'I0001', qty: 4 }, { item_id: 'I0002', qty: 3 }], send: true }, tok.cashier).data.order;
   g.api('orders.approve', { order_id: o.order_id }, tok.dist);
   // the cashier may not change it
@@ -1142,6 +1145,7 @@ test('migration 82: who writes orders with their own ticks keeps sending them', 
 test('distribution picks the unit a line is shown in: kept on approval and on amend; the quantity stays in the base unit', () => {
   const { g, tok } = env();
   g.seed('Items', [{ item_id: 'I0003', name: 'SUGAR', category: 'Food', unit: 'PC', pack_units: '1 BOX = 12 PC', min_stock: 0, active: true, store: 'DRY' }]);
+  g.seed('Balances', [{ item_id: 'I0003', qty: 100, unit: 'PC' }]);
   const o = g.api('orders.save', { lines: [{ item_id: 'I0003', qty: 24 }], send: true }, tok.cashier).data.order;
   const a = g.api('orders.approve', { order_id: o.order_id, lines: [{ line_no: 1, qty: 36, unit: 'BOX' }] }, tok.dist);
   assert.equal(a.ok, true, JSON.stringify(a));
