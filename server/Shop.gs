@@ -489,6 +489,8 @@ var Shop = {
       var res = Repo.update('ShopOrderLines', 'line_id', l.line_id, { status: 'unavailable', reserved_qty: 0, reason: reason,
         handed_by: session.user_id, updated_at: Util.nowIso() });
       Audit.log(session.user_id, 'shop_line_unavailable', 'ShopOrderLines', l.line_id, null, { reason: reason });
+      // a store item: what is missing goes on to purchasing (Shortfalls)
+      Shortfalls.fromLine(session, res.after, reason);
       Shop.rebalance([l.item_id]);
       OrderNotify.lines([{ order_id: l.order_id, item_id: l.item_id, short: true }], session);
       return { line: Shop.view(res.after), version: Version.bump() };

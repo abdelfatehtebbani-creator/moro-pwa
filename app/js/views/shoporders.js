@@ -11,6 +11,8 @@ import { photoButton } from '../photos.js';
 import { awake } from '../activity.js';
 
 let tab = 'open';
+let sfView = 'open';       // the shortfalls followed by purchasing: open or closed
+let opened = false;        // the first time: purchasing with only shortfalls waiting opens on them
 let group = '';            // the department or store tab
 let cleanup = null;
 // the last lines of each tab: shown at once when the screen opens, then checked against the server
@@ -23,6 +25,11 @@ export async function render(root) {
   const names = { open: t('shop_open'), shortage: t('shop_shortage'), special: t('special_requests'), done: t('shop_done') };
   const may = { shortage: 'shop.shortage', special: 'special.list' };
   if (may[tab] && !Data.can(may[tab])) tab = 'open';
+  if (!opened) {
+    opened = true;
+    const b = Data.boot || {};
+    if (tab === 'open' && Data.can('shortfall.buy') && Number(b.shortfalls_open) > 0 && !(Number(b.shop_todo) > 0)) tab = 'shortage';
+  }
   Object.keys(names).filter((k) => !may[k] || Data.can(may[k])).forEach((k) =>
     tabs.append(h('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; render(root); } }, names[k])));
   root.replaceChildren(h('div.card', h('div.card-head', h('h2', t('shoporders')), tabs), body));
@@ -36,21 +43,25 @@ export async function render(root) {
     const units = new Map([...body.querySelectorAll('select[data-key]')].map((x) => [x.dataset.key, x.value]));
     const y = window.scrollY;
     if (tab === 'special') drawSpecial(got.reqs, got.open.filter(toBuy));
+    else if (tab === 'shortage') drawShortage(got);
     else drawLines(got.lines.filter((l) => tab !== 'open' || !toBuy(l)));
     body.querySelectorAll('select[data-key]').forEach((x) => { if (units.has(x.dataset.key) && x.value !== units.get(x.dataset.key)) { x.value = units.get(x.dataset.key); x.dispatchEvent(new Event('change')); } });
     body.querySelectorAll('input[data-key]').forEach((x) => { if (typed.has(x.dataset.key)) { x.value = typed.get(x.dataset.key); x.dispatchEvent(new Event('input')); } });
     window.scrollTo(0, y);
   };
   let shown = '';
+  const keyOf = () => (tab === 'shortage' ? 'shortage:' + sfView : tab);
   const load = async (quiet) => {
-    const key = tab;
+    const key = keyOf();
     // what was there last time, at once (the server is asked meanwhile)
     if (quiet !== true) { if (last[key]) { shown = JSON.stringify(last[key]); draw(last[key]); } else body.replaceChildren(h('p.empty', '…')); }
     try {
       const got = tab === 'special'
         ? await Promise.all([call('special.list', { status: 'pending' }), call('shop.list', { status: 'open', native: true })]).then(([reqs, open]) => ({ reqs, open }))
-        : { lines: await call('shop.list', { status: tab, native: true }) };
-      if (key !== tab) return;
+        : tab === 'shortage' && Data.can('shortfall.list')
+          ? await Promise.all([call('shop.list', { status: tab, native: true }), call('shortfall.list', { status: sfView })]).then(([lines, sf]) => ({ lines, sf }))
+          : { lines: await call('shop.list', { status: tab, native: true }) };
+      if (key !== keyOf()) return;
       last[key] = got;
       const now = JSON.stringify(got);
       if (now === shown) return;                 // nothing changed: the screen stays as it is
@@ -78,16 +89,45 @@ export async function render(root) {
   // typed in the store unit, back in the base unit (ref: the base quantity it should match when unchanged)
   const toBase = (l, v, ref) => { const b = r6((Number(v) || 0) * suOf(l).f); return ref !== undefined && Math.abs(b - ref) < 1e-3 ? ref : b; };
 
-  function drawLines(lines) {
-    if (!lines.length) { body.replaceChildren(h('p.empty', t('no_rows'))); return; }
-    if (tab === 'shortage') {
-      body.replaceChildren(h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('store')), h('th', t('shop')),
+  // a shortfall's quantities in the item's store unit (BAG = 25 KG); the server keeps the base unit
+  const itemSu = (s) => { const it = Data.items.get(s.item_id); const f = it && it.store_unit ? Data.factorOf(it, it.store_unit) : null;
+    return f && f !== 1 ? { f, u: String(it.store_unit).toUpperCase() } : { f: 1, u: s.unit || '' }; };
+
+  // purchasing: what the stores could not supply (to buy and bring to the shop, or not found), then what may still run short
+  function drawShortage(got) {
+    const parts = [];
+    if (got.sf) {
+      const sub = h('div.tabs.shop-groups', ['open', 'closed'].map((k) => h('button', { type: 'button', class: k === sfView ? 'on' : '',
+        onclick: () => { sfView = k; shown = ''; load(); } }, t('sf_' + k), k === 'open' && sfView === 'open' ? h('small', ' ' + got.sf.length) : '')));
+      const q = (s, n) => fmtNum(r6((Number(n) || 0) / itemSu(s).f)) + ' ' + itemSu(s).u;
+      // one card per item (reads on a phone as on a computer)
+      const cards = got.sf.map((s) => h('div.req-card',
+        h('div.card-head', h('b', h('bdi', Data.nameOf(itemOf(s.item_id)))), storePill(s.store), h('span', h('bdi', shopName(s.shop_party_id))),
+          h('span.muted.num', s.order_no + ' · ' + fmtDate(String(s.created_at).slice(0, 10)))),
+        h('p', t('missing'), ': ', h('b', q(s, s.qty)), s.bought_qty ? [' · ', t('sf_bought'), ': ', h('b', q(s, s.bought_qty))] : '',
+          sfView === 'open' ? [' · ', t('sf_left'), ': ', h('b.qty-neg', q(s, s.left))]
+            : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : 'low') }, t('sf_st_' + s.status))]),
+        s.buys.length ? h('p.muted', s.buys.map((b) => b.order_no + ': ' + q(s, b.qty)).join(' · ')) : '',
+        s.reason ? h('small.muted', t('reason'), ': ', s.reason) : '',
+        sfView === 'open'
+          ? h('div.form-actions', h('button.btn', { type: 'button', onclick: () => sfBuy(s) }, t('sf_buy')),
+            h('button.btn.secondary', { type: 'button', onclick: () => sfFail(s) }, t('sf_fail')))
+          : h('small.muted', s.note ? s.note + ' · ' : '', fmtDate(String(s.closed_at).slice(0, 10)), s.closed_by_name ? ' · ' + s.closed_by_name : '')));
+      parts.push(h('h3', t('sf_title')), h('small.muted', t('sf_help')), sub,
+        ...(cards.length ? cards : [h('p.empty', sfView === 'open' ? t('sf_none') : t('no_rows'))]),
+        h('h3', t('sf_watch')));
+    }
+    const lines = got.lines || [];
+    if (!lines.length) { body.replaceChildren(...parts, h('p.empty', t('no_rows'))); return; }
+    body.replaceChildren(...parts, h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('store')), h('th', t('shop')),
         h('th', t('order_no')), h('th', t('missing')), h('th', t('balance')))),
         h('tbody', lines.map((l) => h('tr', h('td.wrap', h('bdi', Data.nameOf(itemOf(l.item_id)))), h('td', storePill(l.store)),
           h('td.wrap', h('bdi', shopName(l.shop_party_id))), h('td.num', l.order_no || l.order_id),
           h('td.num.qty-neg', sq(l, l.shortage) + ' ' + suOf(l).u), h('td.num', sq(l, Data.qty(l.item_id)) + ' ' + suOf(l).u)))))));
-      return;
-    }
+  }
+
+  function drawLines(lines) {
+    if (!lines.length) { body.replaceChildren(h('p.empty', t('no_rows'))); return; }
     // a tab per department (final products) and per store, when the lines belong to more than one
     const groupOf = (l) => (l.special ? (l.dept === 'PURCHASE' ? 'p:' : 'd:' + l.dept) : l.store === 'FINAL' && l.dept ? 'd:' + l.dept : 's:' + l.store);
     const groupName = (g) => (g === 'p:' ? t('route_purchase') : g.startsWith('d:') ? ((Data.parties.get(g.slice(2)) || {}).name || g.slice(2)) : t('store_' + g.slice(2)));
@@ -210,6 +250,67 @@ export async function render(root) {
     if (!reason) return;
     try { await call('shop.unavailable', { line_id: l.line_id, reason }); toast(t('saved'), 'ok'); load(); }
     catch (e) { toast(errText(e), 'err'); }
+  }
+
+  // purchasing bought (part of) a shortfall and brought it to the shop: supplier, quantity, price, the supplier's invoice
+  async function sfBuy(s) {
+    const it = Data.items.get(s.item_id) || { name: s.item_id, unit: s.unit };
+    const food = it.category === 'Food';
+    const su0 = itemSu(s);
+    const res = await dialog((close) => {
+      const supplierOpts = () => [...Data.parties.values()].filter((p) => p.kind === 'supplier' && p.active === true)
+        .sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ value: p.party_id, label: p.name }));
+      const sup = combo({ id: 'sf-supplier', options: supplierOpts });
+      const su = itemSu(s);
+      const qty = trackFilled(h('input.input.num#sf-qty', { type: 'number', step: 'any', min: 0, value: r6(s.left / su.f) }));
+      const sw = unitSwitch(it, qty, su.u);
+      const price = trackFilled(h('input.input.num#sf-price', { type: 'number', step: 'any', min: 0 }));
+      const inv = trackFilled(h('input.input#sf-inv'));
+      const exp = food ? trackFilled(h('input.input#sf-exp', { type: 'date' })) : null;
+      const date = h('input.input#sf-date', { type: 'date', value: Data.todayIso(), max: Data.todayIso() });
+      const unitNow = () => (sw.el ? sw.el.value : String(it.unit || '').toUpperCase());
+      const total = h('b.num', '');
+      const upd = () => { total.textContent = qty.value !== '' && price.value !== '' ? fmtNum(Math.round(Number(qty.value) * Number(price.value) * 100) / 100) + ' QR' : ''; };
+      [qty, price].forEach((x) => x.addEventListener('input', upd));
+      const ok = () => {
+        if (!sup.value) return flash(sup.input);
+        const base = r6((Number(qty.value) || 0) * sw.factor());
+        if (!(base > 0) || base > s.left + 1e-6) return flash(qty);
+        if (price.value === '' || Number(price.value) < 0) return flash(price);
+        if (exp && !exp.value) return flash(exp);
+        close({ party_id: sup.value, qty: Number(qty.value), unit: unitNow(), price: Number(price.value), doc_no: inv.value.trim(),
+          expiry: exp ? exp.value : '', date: date.value || Data.todayIso() });
+      };
+      const childNo = 'P-' + s.order_no;
+      return [h('h3', t('sf_buy'), ': ', h('bdi', Data.nameOf(it))),
+        h('p', h('bdi', shopName(s.shop_party_id)), ' · ', t('sf_from'), ' ', s.order_no, ' · ', t('sf_left'), ': ', h('b', fmtNum(r6(s.left / su0.f)) + ' ' + su0.u)),
+        h('small.muted', t('sf_buy_help', { n: childNo })),
+        field(t('supplier'), sup, { wide: true }), field(t('qty'), qty), sw.el ? field(t('unit'), sw.el) : '',
+        field(t('price') + ' / ' + t('unit'), price), h('p', t('amount'), ': ', total),
+        exp ? field(t('expiry'), exp) : '', field(t('sf_invoice_opt'), inv), field(t('date'), date),
+        h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('save')))];
+    });
+    if (!res) return;
+    try {
+      await call('shortfall.buy', Object.assign({ shortfall_id: s.shortfall_id, client_id: newId() }, res));
+      toast(t('sf_bought_ok'), 'ok');
+    } catch (e) { toast(errText(e), 'err'); }
+    shown = ''; load(true);
+  }
+
+  async function sfFail(s) {
+    const reason = await dialog((close) => {
+      const r = trackFilled(h('input.input#sf-why', { placeholder: t('sf_why') }));
+      const ok = () => (r.value.trim() ? close(r.value.trim()) : flash(r));
+      r.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+      return [h('h3', t('sf_fail'), ': ', h('bdi', Data.nameOf(itemOf(s.item_id)))),
+        h('p', h('bdi', shopName(s.shop_party_id)), ' · ', s.order_no, ' · ', t('sf_left'), ': ', fmtNum(r6(s.left / itemSu(s).f)) + ' ' + itemSu(s).u), field(t('sf_why'), r),
+        h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('save')))];
+    });
+    if (!reason) return;
+    try { await call('shortfall.fail', { shortfall_id: s.shortfall_id, reason }); toast(t('saved'), 'ok'); }
+    catch (e) { toast(errText(e), 'err'); }
+    shown = ''; load(true);
   }
 
   async function notSent(l) {
