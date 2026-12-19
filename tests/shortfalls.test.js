@@ -31,7 +31,7 @@ function env() {
   return { g, tok, user, bal };
 }
 
-test('shortfalls: what the stock lacks is copied to purchasing at approval; bought in part and brought to the shop, the rest not found', () => {
+test('shortfalls: what the stock lacks is copied to purchasing at approval; bought (less than missing) and brought to the shop closes it, another not found', () => {
   const { g, tok, bal } = env();
   const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 60 }, { item_id: 'I0002', qty: 2 }, { item_id: 'I0003', qty: 100 }], send: true }, tok.cashier).data.order;
   assert.equal(g.api('orders.approve', { order_id: o.order_id }, tok.dist).ok, true);
@@ -54,17 +54,16 @@ test('shortfalls: what the stock lacks is copied to purchasing at approval; boug
 
   // the checks
   const buy = (extra) => g.api('shortfall.buy', Object.assign({ shortfall_id: sf.shortfall_id, client_id: 'b1', qty: 1, unit: 'BAG', party_id: 'P009', price: 40, expiry: '2099-01-01' }, extra), tok.buyer);
-  assert.equal(buy({ qty: 3 }).error.code, 'qty_too_much', '3 bags = 75 kg, only 50 missing');
   assert.equal(buy({ party_id: 'P002' }).error.code, 'party_not_supplier');
   assert.equal(buy({ price: '' }).error.code, 'price_invalid');
   assert.equal(buy({ expiry: '' }).error.code, 'expiry_required', 'food needs its expiry');
   assert.equal(g.api('shortfall.buy', { shortfall_id: sf.shortfall_id, client_id: 'x', qty: 1, party_id: 'P009', price: 1, expiry: '2099-01-01' }, tok.cashier).error.code, 'forbidden');
 
-  // one bag (25 kg) bought and brought: the stock does not move, a small order is at the shop
+  // one bag (25 kg of the 50 missing) bought and brought: closed all the same; the stock does not move, a small order is at the shop
   const r = buy({});
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(bal('I0001'), 0, 'the 10 kg handed went out; the bought bag came in and went out');
-  assert.deepEqual([r.data.shortfall.bought_qty, r.data.shortfall.left, r.data.shortfall.status], [25, 25, 'open']);
+  assert.deepEqual([r.data.shortfall.bought_qty, r.data.shortfall.left, r.data.shortfall.status], [25, 25, 'done']);
   assert.equal(r.data.order.order_no, 'P-' + o.order_no);
   assert.equal(r.data.order.status, 'delivered');
   assert.equal(buy({}).data.duplicate, true, 'the same press twice: once');
@@ -79,11 +78,7 @@ test('shortfalls: what the stock lacks is copied to purchasing at approval; boug
   assert.equal(inv.ok, true, JSON.stringify(inv));
   assert.equal(Number(inv.data.invoice.items[0].amount), 40);
 
-  // the rest of the flour bought too: closed; its own number
-  const r2 = g.api('shortfall.buy', { shortfall_id: sf.shortfall_id, client_id: 'b2', qty: 25, unit: 'KG', party_id: 'P009', price: 2, expiry: '2099-01-01', doc_no: 'INV-7' }, tok.buyer);
-  assert.equal(r2.ok, true, JSON.stringify(r2));
-  assert.deepEqual([r2.data.shortfall.status, r2.data.order.order_no], ['done', 'P2-' + o.order_no]);
-  assert.equal(g.rows('Movements').find((m) => m.client_id === 'b2-in').doc_no, 'INV-7');
+  // closed: nothing more to buy on it (the shop got less than it lacked, nothing follows)
   assert.equal(g.api('shortfall.buy', { shortfall_id: sf.shortfall_id, client_id: 'b3', qty: 1, party_id: 'P009', price: 2, expiry: '2099-01-01' }, tok.buyer).error.code, 'shortfall_closed');
 
   // the napkins cannot be found: closed with a reason
@@ -93,7 +88,7 @@ test('shortfalls: what the stock lacks is copied to purchasing at approval; boug
   assert.equal(g.api('shortfall.list', {}, tok.buyer).data.length, 0);
   const closed = g.api('shortfall.list', { status: 'closed' }, tok.buyer).data;
   assert.deepEqual(closed.map((s) => s.status).sort(), ['done', 'failed']);
-  assert.equal(closed.find((s) => s.status === 'done').buys.length, 2);
+  assert.equal(closed.find((s) => s.status === 'done').buys.length, 1);
 });
 
 test('shortfalls: «the store receives it today» closes it and changes nothing else; in stock at approval: nothing to purchasing', () => {
