@@ -99,15 +99,17 @@ export async function render(root) {
     if (got.sf) {
       const sub = h('div.tabs.shop-groups', ['open', 'closed'].map((k) => h('button', { type: 'button', class: k === sfView ? 'on' : '',
         onclick: () => { sfView = k; shown = ''; load(); } }, t('sf_' + k), k === 'open' && sfView === 'open' ? h('small', ' ' + got.sf.length) : '')));
-      const q = (s, n) => fmtNum(r6((Number(n) || 0) / itemSu(s).f)) + ' ' + itemSu(s).u;
+      const q = (s, n) => h('bdi', fmtNum(r6((Number(n) || 0) / itemSu(s).f)) + ' ' + itemSu(s).u);
       // one card per item (reads on a phone as on a computer)
       const cards = got.sf.map((s) => h('div.req-card',
         h('div.card-head', h('b', h('bdi', Data.nameOf(itemOf(s.item_id)))), storePill(s.store), h('span', h('bdi', shopName(s.shop_party_id))),
           h('span.muted.num', s.order_no + ' · ' + fmtDate(String(s.created_at).slice(0, 10)))),
-        h('p', t('sf_missing_at'), ': ', h('b', q(s, s.qty)), ' · ', t('sf_bought'), ': ', h('b', s.bought_qty ? q(s, s.bought_qty) : '0'),
-          sfView === 'open' ? [' · ', t('sf_left'), ': ', h('b.qty-neg', q(s, s.left))]
-            : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : s.status === 'to_store' ? 'soon' : 'low') }, t('sf_st_' + s.status))]),
-        s.buys.length ? h('p.muted', s.buys.map((b) => b.order_no + ': ' + q(s, b.qty)).join(' · ')) : '',
+        // the shop ordered 5, the store had 3: buy 2 (what was bought so far shows only once something was bought)
+        h('p', s.ordered_qty != null ? [t('sf_ordered'), ' ', h('b', q(s, s.ordered_qty)), ' · ', t('sf_store_had'), ' ', h('b', q(s, s.store_qty)), ' · '] : '',
+          t('sf_to_buy'), ' ', h('b.qty-neg', q(s, s.qty)),
+          sfView === 'open' ? '' : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : s.status === 'to_store' ? 'soon' : 'low') }, t('sf_st_' + s.status))]),
+        s.bought_qty && sfView === 'open' ? h('p', t('sf_bought'), ' ', h('b', q(s, s.bought_qty)), ' · ', t('sf_left'), ' ', h('b.qty-neg', q(s, s.left))) : '',
+        s.buys.length ? h('p.muted', s.buys.map((b) => b.order_no + ': ' + fmtNum(r6((Number(b.qty) || 0) / itemSu(s).f)) + ' ' + itemSu(s).u).join(' · ')) : '',
         s.reason ? h('small.muted', t('reason'), ': ', s.reason) : '',
         sfView === 'open'
           ? h('div.form-actions', h('button.btn', { type: 'button', onclick: () => sfBuy(s) }, t('sf_buy')),

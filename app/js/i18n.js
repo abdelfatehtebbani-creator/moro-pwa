@@ -3,7 +3,7 @@ const DICT = {
   ar: {
     // what the stores could not supply, followed by purchasing (0.9.427)
     sf_title: 'للمتابعة: أصناف لم تُسلَّم من المخازن', sf_help: 'تبقى معك حتى تسجّل شراءها وتسليمها للمحل، أو أنه تعذّر توفيرها.',
-    sf_watch: 'قد ينقص (ما زال عند أمين المخزن)', sf_buy: 'اشتريته وسلّمته للمحل', sf_fail: 'تعذّر توفيره', sf_left: 'المتبقي للشراء', sf_missing_at: 'الناقص عند الاعتماد', sf_to_store: 'يستلمه المخزن اليوم', sf_st_to_store: 'يستلمه المخزن',
+    sf_watch: 'قد ينقص (ما زال عند أمين المخزن)', sf_buy: 'اشتريته وسلّمته للمحل', sf_fail: 'تعذّر توفيره', sf_left: 'المتبقي للشراء', sf_missing_at: 'الناقص عند الاعتماد', sf_ordered: 'المحل طلب', sf_store_had: 'المخزن به', sf_to_buy: 'اشترِ', sf_to_store: 'يستلمه المخزن اليوم', sf_st_to_store: 'يستلمه المخزن',
     sf_to_store_help: 'يُغلق الصنف هنا فقط ولا يُسجَّل شيء آخر: البضاعة تدخل المخزن بالاستلام العادي، وأمين المخزن يسلّمها مع الطلبية.', add_new_photos: 'صور (حتى 3)', sf_bought: 'اشتُري',
     sf_open: 'المفتوحة', sf_closed: 'المغلقة', sf_st_done: 'تم توفيره', sf_st_failed: 'تعذّر توفيره', sf_none: 'لا يوجد ما ينقص الآن',
     sf_buy_help: 'يُسجَّل دخول من المورد وخروج للمحل في اللحظة نفسها (لا يتغير رصيد المخزن)، وتصل للكاشير طلبية «{n}» ليستلمها، ثم تصدر فاتورتها كأي طلبية.',
@@ -2401,7 +2401,7 @@ const DICT = {
   },
   en: {
     sf_title: 'To follow: items the stores could not supply', sf_help: 'They stay with you until you record buying and delivering them to the shop, or that they cannot be found.',
-    sf_watch: 'May run short (still with the storekeeper)', sf_buy: 'Bought and delivered to the shop', sf_fail: 'Cannot be found', sf_left: 'Left to buy', sf_missing_at: 'Missing at approval', sf_to_store: 'The store receives it today', sf_st_to_store: 'To the store',
+    sf_watch: 'May run short (still with the storekeeper)', sf_buy: 'Bought and delivered to the shop', sf_fail: 'Cannot be found', sf_left: 'Left to buy', sf_missing_at: 'Missing at approval', sf_ordered: 'Shop ordered', sf_store_had: 'Store has', sf_to_buy: 'Buy', sf_to_store: 'The store receives it today', sf_st_to_store: 'To the store',
     sf_to_store_help: 'Only closed here, nothing else is recorded: the goods come into the store by the usual receipt and the storekeeper hands them with the order.', add_new_photos: 'Photos (up to 3)', sf_bought: 'Bought',
     sf_open: 'Open', sf_closed: 'Closed', sf_st_done: 'Supplied', sf_st_failed: 'Not found', sf_none: 'Nothing missing now',
     sf_buy_help: 'A receipt from the supplier and an issue to the shop are recorded together (the store balance does not change); the cashier gets order «{n}» to receive, then it is invoiced like any order.',
