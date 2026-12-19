@@ -152,7 +152,7 @@ var CAPS = (function () {
     // purchasing also prepares the special lines sent to purchasing (bought ready-made)
     'shop.special':      ['nav.shoporders', 'shop.list', 'special.list', 'special.decide', 'shop.hand', 'shop.unavailable', 'shop.purchase',
                           // what the stores could not supply: bought and brought to the shop, or cannot be found
-                          'shortfall.list', 'shortfall.buy', 'shortfall.fail', 'shortfall.suggest'],
+                          'shortfall.list', 'shortfall.buy', 'shortfall.fail', 'shortfall.toStore', 'shortfall.suggest'],
     'issue.edit_own':    ['movements.update', 'edit_own.issue'],
     'issue.edit_all':    ['movements.update', 'edit_own.issue', 'edit_all.issue'],
     'issue.delete':      ['movements.delete', 'delete.issue'],
