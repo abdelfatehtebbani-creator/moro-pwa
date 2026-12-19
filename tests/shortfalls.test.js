@@ -31,7 +31,7 @@ function env() {
   return { g, tok, user, bal };
 }
 
-test('shortfalls: what the stock lacks goes to purchasing at approval; bought in part and brought to the shop, the rest not found', () => {
+test('shortfalls: what the stock lacks is copied to purchasing at approval; bought in part and brought to the shop, the rest not found', () => {
   const { g, tok, bal } = env();
   const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 60 }, { item_id: 'I0002', qty: 2 }, { item_id: 'I0003', qty: 100 }], send: true }, tok.cashier).data.order;
   assert.equal(g.api('orders.approve', { order_id: o.order_id }, tok.dist).ok, true);
@@ -40,12 +40,15 @@ test('shortfalls: what the stock lacks goes to purchasing at approval; bought in
   let open = g.api('shortfall.list', {}, tok.buyer).data;
   assert.deepEqual(open.map((s) => [s.item_id, s.qty, s.left, s.order_no]).sort(), [['I0001', 50, 50, o.order_no], ['I0003', 100, 100, o.order_no]]);
   assert.equal(g.api('data.bootstrap', {}, tok.buyer).data.shortfalls_open, 2);
-  // the storekeeper prepares only what the stock has: 10 kg of flour; the napkins line is closed (with purchasing)
+  // the storekeeper's screen is as before: the whole lines, with their shortage
   const lines = g.api('shop.list', {}, tok.store).data;
-  assert.deepEqual(lines.map((l) => [l.item_id, l.qty]), [['I0001', 10]]);
-  assert.equal(g.api('shop.hand', { client_id: 'h1', lines: [{ line_id: lines[0].line_id, qty: 10 }] }, tok.store).ok, true);
-  const v = g.api('orders.list', {}, tok.dist).data.find((x) => x.order_id === o.order_id);
-  assert.deepEqual(v.lines.map((l) => [l.item_id, l.approved_qty, l.purchase_qty]), [['I0001', 60, 50], ['I0002', 2, 0], ['I0003', 100, 100]]);
+  assert.deepEqual(lines.map((l) => [l.item_id, l.qty, l.shortage]).sort(), [['I0001', 60, 50], ['I0003', 100, 100]]);
+  // nothing the storekeeper or distribution does afterwards changes what purchasing was given
+  g.api('shop.hand', { client_id: 'h1', lines: [{ line_id: lines.find((l) => l.item_id === 'I0001').line_id, qty: 10 }] }, tok.store);
+  g.api('shop.unavailable', { line_id: lines.find((l) => l.item_id === 'I0001').line_id, reason: 'none' }, tok.store);
+  g.api('orders.closeShort', { order_id: o.order_id, reason: 'No more' }, tok.dist);
+  open = g.api('shortfall.list', {}, tok.buyer).data;
+  assert.deepEqual(open.map((s) => [s.item_id, s.qty]).sort(), [['I0001', 50], ['I0003', 100]]);
   const sf = open.find((s) => s.item_id === 'I0001');
 
   // the checks
@@ -54,7 +57,6 @@ test('shortfalls: what the stock lacks goes to purchasing at approval; bought in
   assert.equal(buy({ party_id: 'P002' }).error.code, 'party_not_supplier');
   assert.equal(buy({ price: '' }).error.code, 'price_invalid');
   assert.equal(buy({ expiry: '' }).error.code, 'expiry_required', 'food needs its expiry');
-  assert.equal(buy({ source: 'stock' }).error.code, 'stock_short', 'nothing free in the store');
   assert.equal(g.api('shortfall.buy', { shortfall_id: sf.shortfall_id, client_id: 'x', qty: 1, party_id: 'P009', price: 1, expiry: '2099-01-01' }, tok.cashier).error.code, 'forbidden');
 
   // one bag (25 kg) bought and brought: the stock does not move, a small order is at the shop
@@ -76,74 +78,53 @@ test('shortfalls: what the stock lacks goes to purchasing at approval; bought in
   assert.equal(inv.ok, true, JSON.stringify(inv));
   assert.equal(Number(inv.data.invoice.items[0].amount), 40);
 
-  // the rest of the flour bought into the store (a receipt), then handed from the stock: closed; its own number
-  g.api('movements.save', { movements: [{ client_id: 'rc', kind: 'RECEIPT', date: '2026-12-01', party_id: 'P009', item_id: 'I0001', qty: 30, unit: 'KG', price: 2, per: 'KG', amount: 60, doc_no: 'INV-9', location: 'A', expiry: '2099-01-01' }] }, tok.admin);
-  const r2 = g.api('shortfall.buy', { shortfall_id: sf.shortfall_id, client_id: 'b2', qty: 25, unit: 'KG', source: 'stock' }, tok.buyer);
+  // the rest of the flour bought too: closed; its own number
+  const r2 = g.api('shortfall.buy', { shortfall_id: sf.shortfall_id, client_id: 'b2', qty: 25, unit: 'KG', party_id: 'P009', price: 2, expiry: '2099-01-01', doc_no: 'INV-7' }, tok.buyer);
   assert.equal(r2.ok, true, JSON.stringify(r2));
   assert.deepEqual([r2.data.shortfall.status, r2.data.order.order_no], ['done', 'P2-' + o.order_no]);
-  assert.equal(bal('I0001'), 5);
-  assert.equal(g.rows('Movements').filter((m) => String(m.client_id).startsWith('b2-')).length, 1, 'an issue only');
+  assert.equal(g.rows('Movements').find((m) => m.client_id === 'b2-in').doc_no, 'INV-7');
   assert.equal(g.api('shortfall.buy', { shortfall_id: sf.shortfall_id, client_id: 'b3', qty: 1, party_id: 'P009', price: 2, expiry: '2099-01-01' }, tok.buyer).error.code, 'shortfall_closed');
 
   // the napkins cannot be found: closed with a reason
   const nap = open.find((s) => s.item_id === 'I0003');
   assert.equal(g.api('shortfall.fail', { shortfall_id: nap.shortfall_id }, tok.buyer).error.code, 'reason_required');
   assert.equal(g.api('shortfall.fail', { shortfall_id: nap.shortfall_id, reason: 'None in the market' }, tok.buyer).ok, true);
-  open = g.api('shortfall.list', {}, tok.buyer).data;
-  assert.equal(open.length, 0);
+  assert.equal(g.api('shortfall.list', {}, tok.buyer).data.length, 0);
   const closed = g.api('shortfall.list', { status: 'closed' }, tok.buyer).data;
   assert.deepEqual(closed.map((s) => s.status).sort(), ['done', 'failed']);
   assert.equal(closed.find((s) => s.status === 'done').buys.length, 2);
 });
 
-test('shortfalls: stock the books had but the store did not: the storekeeper\'s «cannot supply» sends the rest on', () => {
-  const { g, tok } = env();
-  const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 8 }], send: true }, tok.cashier).data.order;
+test('shortfalls: «the store receives it today» closes it and changes nothing else; in stock at approval: nothing to purchasing', () => {
+  const { g, tok, bal } = env();
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 8 }, { item_id: 'I0003', qty: 5 }], send: true }, tok.cashier).data.order;
   g.api('orders.approve', { order_id: o.order_id }, tok.dist);
-  assert.equal(g.api('shortfall.list', {}, tok.buyer).data.length, 0, 'in stock at approval');
-  const fl = g.api('shop.list', {}, tok.store).data[0];
-  g.api('shop.hand', { client_id: 'h', lines: [{ line_id: fl.line_id, qty: 3 }] }, tok.store);
-  g.api('shop.unavailable', { line_id: fl.line_id, reason: 'Wet bags' }, tok.store);
-  assert.deepEqual(g.api('shortfall.list', {}, tok.buyer).data.map((s) => [s.item_id, s.qty, s.reason]), [['I0001', 5, 'Wet bags']]);
-  const v = g.api('orders.list', {}, tok.dist).data.find((x) => x.order_id === o.order_id);
-  assert.equal(v.status, 'ready', 'the order goes on with what was handed');
-});
-
-test('shortfalls: distribution lowering a line takes from what purchasing has not bought yet; raising beyond the stock adds to it', () => {
-  const { g, tok } = env();
-  const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 30 }], send: true }, tok.cashier).data.order;
-  g.api('orders.approve', { order_id: o.order_id }, tok.dist);
-  const sf = () => g.api('shortfall.list', { status: 'all' }, tok.buyer).data;
-  assert.deepEqual(sf().map((s) => s.qty), [20]);
-  // 30 → 15: purchasing's part goes down to 5, the storekeeper still prepares 10
-  assert.equal(g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 15 }] }, tok.dist).ok, true);
-  assert.deepEqual(sf().map((s) => s.qty), [5]);
-  const line = () => g.rows('ShopOrderLines').find((l) => l.order_id === o.order_id);
-  assert.deepEqual([Number(line().qty), Number(line().purchase_qty)], [10, 5]);
-  // 15 → 8: purchasing's part closed (nothing bought), the storekeeper's down to 8
-  g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 8 }] }, tok.dist);
-  assert.deepEqual([Number(line().qty), Number(line().purchase_qty)], [8, 0]);
+  const open = g.api('shortfall.list', {}, tok.buyer).data;
+  assert.deepEqual(open.map((s) => s.item_id), ['I0003'], 'the flour was in stock');
+  const r = g.api('shortfall.toStore', { shortfall_id: open[0].shortfall_id }, tok.buyer);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.data.shortfall.status, 'to_store');
   assert.equal(g.api('shortfall.list', {}, tok.buyer).data.length, 0);
-  // 8 → 14: 10 in stock, 4 to purchasing (a new shortfall: the first was closed)
-  g.api('orders.amend', { order_id: o.order_id, lines: [{ line_no: 1, qty: 14 }] }, tok.dist);
-  assert.deepEqual([Number(line().qty), Number(line().purchase_qty)], [10, 4]);
-  assert.deepEqual(g.api('shortfall.list', {}, tok.buyer).data.map((s) => s.qty), [4]);
+  assert.equal(bal('I0003'), 0);
+  assert.equal(g.api('shop.list', {}, tok.store).data.find((l) => l.item_id === 'I0003').qty, 5, 'the storekeeper still has the line');
+  assert.equal(g.api('shortfall.toStore', { shortfall_id: open[0].shortfall_id }, tok.buyer).error.code, 'shortfall_closed');
 });
 
-test('distribution adds lines before approving: an item of MORO, or a new product bought by purchasing', () => {
+test('distribution adds lines before approving: an item of MORO, or a new product with photos, bought by purchasing', () => {
   const { g, tok } = env();
   const o = g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 2 }], send: true }, tok.cashier).data.order;
   assert.equal(g.api('orders.approve', { order_id: o.order_id, add: [{ item_id: 'I0001', qty: 1 }] }, tok.dist).error.code, 'item_in_order');
   assert.equal(g.api('orders.approve', { order_id: o.order_id, add: [{ description: '', qty: 1 }] }, tok.dist).error.code, 'description_required');
-  const r = g.api('orders.approve', { order_id: o.order_id, add: [{ item_id: 'I0003', qty: 20 }, { description: 'Birthday candles', qty: 3, unit: 'pack', price: 5 }] }, tok.dist);
+  const pic = 'data:image/jpeg;base64,' + 'A'.repeat(100);
+  const r = g.api('orders.approve', { order_id: o.order_id, add: [{ item_id: 'I0003', qty: 20 }, { description: 'Birthday candles', qty: 3, unit: 'pack', photos: [pic] }] }, tok.dist);
   assert.equal(r.ok, true, JSON.stringify(r));
   const ls = r.data.order.lines;
   assert.deepEqual(ls.map((l) => [l.item_id || l.description, l.approved_qty, !!l.added_by]), [['I0001', 2, false], ['I0003', 20, true], ['Birthday candles', 3, true]]);
-  assert.equal(ls[2].dept, 'PURCHASE');
-  // the napkins (none in stock) to purchasing; the candles to purchasing's special purchases
+  assert.deepEqual([ls[2].dept, ls[2].photos.length, ls[2].price], ['PURCHASE', 1, '']);
+  // the napkins (none in stock) to purchasing's shortfalls; the candles to purchasing's special purchases
   assert.deepEqual(g.api('shortfall.list', {}, tok.buyer).data.map((s) => [s.item_id, s.qty]), [['I0003', 20]]);
   const mine = g.api('shop.list', { status: 'open', native: true }, tok.buyer).data.filter((l) => l.special);
-  assert.deepEqual(mine.map((l) => [l.description, l.qty]), [['Birthday candles', 3]]);
+  assert.deepEqual(mine.map((l) => [l.description, l.qty, l.photos.length]), [['Birthday candles', 3, 1]]);
 });
 
 test('worth buying early: only items that move and whose free stock covers less than a week', () => {

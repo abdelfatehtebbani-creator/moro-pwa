@@ -2,15 +2,15 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
-  { v: '0.9.428', date: '2026-12-19',
-    ar: { news: ['م.المشتريات: لحظة اعتماد م.التوزيع للطلبية، ما لا يكفيه رصيد مخازن المواد الأولية يذهب مباشرة إلى «تجهيز الطلبيات» ← «النقص» ← «للمتابعة»، دون انتظار أمين المخزن. أمين المخزن يجهّز المتوفر فقط، والطلبية تخرج بما سُلِّم. ويبقى الصنف عند المشتريات حتى «اشتريته وسلّمته للمحل» أو «تعذّر توفيره» مع السبب.',
-      '«اشتريته وسلّمته للمحل»: شراء جديد من مورد (المورد، السعر، والصلاحية للمواد الغذائية) يُسجَّل دخولًا وخروجًا معًا، أو من رصيد المخزن إن اشتريته سابقًا للمخزن. يصل للكاشير طلبية «P-رقم الطلبية» ليستلمها، وتصدر فاتورتها كأي طلبية. يمكن تسجيل جزء والباقي يبقى.',
+  { v: '0.9.429', date: '2026-12-19',
+    ar: { news: ['م.المشتريات: لحظة اعتماد م.التوزيع للطلبية، ما لا يكفيه رصيد مخازن المواد الأولية يظهر لك في «تجهيز الطلبيات» ← «النقص» ← «للمتابعة». شاشة أمين المخزن لم تتغير، وما وصلك لا يتغير بعد ذلك بأي إجراء من التوزيع أو المخزن.',
+      'لكل صنف ثلاثة أزرار: «اشتريته وسلّمته للمحل» (المورد، الكمية، السعر، والصلاحية للمواد الغذائية؛ يُسجَّل دخول وخروج معًا وتصل للكاشير طلبية «P-رقم الطلبية» ليستلمها، ويمكن تسجيل جزء)، «يستلمه المخزن اليوم» (يُغلق فقط)، «تعذّر توفيره» مع السبب.',
       'تحت القائمة: «يُقترح شراؤه» يعرض فقط الأصناف التي تتحرك (استُعملت في آخر 30 يومًا) ورصيدها الحر يكفي أقل من 7 أيام، مع كمية مقترحة تكفي 14 يومًا.',
-      'م.التوزيع: زر «+ إضافة صنف» في الطلبية قبل اعتمادها: صنف من MORO، أو صنف جديد لا يعرفه MORO يذهب إلى م.المشتريات في «طلبات شراء خاصة».'] },
-    en: { news: ['Purchasing: when distribution approves an order, what the raw-material stores lack goes at once to Shop orders → Shortages → To follow, without waiting for the storekeeper. The storekeeper prepares what is in stock; the order leaves with what was handed. The item stays with purchasing until Bought and delivered to the shop or Cannot be found.',
-      'Bought and delivered: bought now from a supplier (supplier, price, expiry for food; a receipt and an issue together), or from the store stock if bought earlier into the store. The cashier gets order «P-<order no.>» to receive; it is invoiced like any order. Part may be recorded; the rest stays.',
+      'م.التوزيع: زر «+ إضافة صنف» في الطلبية قبل اعتمادها: صنف من MORO، أو صنف جديد لا يعرفه MORO مع صوره (حتى 3) يذهب إلى م.المشتريات في «طلبات شراء خاصة».'] },
+    en: { news: ['Purchasing: as soon as distribution approves an order, what the raw-material stores lack shows in Shop orders → Shortages → To follow. The storekeeper\'s screen is unchanged, and nothing distribution or the store does afterwards changes what you were given.',
+      'Three buttons per item: Bought and delivered to the shop (supplier, quantity, price, expiry for food; a receipt and an issue together, the cashier gets order «P-<order no.>» to receive; part may be recorded), The store receives it today (only closed), Cannot be found with a reason.',
       'Below: Worth buying early lists only items that move (used in the last 30 days) whose free stock lasts less than 7 days, with a quantity for 14 days.',
-      'Distribution: «+ Add an item» on an order before approving it: an item of MORO, or a new item MORO does not know, which goes to purchasing (Special purchases).'] } },
+      'Distribution: «+ Add an item» on an order before approving it: an item of MORO, or a new item with up to 3 photos, which goes to purchasing (Special purchases).'] } },
   { v: '0.9.426', date: '2026-12-17',
     ar: { news: ['المواد والموردون ← المواد ← «قائمة الأسعار»: زر «حفظ Excel» بجانب الطباعة. اختر من القائمة «منتجات نهائية» أو قسمًا لتنزيل أصنافه وأسعارها.'] },
     en: { news: ['Materials and suppliers → Materials → Price list: a Save Excel button beside Print. Choose Final products or a department to download its items and prices.'] } },

@@ -350,7 +350,6 @@ var Shop = {
         Repo.update('ShopOrderLines', 'line_id', l.line_id, { item_id: it.item_id, unit: it.unit, qty: q, description: '', dept: '',
           reserved_qty: 0, note: 'Special order: ' + l.description + (l.deadline ? ' – ' + l.deadline : ''), updated_at: now });
         Shop.rebalance([it.item_id]);
-        Shortfalls.split(session, o.order_id);
         Shop.notifyNew(o, [{ item_id: it.item_id }]);
       } else if (p.choice === 'buy') {
         var pr = Util.num(p.price);
@@ -490,8 +489,6 @@ var Shop = {
       var res = Repo.update('ShopOrderLines', 'line_id', l.line_id, { status: 'unavailable', reserved_qty: 0, reason: reason,
         handed_by: session.user_id, updated_at: Util.nowIso() });
       Audit.log(session.user_id, 'shop_line_unavailable', 'ShopOrderLines', l.line_id, null, { reason: reason });
-      // a store item: what is missing goes on to purchasing (Shortfalls)
-      Shortfalls.fromLine(session, res.after, reason);
       Shop.rebalance([l.item_id]);
       OrderNotify.lines([{ order_id: l.order_id, item_id: l.item_id, short: true }], session);
       return { line: Shop.view(res.after), version: Version.bump() };
