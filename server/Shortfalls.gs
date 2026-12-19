@@ -8,10 +8,10 @@
  *   storekeeper's lines do not change (they prepare the order as before, with its shortages), and nothing done after
  *   the approval – by distribution or the storekeeper – changes what purchasing was given. Only purchasing closes it.
  *
- *   «Bought and delivered» (in part or all of it): the purchase comes in from the supplier (a RECEIPT, with its price,
+ *   «Bought and delivered» (whatever quantity – less or more than missing – it closes the item, nothing follows): the purchase comes in from the supplier (a RECEIPT, with its price,
  *   so the item's cost and last price know it) and goes out at once to the shop (an ISSUE), in one save – the stock
  *   is not touched. The goods go as a small order of their own, «P-<order no.>», already at the shop: the cashier
- *   receives it as any delivered order, and distribution invoices it as any order. What is left stays open.
+ *   receives it as any delivered order, and distribution invoices it as any order.
  *   «Cannot be found»: closed with a reason; the shop's cashier is told.
  *   «The store receives it today»: closed, nothing else happens (bought into the store as usual; the storekeeper hands it).
  *
@@ -161,7 +161,6 @@ var Shortfalls = {
     var q = Util.num(p.qty);
     Util.require(q !== null && q > 0, 'qty_invalid');
     var base = Util.round(q * f);
-    Util.require(base <= Shortfalls.left(s0) + 1e-6, 'qty_too_much', Shortfalls.left(s0));
     var o = Repo.find('Orders', 'order_id', s0.order_id);
     var date = Util.isDate(p.date) ? p.date : Util.today();
     var party = Repo.find('Parties', 'party_id', p.party_id);
@@ -193,7 +192,8 @@ var Shortfalls = {
         handed_by: session.user_id, handed_at: now, movement_ids: saved[1].movement_id, approved: true, direct: true }]);
       var bought = Util.round((Number(s.bought_qty) || 0) + base);
       var ch = { bought_qty: bought, buys: String(s.buys || '').split(' ').filter(String).concat([oid]).join(' ') };
-      if (bought >= Number(s.qty) - 1e-6) { ch.status = 'done'; ch.closed_at = now; ch.closed_by = session.user_id; }
+      // the user (2026-12-19): the shop receives what was bought, less or more than it lacked; nothing follows from it
+      ch.status = 'done'; ch.closed_at = now; ch.closed_by = session.user_id;
       Repo.update('Shortfalls', 'shortfall_id', s.shortfall_id, ch);
       Audit.log(session.user_id, 'shortfall_buy', 'Shortfalls', s.shortfall_id, null,
         { qty: base, supplier: party.party_id, price: price, unit: unit, order: oid, movements: [saved[0].movement_id, saved[1].movement_id] });

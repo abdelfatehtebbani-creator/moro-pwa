@@ -2,15 +2,15 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
-  { v: '0.9.430', date: '2026-12-19',
+  { v: '0.9.431', date: '2026-12-19',
     ar: { news: ['م.المشتريات: لحظة اعتماد م.التوزيع للطلبية، ما لا يكفيه رصيد مخازن المواد الأولية يظهر لك في «تجهيز الطلبيات» ← «النقص» ← «للمتابعة». شاشة أمين المخزن لم تتغير، وما وصلك لا يتغير بعد ذلك بأي إجراء من التوزيع أو المخزن.',
       'لكل صنف ثلاثة أزرار: «اشتريته وسلّمته للمحل» (المورد، الكمية، السعر، والصلاحية للمواد الغذائية؛ يُسجَّل دخول وخروج معًا وتصل للكاشير طلبية «P-رقم الطلبية» ليستلمها، ويمكن تسجيل جزء)، «يستلمه المخزن اليوم» (يُغلق فقط)، «تعذّر توفيره» مع السبب.',
-      'كل بطاقة تقرأ هكذا: «المحل طلب 5 · المخزن به 3 · اشترِ 2». وبعد شراء جزء منها يظهر سطر «اشتُري 1 · المتبقي للشراء 1».',
+      'كل بطاقة تقرأ هكذا: «المحل طلب 5 · المخزن به 3 · اشترِ 2». وتسجيل الشراء يغلق الصنف مهما كانت الكمية المشتراة، أقل أو أكثر، دون أي إجراء بعده.',
       'تحت القائمة: «يُقترح شراؤه» يعرض فقط الأصناف التي تتحرك (استُعملت في آخر 30 يومًا) ورصيدها الحر يكفي أقل من 7 أيام، مع كمية مقترحة تكفي 14 يومًا.',
       'م.التوزيع: زر «+ إضافة صنف» في الطلبية قبل اعتمادها: صنف من MORO، أو صنف جديد لا يعرفه MORO مع صوره (حتى 3) يذهب إلى م.المشتريات في «طلبات شراء خاصة».'] },
     en: { news: ['Purchasing: as soon as distribution approves an order, what the raw-material stores lack shows in Shop orders → Shortages → To follow. The storekeeper\'s screen is unchanged, and nothing distribution or the store does afterwards changes what you were given.',
       'Three buttons per item: Bought and delivered to the shop (supplier, quantity, price, expiry for food; a receipt and an issue together, the cashier gets order «P-<order no.>» to receive; part may be recorded), The store receives it today (only closed), Cannot be found with a reason.',
-      'Each card reads: «Shop ordered 5 · Store has 3 · Buy 2». After part is bought, a line «Bought 1 · Left to buy 1» shows.',
+      'Each card reads: «Shop ordered 5 · Store has 3 · Buy 2». Recording the purchase closes the item whatever the quantity bought, less or more, with nothing following.',
       'Below: Worth buying early lists only items that move (used in the last 30 days) whose free stock lasts less than 7 days, with a quantity for 14 days.',
       'Distribution: «+ Add an item» on an order before approving it: an item of MORO, or a new item with up to 3 photos, which goes to purchasing (Special purchases).'] } },
   { v: '0.9.426', date: '2026-12-17',

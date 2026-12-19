@@ -108,7 +108,7 @@ export async function render(root) {
         h('p', s.ordered_qty != null ? [t('sf_ordered'), ' ', h('b', q(s, s.ordered_qty)), ' · ', t('sf_store_had'), ' ', h('b', q(s, s.store_qty)), ' · '] : '',
           t('sf_to_buy'), ' ', h('b.qty-neg', q(s, s.qty)),
           sfView === 'open' ? '' : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : s.status === 'to_store' ? 'soon' : 'low') }, t('sf_st_' + s.status))]),
-        s.bought_qty && sfView === 'open' ? h('p', t('sf_bought'), ' ', h('b', q(s, s.bought_qty)), ' · ', t('sf_left'), ' ', h('b.qty-neg', q(s, s.left))) : '',
+        sfView === 'closed' && s.status === 'done' ? h('p', t('sf_bought'), ' ', h('b', q(s, s.bought_qty))) : '',
         s.buys.length ? h('p.muted', s.buys.map((b) => b.order_no + ': ' + fmtNum(r6((Number(b.qty) || 0) / itemSu(s).f)) + ' ' + itemSu(s).u).join(' · ')) : '',
         s.reason ? h('small.muted', t('reason'), ': ', s.reason) : '',
         sfView === 'open'
@@ -292,7 +292,7 @@ export async function render(root) {
       const ok = () => {
         if (!sup.value) return flash(sup.input);
         const base = r6((Number(qty.value) || 0) * sw.factor());
-        if (!(base > 0) || base > s.left + 1e-6) return flash(qty);
+        if (!(base > 0)) return flash(qty);
         if (price.value === '' || Number(price.value) < 0) return flash(price);
         if (exp && !exp.value) return flash(exp);
         close({ party_id: sup.value, qty: Number(qty.value), unit: unitNow(), price: Number(price.value), doc_no: inv.value.trim(),
@@ -300,7 +300,7 @@ export async function render(root) {
       };
       const childNo = 'P-' + s.order_no;
       return [h('h3', t('sf_buy'), ': ', h('bdi', Data.nameOf(it))),
-        h('p', h('bdi', shopName(s.shop_party_id)), ' · ', t('sf_from'), ' ', s.order_no, ' · ', t('sf_left'), ': ', h('b', fmtNum(r6(s.left / su0.f)) + ' ' + su0.u)),
+        h('p', h('bdi', shopName(s.shop_party_id)), ' · ', t('sf_from'), ' ', s.order_no, ' · ', t('sf_to_buy'), ': ', h('b', fmtNum(r6(s.left / su0.f)) + ' ' + su0.u)),
         h('small.muted', t('sf_buy_help', { n: childNo })),
         field(t('supplier'), sup, { wide: true }), field(t('qty'), qty), sw.el ? field(t('unit'), sw.el) : '',
         field(t('price') + ' / ' + t('unit'), price), h('p', t('amount'), ': ', total),
@@ -318,7 +318,7 @@ export async function render(root) {
   // bought into the store as usual: the storekeeper hands it with the order; here it is only closed
   async function sfStore(s) {
     const ok = await dialog((close) => [h('h3', t('sf_to_store'), ': ', h('bdi', Data.nameOf(itemOf(s.item_id)))),
-      h('p', h('bdi', shopName(s.shop_party_id)), ' · ', s.order_no, ' · ', t('sf_left'), ': ', fmtNum(r6(s.left / itemSu(s).f)) + ' ' + itemSu(s).u),
+      h('p', h('bdi', shopName(s.shop_party_id)), ' · ', s.order_no, ' · ', t('sf_to_buy'), ': ', fmtNum(r6(s.left / itemSu(s).f)) + ' ' + itemSu(s).u),
       h('small.muted', t('sf_to_store_help')),
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')), h('button.btn', { type: 'button', onclick: () => close(true) }, t('save')))]);
     if (!ok) return;
@@ -333,7 +333,7 @@ export async function render(root) {
       const ok = () => (r.value.trim() ? close(r.value.trim()) : flash(r));
       r.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
       return [h('h3', t('sf_fail'), ': ', h('bdi', Data.nameOf(itemOf(s.item_id)))),
-        h('p', h('bdi', shopName(s.shop_party_id)), ' · ', s.order_no, ' · ', t('sf_left'), ': ', fmtNum(r6(s.left / itemSu(s).f)) + ' ' + itemSu(s).u), field(t('sf_why'), r),
+        h('p', h('bdi', shopName(s.shop_party_id)), ' · ', s.order_no, ' · ', t('sf_to_buy'), ': ', fmtNum(r6(s.left / itemSu(s).f)) + ' ' + itemSu(s).u), field(t('sf_why'), r),
         h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('save')))];
     });
     if (!reason) return;
