@@ -43,7 +43,8 @@ var Shortfalls = {
         Repo.append('Shortfalls', [{ shortfall_id: 'SF' + Util.pad(Settings.next('seq_shortfall', 0), 6), order_id: o.order_id, order_no: o.order_no,
           line_id: l.line_id, shop_party_id: o.shop_party_id, item_id: x.item.item_id, unit: x.item.unit, qty: miss, bought_qty: 0,
           status: 'open', reason: 'الرصيد لا يكفي عند الاعتماد', created_at: now, created_by: session ? session.user_id : '',
-          closed_at: '', closed_by: '', buys: '', note: '' }]);
+          closed_at: '', closed_by: '', buys: '', note: '',
+          ordered_qty: Number(l.qty) || 0, store_qty: Math.max(0, Util.round((Number(l.qty) || 0) - miss)) }]);
         told.push({ item: x.item, qty: miss });
       });
     if (!told.length) return;
@@ -62,6 +63,8 @@ var Shortfalls = {
     out.qty = Number(s.qty) || 0;
     out.bought_qty = Number(s.bought_qty) || 0;
     out.left = Shortfalls.left(s);
+    out.ordered_qty = s.ordered_qty === '' || s.ordered_qty == null ? null : Number(s.ordered_qty) || 0;
+    out.store_qty = s.store_qty === '' || s.store_qty == null ? null : Number(s.store_qty) || 0;
     out.store = Stores.of(item);
     out.category = item.category || '';
     out.buys = String(s.buys || '').split(' ').filter(String).map(function (id) {

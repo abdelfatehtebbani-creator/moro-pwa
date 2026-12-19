@@ -39,6 +39,7 @@ test('shortfalls: what the stock lacks is copied to purchasing at approval; boug
   assert.equal(g.api('shortfall.list', {}, tok.store).error.code, 'forbidden');
   let open = g.api('shortfall.list', {}, tok.buyer).data;
   assert.deepEqual(open.map((s) => [s.item_id, s.qty, s.left, s.order_no]).sort(), [['I0001', 50, 50, o.order_no], ['I0003', 100, 100, o.order_no]]);
+  assert.deepEqual(open.map((s) => [s.item_id, s.ordered_qty, s.store_qty, s.qty]).sort(), [['I0001', 60, 10, 50], ['I0003', 100, 0, 100]], 'the shop ordered 60, the store has 10: buy 50');
   assert.equal(g.api('data.bootstrap', {}, tok.buyer).data.shortfalls_open, 2);
   // the storekeeper's screen is as before: the whole lines, with their shortage
   const lines = g.api('shop.list', {}, tok.store).data;

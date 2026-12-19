@@ -58,7 +58,7 @@ var SCHEMA = {
                  'received_at', 'received_by', 'diff_status', 'diff_by', 'diff_at', 'kind', 'customer_name', 'customer_phone',
                  'delivery_time', 'place', 'address', 'mgr_note', 'mgr_note_by', 'mgr_note_at', 'made_at', 'parent_id', 'arrival_temp'],
   Shortfalls:   ['shortfall_id', 'order_id', 'order_no', 'line_id', 'shop_party_id', 'item_id', 'unit', 'qty', 'bought_qty', 'status', 'reason',
-                 'created_at', 'created_by', 'closed_at', 'closed_by', 'buys', 'note'],
+                 'created_at', 'created_by', 'closed_at', 'closed_by', 'buys', 'note', 'ordered_qty', 'store_qty'],
   OrderItems:   ['order_id', 'line_no', 'item_id', 'qty', 'unit', 'approved_qty', 'status', 'received_qty', 'short_reason', 'short_note',
                  'short_decision', 'description', 'price', 'dept', 'photos', 'purchase', 'added_by', 'show_unit'],
   Trips:        ['trip_id', 'driver_id', 'status', 'note', 'created_by', 'created_at', 'updated_at', 'client_id', 'vehicle', 'temp', 'departed_at',
