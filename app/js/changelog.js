@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.427', date: '2026-12-19',
+    ar: { news: ['مسؤول المشتريات: كل صنف من مخازن المواد الأولية لم يُسلَّم كاملًا لطلبية معتمدة (ضغط أمين المخزن «لا يمكن توفيره»، أو أغلق مسؤول التوزيع الباقي) يبقى عندك في «تجهيز الطلبيات» ← «النقص» ← «للمتابعة» حتى تسجّل «اشتريته وسلّمته للمحل» (المورد، الكمية، السعر، والصلاحية للمواد الغذائية) أو «تعذّر توفيره» مع السبب. يمكن تسجيل جزء من الكمية ويبقى الباقي.',
+      'الشراء والتسليم يسجّل دخولًا من المورد وخروجًا للمحل معًا، وتصل للكاشير طلبية «P-رقم الطلبية» ليستلمها، ثم تصدر فاتورتها كأي طلبية.'] },
+    en: { news: ['Purchasing: every raw-store item of an approved order not handed in full (the storekeeper pressed Cannot supply, or distribution closed the rest) stays with you in Shop orders → Shortages → To follow, until you record Bought and delivered to the shop (supplier, quantity, price, expiry for food) or Cannot be found with a reason. Part of the quantity may be recorded; the rest stays.',
+      'Buying and delivering records a receipt from the supplier and an issue to the shop together; the cashier gets order «P-<order no.>» to receive, then it is invoiced like any order.'] } },
   { v: '0.9.426', date: '2026-12-17',
     ar: { news: ['المواد والموردون ← المواد ← «قائمة الأسعار»: زر «حفظ Excel» بجانب الطباعة. اختر من القائمة «منتجات نهائية» أو قسمًا لتنزيل أصنافه وأسعارها.'] },
     en: { news: ['Materials and suppliers → Materials → Price list: a Save Excel button beside Print. Choose Final products or a department to download its items and prices.'] } },

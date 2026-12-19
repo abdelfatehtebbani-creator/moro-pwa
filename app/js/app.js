@@ -489,7 +489,8 @@ function updateBadges() {
   const bl = allowed('branches') ? Number((Data.boot || {}).branch_late) || 0 : 0;
   document.querySelectorAll('a[data-route="branches"] .badge').forEach((b) => { b.hidden = !bl; b.textContent = String(bl); });
   // orders whose lines this user prepares (their stores, their departments)
-  const sp = allowed('shoporders') ? Number((Data.boot || {}).shop_todo) || 0 : 0;
+  // (purchasing: and what the stores could not supply, waiting to be bought)
+  const sp = allowed('shoporders') ? (Number((Data.boot || {}).shop_todo) || 0) + (Number((Data.boot || {}).shortfalls_open) || 0) : 0;
   document.querySelectorAll('a[data-route="shoporders"] .badge').forEach((b) => { b.hidden = !sp; b.textContent = String(sp); });
   // products the orders wait for that are not made yet (the department's production screen)
   const pr = allowed('production') ? Number((Data.boot || {}).prod_todo) || 0 : 0;

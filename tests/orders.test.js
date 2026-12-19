@@ -300,7 +300,8 @@ test('notifications: each step of an order tells whoever acts next, and the menu
   assert.deepEqual(sent().map((x) => x.page), [], 'still short of flour: told once already');
   g.api('orders.closeShort', { order_id: o.order_id, reason: 'No more' }, tok.dist);
   const s2 = sent();
-  assert.deepEqual(s2.map((x) => [x.page, x.to.join()]), [['orders', 'cashier'], ['trips', 'admin']]);
+  // the flour still missing goes on to purchasing (the admin has its tick here)
+  assert.deepEqual(s2.map((x) => [x.page, x.to.join()]), [['shoporders', 'admin'], ['orders', 'cashier'], ['trips', 'admin']]);
   assert.deepEqual([todo('dist').order_todo.trips, todo('dist').orders_pending], [1, 0]);
   const trip = g.api('trips.save', { driver_id: driver, order_ids: [o.order_id] }, tok.dist).data.trip;
   assert.deepEqual(sent().map((x) => [x.page, x.to.join()]), [['trips', 'drv']]);

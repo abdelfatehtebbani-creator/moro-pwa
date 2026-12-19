@@ -551,6 +551,8 @@ var Orders = {
         Repo.update('ShopOrderLines', 'line_id', l.line_id, { status: Number(l.handed_qty) > 0 ? 'handed' : 'unavailable', reserved_qty: 0,
           reason: reason, updated_at: now });
         touched[l.item_id] = true;
+        // a store item: what is missing goes on to purchasing (Shortfalls)
+        Shortfalls.fromLine(session, l, reason);
       });
       Shop.rebalance(Object.keys(touched));
       var ch = { updated_at: now };

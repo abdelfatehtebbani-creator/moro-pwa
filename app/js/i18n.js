@@ -1,6 +1,13 @@
 // Arabic / English texts. Server error codes are translated here (err.<code>).
 const DICT = {
   ar: {
+    // what the stores could not supply, followed by purchasing (0.9.427)
+    sf_title: 'للمتابعة: أصناف لم تُسلَّم من المخازن', sf_help: 'تبقى معك حتى تسجّل شراءها وتسليمها للمحل، أو أنه تعذّر توفيرها.',
+    sf_watch: 'قد ينقص (ما زال عند أمين المخزن)', sf_buy: 'اشتريته وسلّمته للمحل', sf_fail: 'تعذّر توفيره', sf_left: 'الباقي', sf_bought: 'اشتُري',
+    sf_open: 'المفتوحة', sf_closed: 'المغلقة', sf_st_done: 'تم توفيره', sf_st_failed: 'تعذّر توفيره', sf_none: 'لا يوجد ما ينقص الآن',
+    sf_buy_help: 'يُسجَّل دخول من المورد وخروج للمحل في اللحظة نفسها (لا يتغير رصيد المخزن)، وتصل للكاشير طلبية «{n}» ليستلمها، ثم تصدر فاتورتها كأي طلبية.',
+    sf_bought_ok: 'سُجّل الشراء والتسليم للمحل', sf_invoice_opt: 'رقم فاتورة المورد (اختياري)', sf_why: 'السبب', sf_from: 'من الطلبية',
+    'err.shortfall_closed': 'أُغلق هذا الصنف قبلك. حدّثتُ القائمة.',
     app_name: 'MORO', app_sub: 'Management of Operations, Resources & Orders', company: 'حلويات العكر',
     lang_other: 'English',
     // auth
@@ -2386,6 +2393,12 @@ const DICT = {
     'job.requests.create': 'طلب قسم', 'job.requests.fulfil': 'صرف طلب', 'job.requests.cancel': 'إلغاء طلب', 'job.production.post': 'إنتاج',
   },
   en: {
+    sf_title: 'To follow: items the stores could not supply', sf_help: 'They stay with you until you record buying and delivering them to the shop, or that they cannot be found.',
+    sf_watch: 'May run short (still with the storekeeper)', sf_buy: 'Bought and delivered to the shop', sf_fail: 'Cannot be found', sf_left: 'Left', sf_bought: 'Bought',
+    sf_open: 'Open', sf_closed: 'Closed', sf_st_done: 'Supplied', sf_st_failed: 'Not found', sf_none: 'Nothing missing now',
+    sf_buy_help: 'A receipt from the supplier and an issue to the shop are recorded together (the store balance does not change); the cashier gets order «{n}» to receive, then it is invoiced like any order.',
+    sf_bought_ok: 'Purchase and delivery recorded', sf_invoice_opt: "Supplier's invoice no. (optional)", sf_why: 'Reason', sf_from: 'From order',
+    'err.shortfall_closed': 'This item was closed before you. The list is refreshed.',
     app_name: 'MORO', app_sub: 'Management of Operations, Resources & Orders', company: 'ALAKER SWEETS',
     lang_other: 'العربية',
     login_title: 'Sign in', username: 'Username', pin: 'PIN', login: 'Sign in',

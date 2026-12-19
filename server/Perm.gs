@@ -148,9 +148,11 @@ var CAPS = (function () {
     'shop.hand':         ['nav.shoporders', 'shop.list', 'shop.hand', 'kind.ISSUE', 'trips.direct', 'trips.drivers'],
     'shop.unavailable':  ['shop.unavailable'],
     'shop.return':       ['shop.return', 'kind.DEPT_RETURN'],
-    'shop.shortage':     ['nav.shoporders', 'shop.list', 'shop.shortage'],
+    'shop.shortage':     ['nav.shoporders', 'shop.list', 'shop.shortage', 'shortfall.list'],
     // purchasing also prepares the special lines sent to purchasing (bought ready-made)
-    'shop.special':      ['nav.shoporders', 'shop.list', 'special.list', 'special.decide', 'shop.hand', 'shop.unavailable', 'shop.purchase'],
+    'shop.special':      ['nav.shoporders', 'shop.list', 'special.list', 'special.decide', 'shop.hand', 'shop.unavailable', 'shop.purchase',
+                          // what the stores could not supply: bought and brought to the shop, or cannot be found
+                          'shortfall.list', 'shortfall.buy', 'shortfall.fail'],
     'issue.edit_own':    ['movements.update', 'edit_own.issue'],
     'issue.edit_all':    ['movements.update', 'edit_own.issue', 'edit_all.issue'],
     'issue.delete':      ['movements.delete', 'delete.issue'],
