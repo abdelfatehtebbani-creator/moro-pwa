@@ -137,7 +137,7 @@ export async function render(root) {
         return [...groups.values()].map((g0) => {
           const s0 = g0[0];
           return h('div.req-card',
-            h('div.card-head', h('b.sf-who', h('bdi', shopName(s0.shop_party_id))), h('span.pill', t(s0.kind === 'dept' ? 'sf_kind_dept' : 'sf_kind_shop')),
+            h('div.card-head.sf-head', h('b', h('bdi', shopName(s0.shop_party_id))), h('span.pill', t(s0.kind === 'dept' ? 'sf_kind_dept' : 'sf_kind_shop')),
               h('span.muted.num', s0.order_no + ' · ' + fmtDate(String(s0.created_at).slice(0, 10))), h('span.muted', t('sf_items') + ': ' + g0.length)),
             ...g0.map((s) => h('div.sf-row',
               // the shop ordered 5, the store had 3: buy 2
