@@ -1572,3 +1572,5 @@ tr.cash-extra td { background: #eef6ff; }
 .sf-row p { margin: 0; }
 .sf-who { font-size: 1.08em; background: var(--navy); color: #fff; padding: 3px 12px; border-radius: 6px; }
 .sf-row b bdi, .req-card p b bdi { white-space: nowrap; }
+.sf-head { background: var(--navy); color: #fff; padding: 6px 10px; border-radius: 6px; }
+.sf-head .muted, .sf-head .qty-neg, .sf-head b { color: #fff; }

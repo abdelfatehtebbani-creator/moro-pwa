@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.437', date: '2026-12-20',
+    ar: { news: ['م.المشتريات: في عرض «حسب الصنف» صار السطر الأول من كل بطاقة (الصنف، المخزن، المجموع للشراء، عدد الطلبات) بخلفية داكنة مثل «حسب الطلب».'] },
+    en: { news: ['Purchasing: in «By item», the first line of each card (item, store, total to buy, requests) now has a dark background like «By request».'] } },
   { v: '0.9.436', date: '2026-12-20',
     ar: { news: ['م.المشتريات: عرض «حسب الطلب» في «للمتابعة» صار بطاقة لكل طلبية محل أو طلب قسم. اسم المحل أو القسم يظهر مرة واحدة أعلى البطاقة بلون مميز، وتحته أصنافه بأزرارها.'] },
     en: { news: ['Purchasing: «By request» in «To follow» now shows one card per shop order or dept request, with the shop or dept named once at the top in colour and its items below with their buttons.'] } },
