@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.433', date: '2026-12-20',
+    ar: { news: ['م.المشتريات: جدول «يُقترح شراؤه» فيه عمود جديد «طلبيات الأقسام»: عدد طلبات الأقسام في آخر 30 يومًا التي استلمت الصنف فعلًا، بجانب «طلبيات المحلات».'] },
+    en: { news: ['Purchasing: the «Worth buying early» table has a new column, Dept requests: how many dept requests in the last 30 days received the item, next to Shop orders.'] } },
   { v: '0.9.431', date: '2026-12-19',
     ar: { news: ['م.المشتريات: لحظة اعتماد م.التوزيع للطلبية، ما لا يكفيه رصيد مخازن المواد الأولية يظهر لك في «تجهيز الطلبيات» ← «النقص» ← «للمتابعة». شاشة أمين المخزن لم تتغير، وما وصلك لا يتغير بعد ذلك بأي إجراء من التوزيع أو المخزن.',
       'لكل صنف ثلاثة أزرار: «اشتريته وسلّمته للمحل» (المورد، الكمية، السعر، والصلاحية للمواد الغذائية؛ يُسجَّل دخول وخروج معًا وتصل للكاشير طلبية «P-رقم الطلبية» ليستلمها، ويمكن تسجيل جزء)، «يستلمه المخزن اليوم» (يُغلق فقط)، «تعذّر توفيره» مع السبب.',

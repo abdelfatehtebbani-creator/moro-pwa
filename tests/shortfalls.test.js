@@ -136,8 +136,14 @@ test('worth buying early: only items that move and whose free stock covers less 
                        { movement_id: 'M2', kind: 'ISSUE', date: d(5), party_id: 'P002', item_id: 'I0004', qty: -300, unit: 'KG', status: 'active' },
                        { movement_id: 'M3', kind: 'ISSUE', date: d(2), party_id: 'P002', item_id: 'I0003', qty: -60, unit: 'PC', status: 'active' },
                        { movement_id: 'M4', kind: 'ISSUE', date: d(60), party_id: 'P002', item_id: 'I0005', qty: -60, unit: 'PC', status: 'active' }]);
+  // dept requests: two got napkins, one asked but got none, one too old
+  g.seed('Requests', [{ request_id: 'R1', date: d(2), party_id: 'P002', status: 'fulfilled' }, { request_id: 'R2', date: d(4), party_id: 'P002', status: 'partial' },
+                      { request_id: 'R3', date: d(4), party_id: 'P002', status: 'rejected' }, { request_id: 'R4', date: d(40), party_id: 'P002', status: 'fulfilled' }]);
+  g.seed('RequestLines', [{ request_id: 'R1', line_no: 1, item_id: 'I0003', qty: 30, issued_qty: 30 }, { request_id: 'R2', line_no: 1, item_id: 'I0003', qty: 30, issued_qty: 10 },
+                          { request_id: 'R2', line_no: 2, item_id: 'I0003', qty: 5, issued_qty: 5 }, { request_id: 'R3', line_no: 1, item_id: 'I0003', qty: 9, issued_qty: 0 },
+                          { request_id: 'R4', line_no: 1, item_id: 'I0003', qty: 9, issued_qty: 9 }]);
   const r = g.api('shortfall.suggest', {}, tok.buyer);
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual(r.data.rows.map((x) => [x.item_id, x.cover, x.suggest]), [['I0003', 0, 28]]);
+  assert.deepEqual(r.data.rows.map((x) => [x.item_id, x.cover, x.suggest, x.dept_reqs]), [['I0003', 0, 28, 2]]);
   assert.deepEqual(g.api('shortfall.suggest', { cover: 14 }, tok.buyer).data.rows.map((x) => x.item_id), ['I0003', 'I0004', 'I0001']);
 });

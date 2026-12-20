@@ -111,6 +111,13 @@ var Shortfalls = {
       if (!x.item_id || !sent[x.order_id] || x.status === 'removed') return;
       (orders[x.item_id] = orders[x.item_id] || {})[x.order_id] = true;
     });
+    // the depts: how many of their requests in the period got the item (something of it was issued to them)
+    var depts = {}, reqIn = {};
+    Repo.all('Requests').forEach(function (r) { var dt = String(r.date).slice(0, 10); if (dt > from && dt <= today) reqIn[r.request_id] = true; });
+    Repo.all('RequestLines').forEach(function (x) {
+      if (!x.item_id || !reqIn[x.request_id] || !(Number(x.issued_qty) > 0)) return;
+      (depts[x.item_id] = depts[x.item_id] || {})[x.request_id] = true;
+    });
     var waiting = {};
     Repo.all('Shortfalls').forEach(function (sf) { if (sf.status === 'open') waiting[sf.item_id] = Util.round((waiting[sf.item_id] || 0) + Shortfalls.left(sf)); });
     var out = [];
@@ -123,7 +130,7 @@ var Shortfalls = {
       var c = free / avg;
       if (c >= cover) return;
       out.push({ item_id: id, store: Stores.of(it), unit: it.unit, balance: Util.round(Shop.balance(id)), free: Util.round(free), used: used[id],
-        daily: Util.round(avg), cover: Math.floor(c), orders: Object.keys(orders[id] || {}).length, waiting: waiting[id] || 0,
+        daily: Util.round(avg), cover: Math.floor(c), orders: Object.keys(orders[id] || {}).length, dept_reqs: Object.keys(depts[id] || {}).length, waiting: waiting[id] || 0,
         suggest: Math.max(0, Math.ceil((avg * ahead - free) * 100) / 100) });
     });
     out.sort(function (a, b) { return a.cover - b.cover || b.used - a.used || b.orders - a.orders; });
