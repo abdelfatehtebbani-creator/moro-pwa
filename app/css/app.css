@@ -1570,3 +1570,5 @@ tr.cash-extra td { background: #eef6ff; }
 .sf-tools select { max-width: 260px; }
 .sf-row { border-top: 1px dashed var(--line); padding-top: 8px; display: grid; gap: 6px; }
 .sf-row p { margin: 0; }
+.sf-who { font-size: 1.08em; background: var(--navy); color: #fff; padding: 3px 12px; border-radius: 6px; }
+.sf-row b bdi, .req-card p b bdi { white-space: nowrap; }

@@ -130,19 +130,29 @@ export async function render(root) {
         });
       };
       // one card per shortage (reads on a phone as on a computer)
-      const cards = sfGroup === 'item' ? byItem() : list.map((s) => h('div.req-card',
-        h('div.card-head', h('b', h('bdi', Data.nameOf(itemOf(s.item_id)))), storePill(s.store), h('span', h('bdi', shopName(s.shop_party_id))),
-          h('span.muted.num', s.order_no + ' · ' + fmtDate(String(s.created_at).slice(0, 10)))),
-        // the shop ordered 5, the store had 3: buy 2 (what was bought so far shows only once something was bought)
-        h('p', s.ordered_qty != null ? [t(s.kind === 'dept' ? 'sf_dept_asked' : 'sf_ordered'), ' ', h('b', q(s, s.ordered_qty)), ' · ', t('sf_store_had'), ' ', h('b', q(s, s.store_qty)), ' · '] : '',
-          t('sf_to_buy'), ' ', h('b.qty-neg', q(s, s.qty)),
-          sfView === 'open' ? '' : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : s.status === 'to_store' ? 'soon' : 'low') }, t('sf_st_' + s.status))]),
-        sfView === 'closed' && s.status === 'done' ? h('p', t('sf_bought'), ' ', h('b', q(s, s.bought_qty))) : '',
-        s.buys.length ? h('p.muted', s.buys.map((b) => b.order_no + ': ' + fmtNum(r6((Number(b.qty) || 0) / itemSu(s).f)) + ' ' + itemSu(s).u).join(' · ')) : '',
-        s.reason ? h('small.muted', t('reason'), ': ', s.reason) : '',
-        sfView === 'open'
-          ? btns(s)
-          : h('small.muted', s.note ? s.note + ' · ' : '', fmtDate(String(s.closed_at).slice(0, 10)), s.closed_by_name ? ' · ' + s.closed_by_name : '')));
+      // by request (the user, 2026-12-20): one card per shop order / dept request, who asked shown once at the top, its items below
+      const byOrder = () => {
+        const groups = new Map();
+        list.forEach((s) => { const k = s.order_no + '|' + s.shop_party_id; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
+        return [...groups.values()].map((g0) => {
+          const s0 = g0[0];
+          return h('div.req-card',
+            h('div.card-head', h('b.sf-who', h('bdi', shopName(s0.shop_party_id))), h('span.pill', t(s0.kind === 'dept' ? 'sf_kind_dept' : 'sf_kind_shop')),
+              h('span.muted.num', s0.order_no + ' · ' + fmtDate(String(s0.created_at).slice(0, 10))), h('span.muted', t('sf_items') + ': ' + g0.length)),
+            ...g0.map((s) => h('div.sf-row',
+              // the shop ordered 5, the store had 3: buy 2
+              h('p', h('b', h('bdi', Data.nameOf(itemOf(s.item_id)))), ' ', storePill(s.store), ' · ',
+                s.ordered_qty != null ? [t(s.kind === 'dept' ? 'sf_dept_asked' : 'sf_ordered'), ' ', h('b', q(s, s.ordered_qty)), ' · ', t('sf_store_had'), ' ', h('b', q(s, s.store_qty)), ' · '] : '',
+                t('sf_to_buy'), ' ', h('b.qty-neg', q(s, s.qty)),
+                sfView === 'open' ? '' : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : s.status === 'to_store' ? 'soon' : 'low') }, t('sf_st_' + s.status))]),
+              sfView === 'closed' && s.status === 'done' ? h('p', t('sf_bought'), ' ', h('b', q(s, s.bought_qty)),
+                s.buys.length ? h('span.muted', ' (' + s.buys.map((b) => b.order_no).join(' · ') + ')') : '') : '',
+              s.reason && s.kind === 'dept' ? h('small.muted', t('reason'), ': ', s.reason) : '',
+              sfView === 'open' ? btns(s)
+                : h('small.muted', s.note ? s.note + ' · ' : '', fmtDate(String(s.closed_at).slice(0, 10)), s.closed_by_name ? ' · ' + s.closed_by_name : ''))));
+        });
+      };
+      const cards = sfGroup === 'item' ? byItem() : byOrder();
       parts.push(h('h3', t('sf_title')), h('small.muted', t('sf_help')), sub, tools,
         ...(cards.length ? cards : [h('p.empty', sfView === 'open' ? t('sf_none') : t('no_rows'))]),
         h('h3', t('sf_suggest_title')));

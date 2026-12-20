@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.436', date: '2026-12-20',
+    ar: { news: ['م.المشتريات: عرض «حسب الطلب» في «للمتابعة» صار بطاقة لكل طلبية محل أو طلب قسم. اسم المحل أو القسم يظهر مرة واحدة أعلى البطاقة بلون مميز، وتحته أصنافه بأزرارها.'] },
+    en: { news: ['Purchasing: «By request» in «To follow» now shows one card per shop order or dept request, with the shop or dept named once at the top in colour and its items below with their buttons.'] } },
   { v: '0.9.435', date: '2026-12-20',
     ar: { news: ['م.المشتريات: في قائمة «للمتابعة» فلتر «كل المحلات والأقسام» لعرض محل أو قسم واحد، وزرّا «حسب الطلب» و«حسب الصنف». عرض «حسب الصنف» يجمع الصنف المطلوب من عدة محلات وأقسام في بطاقة واحدة مع «المجموع للشراء»، وتحتها كل طلب بأزراره.'] },
     en: { news: ['Purchasing: the «To follow» list has a shop/dept filter and By request / By item buttons. By item puts an item asked by several shops and depts on one card with its total to buy, each request below with its buttons.'] } },
