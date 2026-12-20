@@ -251,6 +251,37 @@ test('cashier shift: the cashier chooses the shop they work in; another cashier 
   assert.equal(g.api('orders.save', { lines: [{ item_id: 'I0001', qty: 1 }], send: true }, tok.cash2).data.order.shop_party_id, 'P002');
 });
 
+test('a shift left open is closed when the working day starts (05:00), whenever it was opened; one opened after stays', () => {
+  const { g, tok, user } = env();
+  user('cash2', 'cashier');
+  assert.equal(g.api('orders.shift', { shop: 'P003' }, tok.cash2).ok, true);
+  const c2 = g.rows('Users').find((u) => u.username === 'cash2').user_id;
+  const at = g.run('Orders.lastDayStart()');
+  assert.match(at, /T05:00:00$/);
+  // the shift was opened a minute before the day started: closed by the next request
+  g.run("var s = Repo.all('Shifts').filter(function (x) { return !x.closed_at; }).pop(); Repo.update('Shifts', 'shift_id', s.shift_id, { opened_at: '" + at.slice(0, 10) + "T04:59:00' }); Settings.set('shift_autoclose_at', ''); Repo.flush(); Repo.reset();");
+  assert.equal(g.api('orders.list', {}, tok.dist).ok, true);
+  const s = g.rows('Shifts').filter((x) => x.user_id === c2).pop();
+  assert.equal(String(s.closed_at).slice(0, 19), at);
+  assert.equal(s.amount, '');
+  assert.equal(g.rows('Users').find((u) => u.user_id === c2).shop, '');
+  assert.ok(g.rows('Audit').some((a) => a.action === 'shift_autoclose' && a.entity_id === s.shift_id));
+  // a shift opened after the day started stays open (the next 05:00 closes it), and it is done once a day
+  assert.equal(g.api('orders.shift', { shop: 'P003' }, tok.cash2).ok, true);
+  assert.equal(g.api('orders.list', {}, tok.dist).ok, true);
+  assert.equal(g.rows('Shifts').filter((x) => x.user_id === c2 && !x.closed_at).length, 1);
+});
+
+test('a cashier opening a shift in another shop: the old one closes and the accountants are told', () => {
+  const { g, tok, user } = env();
+  user('cash2', 'cashier');
+  user('acc', 'accountant');
+  assert.equal(g.api('orders.shift', { shop: 'P003' }, tok.cash2).ok, true);
+  g.api('orders.shiftEnd', { amount: 0 }, tok.cashier);
+  assert.equal(g.api('orders.shift', { shop: 'P002' }, tok.cash2).ok, true);
+  assert.ok(g.rows('Audit').some((a) => a.action === 'shift_close_moved'));
+});
+
 test('one open shift per cashier: a double press keeps one shift; ending it leaves none open', () => {
   const { g, tok, user } = env();
   user('cash2', 'cashier');
