@@ -1565,3 +1565,8 @@ tr.cash-extra td { background: #eef6ff; }
 /* cash purchases: a light shade on every other line, easier to follow across the row (refused / extra lines keep their colour) */
 .cash-zebra > tbody > tr:nth-child(even):not(.cash-off):not(.cash-extra) > td { background: #f1f5f9; }
 .cash-zebra > tbody > tr:not(.cash-off):not(.cash-extra):hover > td { background: #e6f2f1; }
+/* purchasing's «to follow» list: filter by shop/dept + by request / by item (0.9.435) */
+.sf-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.sf-tools select { max-width: 260px; }
+.sf-row { border-top: 1px dashed var(--line); padding-top: 8px; display: grid; gap: 6px; }
+.sf-row p { margin: 0; }

@@ -12,6 +12,8 @@ import { awake } from '../activity.js';
 
 let tab = 'open';
 let sfView = 'open';       // the shortfalls followed by purchasing: open or closed
+let sfGroup = 'order';     // … one card per shortage, or one per item with its total (the user's request 2026-12-20)
+let sfWho = '';            // … only this shop or dept
 let opened = false;        // the first time: purchasing with only shortfalls waiting opens on them
 let group = '';            // the department or store tab
 let cleanup = null;
@@ -100,8 +102,35 @@ export async function render(root) {
       const sub = h('div.tabs.shop-groups', ['open', 'closed'].map((k) => h('button', { type: 'button', class: k === sfView ? 'on' : '',
         onclick: () => { sfView = k; shown = ''; load(); } }, t('sf_' + k), k === 'open' && sfView === 'open' ? h('small', ' ' + got.sf.length) : '')));
       const q = (s, n) => h('bdi', fmtNum(r6((Number(n) || 0) / itemSu(s).f)) + ' ' + itemSu(s).u);
-      // one card per item (reads on a phone as on a computer)
-      const cards = got.sf.map((s) => h('div.req-card',
+      // filter by shop/dept; group by item so the total to buy of an item asked by several shops/depts shows at once
+      const whos = [...new Set(got.sf.map((s) => s.shop_party_id))].sort((a, b) => shopName(a).localeCompare(shopName(b)));
+      if (sfWho && !whos.includes(sfWho)) sfWho = '';
+      const who = h('select.input#sf-who', { onchange: () => { sfWho = who.value; drawShortage(got); } },
+        h('option', { value: '' }, t('sf_all_who')), whos.map((id) => h('option', { value: id, selected: id === sfWho }, shopName(id))));
+      const grp = h('div.tabs', ['order', 'item'].map((k) => h('button', { type: 'button', class: k === sfGroup ? 'on' : '',
+        onclick: () => { sfGroup = k; drawShortage(got); } }, t('sf_by_' + k))));
+      const tools = got.sf.length ? h('div.sf-tools', who, grp) : '';
+      const list = got.sf.filter((s) => !sfWho || s.shop_party_id === sfWho);
+      const btns = (s) => h('div.form-actions', h('button.btn', { type: 'button', onclick: () => sfBuy(s) }, t('sf_buy')),
+        h('button.btn.secondary', { type: 'button', onclick: () => sfStore(s) }, t('sf_to_store')),
+        h('button.btn.secondary', { type: 'button', onclick: () => sfFail(s) }, t('sf_fail')));
+      const byItem = () => {
+        const groups = new Map();
+        list.forEach((s) => { if (!groups.has(s.item_id)) groups.set(s.item_id, []); groups.get(s.item_id).push(s); });
+        return [...groups.values()].map((g0) => {
+          const s0 = g0[0], tot = g0.reduce((a, s) => a + (sfView === 'open' ? s.qty : (Number(s.bought_qty) || 0)), 0);
+          return h('div.req-card',
+            h('div.card-head', h('b', h('bdi', Data.nameOf(itemOf(s0.item_id)))), storePill(s0.store),
+              h('span', t(sfView === 'open' ? 'sf_total_buy' : 'sf_bought'), ': ', h('b.qty-neg', q(s0, tot))), h('span.muted', t('sf_requests') + ': ' + g0.length)),
+            ...g0.map((s) => h('div.sf-row',
+              h('p', h('b', h('bdi', shopName(s.shop_party_id))), ' · ', h('span.muted.num', s.order_no + ' · ' + fmtDate(String(s.created_at).slice(0, 10))), ' · ',
+                t('sf_to_buy'), ' ', h('b', q(s, s.qty)),
+                sfView === 'open' ? '' : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : s.status === 'to_store' ? 'soon' : 'low') }, t('sf_st_' + s.status))]),
+              sfView === 'open' ? btns(s) : '')));
+        });
+      };
+      // one card per shortage (reads on a phone as on a computer)
+      const cards = sfGroup === 'item' ? byItem() : list.map((s) => h('div.req-card',
         h('div.card-head', h('b', h('bdi', Data.nameOf(itemOf(s.item_id)))), storePill(s.store), h('span', h('bdi', shopName(s.shop_party_id))),
           h('span.muted.num', s.order_no + ' · ' + fmtDate(String(s.created_at).slice(0, 10)))),
         // the shop ordered 5, the store had 3: buy 2 (what was bought so far shows only once something was bought)
@@ -112,11 +141,9 @@ export async function render(root) {
         s.buys.length ? h('p.muted', s.buys.map((b) => b.order_no + ': ' + fmtNum(r6((Number(b.qty) || 0) / itemSu(s).f)) + ' ' + itemSu(s).u).join(' · ')) : '',
         s.reason ? h('small.muted', t('reason'), ': ', s.reason) : '',
         sfView === 'open'
-          ? h('div.form-actions', h('button.btn', { type: 'button', onclick: () => sfBuy(s) }, t('sf_buy')),
-            h('button.btn.secondary', { type: 'button', onclick: () => sfStore(s) }, t('sf_to_store')),
-            h('button.btn.secondary', { type: 'button', onclick: () => sfFail(s) }, t('sf_fail')))
+          ? btns(s)
           : h('small.muted', s.note ? s.note + ' · ' : '', fmtDate(String(s.closed_at).slice(0, 10)), s.closed_by_name ? ' · ' + s.closed_by_name : '')));
-      parts.push(h('h3', t('sf_title')), h('small.muted', t('sf_help')), sub,
+      parts.push(h('h3', t('sf_title')), h('small.muted', t('sf_help')), sub, tools,
         ...(cards.length ? cards : [h('p.empty', sfView === 'open' ? t('sf_none') : t('no_rows'))]),
         h('h3', t('sf_suggest_title')));
     }

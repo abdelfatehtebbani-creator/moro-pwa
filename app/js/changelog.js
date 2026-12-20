@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.435', date: '2026-12-20',
+    ar: { news: ['م.المشتريات: في قائمة «للمتابعة» فلتر «كل المحلات والأقسام» لعرض محل أو قسم واحد، وزرّا «حسب الطلب» و«حسب الصنف». عرض «حسب الصنف» يجمع الصنف المطلوب من عدة محلات وأقسام في بطاقة واحدة مع «المجموع للشراء»، وتحتها كل طلب بأزراره.'] },
+    en: { news: ['Purchasing: the «To follow» list has a shop/dept filter and By request / By item buttons. By item puts an item asked by several shops and depts on one card with its total to buy, each request below with its buttons.'] } },
   { v: '0.9.434', date: '2026-12-20',
     ar: { news: ['م.المشتريات: جدول «يُقترح شراؤه» فيه عمود جديد «طلبيات الأقسام»: عدد طلبات الأقسام في آخر 30 يومًا التي استلمت الصنف فعلًا، بجانب «طلبيات المحلات».',
       'قائمة «للمتابعة» تشمل الأقسام أيضًا: إذا صرف أمين المخزن جزءًا من بند في طلب قسم أو رفضه، والرصيد لا يكفي الباقي، يصل الناقص للمشتريات («القسم طلب · المخزن به · اشترِ»). الشراء يُسجَّل دخولًا من المورد وخروجًا للقسم، ويُبلَّغ صاحب الطلب. طلب القسم نفسه لا يتغير.'] },
