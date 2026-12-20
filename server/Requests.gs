@@ -108,6 +108,10 @@ var Requests = {
           return x.request_id === l.request_id && Number(x.line_no) === Number(l.line_no);
         }, ch);
       });
+      // what the stock left cannot cover of the storekeeper's lines given in part: to purchasing (the user's choice 2026-12-20)
+      Shortfalls.fromRequest(session, req, Repo.all('RequestLines').filter(function (x) {
+        return x.request_id === req.request_id && mine(x) && Number(x.issued_qty || 0) < Number(x.qty) && String(x.wait || '') === 'yes';
+      }));
       var status = Requests.statusOf(req.request_id);
       Repo.update('Requests', 'request_id', req.request_id, { status: status, fulfilled_by: session.user_id, fulfilled_at: Util.nowIso() });
       return { request_id: req.request_id, status: status, doc_no: saved.saved[0].doc_no, version: Version.bump() };
@@ -193,6 +197,10 @@ var Requests = {
         Repo.updateWhere('RequestLines', function (x) { return x.request_id === l.request_id && Number(x.line_no) === Number(l.line_no); },
           { reason: reason, wait: '' });
       });
+      // refused for want of stock: what the stock cannot cover goes to purchasing
+      Shortfalls.fromRequest(session, req, Repo.all('RequestLines').filter(function (x) {
+        return x.request_id === req.request_id && lines.some(function (l) { return Number(l.line_no) === Number(x.line_no); });
+      }));
       var status = Requests.statusOf(req.request_id);
       Repo.update('Requests', 'request_id', req.request_id, { status: status, fulfilled_by: session.user_id, fulfilled_at: Util.nowIso() });
       Audit.log(session.user_id, 'request_reject', 'Requests', req.request_id, before, { reason: reason });

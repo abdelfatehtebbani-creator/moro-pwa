@@ -147,3 +147,49 @@ test('worth buying early: only items that move and whose free stock covers less 
   assert.deepEqual(r.data.rows.map((x) => [x.item_id, x.cover, x.suggest, x.dept_reqs]), [['I0003', 0, 28, 2]]);
   assert.deepEqual(g.api('shortfall.suggest', { cover: 14 }, tok.buyer).data.rows.map((x) => x.item_id), ['I0003', 'I0004', 'I0001']);
 });
+
+test('shortfalls: a dept request the storekeeper gives in part or refuses, and the stock cannot cover, goes to purchasing', () => {
+  const { g, tok, bal } = env();
+  const today = g.run('Util.today()');
+  const ask = (qty) => g.api('requests.create', { date: today, party_id: 'P001', lines: [{ item_id: 'I0001', qty }] }, tok.admin).data.request_id;
+  const r1 = ask(10), r2 = ask(8);
+  // part given while the stock still covers the rest: nothing to purchasing
+  assert.equal(g.api('requests.fulfil', { request_id: r2, lines: [{ line_no: 1, qty: 3 }] }, tok.store).ok, true);
+  assert.equal(g.api('shortfall.list', {}, tok.buyer).data.length, 0);
+  // 7 of 10 given, the stock is empty: 3 to buy
+  assert.equal(g.api('requests.fulfil', { request_id: r1, lines: [{ line_no: 1, qty: 7 }] }, tok.store).ok, true);
+  assert.equal(bal('I0001'), 0);
+  let open = g.api('shortfall.list', {}, tok.buyer).data;
+  assert.deepEqual(open.map((s) => [s.kind, s.order_no, s.shop_party_id, s.ordered_qty, s.store_qty, s.qty]), [['dept', r1, 'P001', 10, 7, 3]]);
+  // the requester keeps asking for the rest of r2, the storekeeper refuses it: 5 to buy, once
+  g.api('requests.followup', { request_id: r2, lines: [{ line_no: 1, qty: 0 }] }, tok.admin);
+  open = g.api('shortfall.list', {}, tok.buyer).data;
+  assert.equal(open.length, 1, 'r2 was not refused: the requester kept what was given');
+  const r4 = g.api('requests.create', { date: today, party_id: 'P001', lines: [{ item_id: 'I0001', qty: 2 }] }, tok.admin);
+  assert.equal(r4.error.code, 'request_over_stock');
+  // buy r1's 3 kg: in from the supplier and out to the dept, no order, the request unchanged
+  const sf = open[0];
+  const b = g.api('shortfall.buy', { shortfall_id: sf.shortfall_id, client_id: 'd1', qty: 3, party_id: 'P009', price: 2, expiry: '2099-01-01' }, tok.buyer);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.equal(b.data.shortfall.status, 'done');
+  assert.equal(b.data.order, undefined);
+  const movs = g.rows('Movements').filter((m) => String(m.client_id).startsWith('d1-'));
+  assert.deepEqual(movs.map((m) => [m.kind, m.party_id, Number(m.qty)]), [['RECEIPT', 'P009', 3], ['ISSUE', 'P001', -3]]);
+  assert.equal(bal('I0001'), 0);
+  assert.equal(g.rows('RequestLines').find((l) => l.request_id === r1).issued_qty, 7, 'the request itself does not change');
+  assert.equal(g.rows('Orders').filter((o) => String(o.order_no).startsWith('P-')).length, 0);
+});
+
+test('shortfalls: a dept line refused when the stock is gone goes to purchasing with the reason', () => {
+  const { g, tok } = env();
+  const today = g.run('Util.today()');
+  const ask = (qty) => g.api('requests.create', { date: today, party_id: 'P001', lines: [{ item_id: 'I0001', qty }] }, tok.admin).data.request_id;
+  const r1 = ask(10), r2 = ask(6);
+  g.api('requests.fulfil', { request_id: r1 }, tok.store);
+  assert.equal(g.api('shortfall.list', {}, tok.buyer).data.length, 0, 'r1 given in full');
+  assert.equal(g.api('requests.reject', { request_id: r2, reason: 'No stock' }, tok.store).ok, true);
+  const open = g.api('shortfall.list', {}, tok.buyer).data;
+  assert.deepEqual(open.map((s) => [s.order_no, s.qty, s.store_qty]), [[r2, 6, 0]]);
+  assert.match(open[0].reason, /No stock/);
+  assert.equal(g.api('shortfall.fail', { shortfall_id: open[0].shortfall_id, reason: 'None in the market' }, tok.buyer).ok, true);
+});
