@@ -332,6 +332,7 @@ function handleRequest(body) {
     if (PUBLIC[action]) { var pub = PUBLIC[action](payload); Repo.flush(); return Push.keep() ? { ok: true, data: pub, push: true } : { ok: true, data: pub }; }
     if (LINK_ROUTES[action]) { Link.check(payload.key); var lk = LINK_ROUTES[action](payload); Repo.flush(); return { ok: true, data: lk }; }
     var session = Auth.verify(req.token);
+    Orders.autoCloseShifts();                      // the shifts left open when the working day started (once a day)
     Perm.check(action, session);
     var data = ROUTES[action](session, payload);
     Repo.flush();                                  // what was changed outside a lock (rare)

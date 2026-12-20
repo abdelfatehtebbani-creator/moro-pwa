@@ -689,11 +689,59 @@ var Orders = {
       // one left open in another shop is closed without its amount (the accountant writes what was received)
       var mine = Repo.all('Shifts').filter(function (s) { return s.user_id === session.user_id && !s.closed_at; });
       if (mine.some(function (s) { return s.shop_party_id === shop; })) return { shop: shop, version: Version.bump() };
-      mine.forEach(function (s) { Repo.update('Shifts', 'shift_id', s.shift_id, { closed_at: now, amount: '', note: 'Left open: closed when the cashier opened a shift in another shop', closed_by: session.user_id }); });
+      mine.forEach(function (s) {
+        Repo.update('Shifts', 'shift_id', s.shift_id, { closed_at: now, amount: '', note: 'Left open: closed when the cashier opened a shift in another shop', closed_by: session.user_id });
+        Audit.log(session.user_id, 'shift_close_moved', 'Shifts', s.shift_id, null, { shop: s.shop_party_id, to: shop });
+        // the accountants and the old shop's managers are told, as when another cashier takes a shop
+        var was = Repo.find('Parties', 'party_id', s.shop_party_id);
+        var who = (was ? was.name : s.shop_party_id) + ': ' + (session.display_name || session.user_id);
+        var ar = ['نوبة أُغلقت دون مبلغ', who + ' فتح نوبة في ' + party.name + ' دون أن يُنهي نوبته هنا'];
+        var en = ['A shift closed without its amount', who + ' opened a shift in ' + party.name + ' without ending this one'];
+        OrderNotify.send(Push.usersWith('shifts.receive'), session, 'accounts', ar, en);
+        Branches.tell(s.shop_party_id, session, ar, en);
+      });
       Repo.append('Shifts', [{ shift_id: 'SH' + Util.pad(Settings.next('seq_shift', 0), 5), user_id: session.user_id, shop_party_id: shop,
         opened_at: Util.nowIso(), closed_at: '', amount: '', note: '', closed_by: '', client_id: '' }]);
       Audit.log(session.user_id, 'shift_open', 'Users', session.user_id, null, { shop: shop });
       return { shop: shop, version: Version.bump() };
+    });
+  },
+
+  /** The last time the working day started (day_start_hour, 05:00 Qatar time when not set): YYYY-MM-DDTHH:00:00. */
+  lastDayStart: function () {
+    var now = Util.nowIso(), h = Orders.dayStartHour();
+    var at = now.slice(0, 10) + 'T' + (h < 10 ? '0' : '') + h + ':00:00';
+    if (now < at) { var x = new Date(now.slice(0, 10) + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); at = x.toISOString().slice(0, 10) + at.slice(10); }
+    return at;
+  },
+
+  /**
+   * Every cashier's shift still open when the working day starts (05:00) is closed then, whenever it was opened
+   * (the user's decision 2026-12-20): without its amount, the accountant writes what was received. The shop is free
+   * again, and the cashier, the accountants and the shop's managers are told. Done once for each day start, by the
+   * first request after it.
+   */
+  autoCloseShifts: function () {
+    var at = Orders.lastDayStart();
+    if (Settings.get('shift_autoclose_at', '') === at) return;
+    withLock(function () {
+      if (Settings.get('shift_autoclose_at', '') === at) return;
+      var open = Repo.all('Shifts').filter(function (s) { return !s.closed_at && String(s.opened_at || '') < at; });
+      open.forEach(function (s) {
+        Repo.update('Shifts', 'shift_id', s.shift_id, { closed_at: at, amount: '', note: 'Left open: closed automatically when the working day started', closed_by: '' });
+        var u = Repo.find('Users', 'user_id', s.user_id);
+        var still = Repo.all('Shifts').some(function (x) { return x.user_id === s.user_id && x.shop_party_id === s.shop_party_id && !x.closed_at; });
+        if (u && String(u.shop || '') === String(s.shop_party_id) && !still) Repo.update('Users', 'user_id', s.user_id, { shop: '' });
+        Audit.log('system', 'shift_autoclose', 'Shifts', s.shift_id, null, { shop: s.shop_party_id, user: s.user_id, closed_at: at });
+        var party = Repo.find('Parties', 'party_id', s.shop_party_id);
+        var name = (party ? party.name : s.shop_party_id) + ': ' + (u ? u.display_name : s.user_id);
+        var ar = ['نوبة أُغلقت دون مبلغ', name + ' لم يُنهِ نوبته، أُغلقت تلقائيًا عند بداية اليوم'];
+        var en = ['A shift closed without its amount', name + ' did not end the shift: closed automatically when the day started'];
+        OrderNotify.send([s.user_id].concat(Push.usersWith('shifts.receive')), null, 'accounts', ar, en);
+        Branches.tell(s.shop_party_id, null, ar, en);
+      });
+      Settings.set('shift_autoclose_at', at);
+      if (open.length) Version.bump();
     });
   },
 
