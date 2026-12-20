@@ -120,7 +120,7 @@ export async function render(root) {
         return [...groups.values()].map((g0) => {
           const s0 = g0[0], tot = g0.reduce((a, s) => a + (sfView === 'open' ? s.qty : (Number(s.bought_qty) || 0)), 0);
           return h('div.req-card',
-            h('div.card-head', h('b', h('bdi', Data.nameOf(itemOf(s0.item_id)))), storePill(s0.store),
+            h('div.card-head.sf-head', h('b', h('bdi', Data.nameOf(itemOf(s0.item_id)))), storePill(s0.store),
               h('span', t(sfView === 'open' ? 'sf_total_buy' : 'sf_bought'), ': ', h('b.qty-neg', q(s0, tot))), h('span.muted', t('sf_requests') + ': ' + g0.length)),
             ...g0.map((s) => h('div.sf-row',
               h('p', h('b', h('bdi', shopName(s.shop_party_id))), ' · ', h('span.muted.num', s.order_no + ' · ' + fmtDate(String(s.created_at).slice(0, 10))), ' · ',
