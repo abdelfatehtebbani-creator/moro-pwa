@@ -126,10 +126,10 @@ export async function render(root) {
       const qs = (x, n) => { const s0 = itemSu(x); return fmtNum(r6((Number(n) || 0) / s0.f)) + ' ' + s0.u; };
       body.replaceChildren(...parts, h('small.muted', t('sf_watch_help', { d: got.sug.days, c: got.sug.cover, a: got.sug.ahead })),
         rows.length ? h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('item')), h('th', t('balance')), h('th', t('sf_used', { d: got.sug.days })),
-          h('th', t('sf_cover')), h('th', t('sf_orders')), h('th', t('sf_suggest')))),
+          h('th', t('sf_cover')), h('th', t('sf_orders')), h('th', t('sf_dept_reqs')), h('th', t('sf_suggest')))),
           h('tbody', rows.map((x) => h('tr', h('td.wrap', h('bdi', Data.nameOf(itemOf(x.item_id))), ' ', storePill(x.store)),
             h('td.num', { class: x.free <= 0 ? 'qty-neg' : '' }, qs(x, x.free)), h('td.num', qs(x, x.used)),
-            h('td.num', { class: x.cover < 3 ? 'qty-neg' : '' }, String(x.cover)), h('td.num', x.orders ? String(x.orders) : '—'),
+            h('td.num', { class: x.cover < 3 ? 'qty-neg' : '' }, String(x.cover)), h('td.num', x.orders ? String(x.orders) : '—'), h('td.num', x.dept_reqs ? String(x.dept_reqs) : '—'),
             h('td.num', h('b', qs(x, x.suggest)), x.waiting ? h('small.muted', ' (' + t('sf_waiting') + ' ' + qs(x, x.waiting) + ')') : ''))))))
           : h('p.empty', t('no_rows')));
       return;
