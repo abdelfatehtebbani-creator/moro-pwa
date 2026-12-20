@@ -15,6 +15,11 @@
  *   «Cannot be found»: closed with a reason; the shop's cashier is told.
  *   «The store receives it today»: closed, nothing else happens (bought into the store as usual; the storekeeper hands it).
  *
+ *   Dept requests too (the user's choice 2026-12-20): when the storekeeper issues only part of a line, or refuses it,
+ *   and the stock left cannot cover the rest, what it lacks is copied here (once per line; request_id, req_line_no;
+ *   no order). «Bought and delivered» then is a RECEIPT and an ISSUE to the dept, with no order; the request itself
+ *   does not change. The person who asked is told.
+ *
  * Status: open → done (all bought) | failed (cannot be found) | to_store (the store receives it).
  */
 var Shortfalls = {
@@ -56,6 +61,37 @@ var Shortfalls = {
 
   left: function (s) { return Math.max(0, Util.round(Number(s.qty) - (Number(s.bought_qty) || 0))); },
 
+  /**
+   * A dept request line the storekeeper gave in part or refused (Requests.fulfil / reject, inside their lock): what the
+   * stock left cannot cover goes to purchasing, once per line. Final products are left out.
+   */
+  fromRequest: function (session, req, lines) {
+    var have = {}, now = Util.nowIso(), told = [];
+    Repo.all('Shortfalls').forEach(function (s) { if (s.request_id) have[s.request_id + ':' + s.req_line_no] = true; });
+    lines.forEach(function (l) {
+      if (have[req.request_id + ':' + l.line_no]) return;
+      var item = Repo.find('Items', 'item_id', l.item_id);
+      if (!item || Stores.of(item) === 'FINAL') return;
+      var left = Util.round(Number(l.qty) - (Number(l.issued_qty) || 0));
+      var b = Repo.find('Balances', 'item_id', l.item_id);
+      var miss = Util.round(left - Math.max(0, Number(b && b.qty) || 0));
+      if (!(miss > 0)) return;
+      Repo.append('Shortfalls', [{ shortfall_id: 'SF' + Util.pad(Settings.next('seq_shortfall', 0), 6), order_id: '', order_no: req.request_id,
+        line_id: '', shop_party_id: req.party_id, item_id: item.item_id, unit: item.unit, qty: miss, bought_qty: 0,
+        status: 'open', reason: l.reason ? 'رفضه أمين المخزن: ' + l.reason : 'صُرف جزء فقط والرصيد لا يكفي الباقي', created_at: now,
+        created_by: session ? session.user_id : '', closed_at: '', closed_by: '', buys: '', note: '',
+        ordered_qty: Number(l.qty) || 0, store_qty: Math.max(0, Util.round((Number(l.qty) || 0) - miss)),
+        request_id: req.request_id, req_line_no: l.line_no }]);
+      have[req.request_id + ':' + l.line_no] = true;
+      told.push({ item: item, qty: miss });
+    });
+    if (!told.length) return;
+    var dept = (Repo.find('Parties', 'party_id', req.party_id) || {}).name || req.party_id;
+    OrderNotify.send(Push.usersWith('shortfall.buy'), session, 'shoporders',
+      ['نقص للشراء ' + req.request_id, dept + ': ' + told.map(function (x) { return (x.item.name_ar || x.item.name) + ' ' + x.qty + ' ' + x.item.unit; }).join('، ')],
+      ['Shortage to buy ' + req.request_id, dept + ': ' + told.map(function (x) { return x.item.name + ' ' + x.qty + ' ' + x.item.unit; }).join(', ')]);
+  },
+
   view: function (s) {
     var item = Repo.find('Items', 'item_id', s.item_id) || {};
     var out = {};
@@ -66,8 +102,13 @@ var Shortfalls = {
     out.ordered_qty = s.ordered_qty === '' || s.ordered_qty == null ? null : Number(s.ordered_qty) || 0;
     out.store_qty = s.store_qty === '' || s.store_qty == null ? null : Number(s.store_qty) || 0;
     out.store = Stores.of(item);
+    out.kind = s.request_id ? 'dept' : 'shop';
     out.category = item.category || '';
     out.buys = String(s.buys || '').split(' ').filter(String).map(function (id) {
+      if (s.request_id) {
+        var mv = Repo.find('Movements', 'movement_id', id) || {};
+        return { order_id: '', order_no: mv.doc_no || id, status: 'delivered', qty: Math.abs(Number(mv.qty) || 0), at: mv.date || '' };
+      }
       var b = Repo.find('Orders', 'order_id', id) || {};
       var bi = (Repo.groupBy('OrderItems', 'order_id')[id] || [])[0] || {};
       return { order_id: id, order_no: b.order_no || id, status: b.status || '', qty: Number(bi.qty) || 0, at: b.delivered_at || '' };
@@ -175,7 +216,7 @@ var Shortfalls = {
     var price = Util.num(p.price);
     Util.require(price !== null && price >= 0, 'price_invalid');
     if (item.category === 'Food') Util.require(Util.isDate(p.expiry), 'expiry_required');
-    var purpose = 'Shortage of shop order ' + s0.order_no + ' bought for the shop';
+    var purpose = s0.request_id ? 'Shortage of dept request ' + s0.request_id + ' bought for the dept' : 'Shortage of shop order ' + s0.order_no + ' bought for the shop';
     // in from the supplier and out to the shop together: the stock does not change, nothing else can take it
     var saved = Movements.save(session, { movements: [
       { client_id: cid + '-in', kind: 'RECEIPT', date: date, party_id: party.party_id, item_id: item.item_id, qty: q, unit: unit,
@@ -183,6 +224,18 @@ var Shortfalls = {
         location: 'Direct to shop', expiry: item.category === 'Food' ? p.expiry : (Util.isDate(p.expiry) ? p.expiry : ''), purpose: purpose },
       { client_id: cid + '-out', kind: 'ISSUE', date: date, party_id: s0.shop_party_id, item_id: item.item_id, qty: q, unit: unit, purpose: purpose }
     ] }, ['RECEIPT', 'ISSUE'], '_checked').saved;
+    if (s0.request_id) return withLock(function () {
+      // a dept's: in from the supplier and out to the dept, nothing else (the request itself does not change)
+      var s = Repo.find('Shortfalls', 'shortfall_id', s0.shortfall_id), now = Util.nowIso();
+      Repo.update('Shortfalls', 'shortfall_id', s.shortfall_id, { bought_qty: Util.round((Number(s.bought_qty) || 0) + base),
+        buys: String(s.buys || '').split(' ').filter(String).concat([saved[1].movement_id]).join(' '), status: 'done', closed_at: now, closed_by: session.user_id });
+      Audit.log(session.user_id, 'shortfall_buy', 'Shortfalls', s.shortfall_id, null,
+        { qty: base, supplier: party.party_id, price: price, unit: unit, request: s.request_id, movements: [saved[0].movement_id, saved[1].movement_id] });
+      var req = Repo.find('Requests', 'request_id', s.request_id) || {};
+      OrderNotify.send([req.requested_by], session, 'requests', ['وصلك ' + (item.name_ar || item.name), 'اشتراه م.المشتريات لطلبك ' + s.request_id],
+        ['You got ' + item.name, 'Bought by purchasing for your request ' + s.request_id]);
+      return { shortfall: Shortfalls.view(Repo.find('Shortfalls', 'shortfall_id', s.shortfall_id)), version: Version.bump() };
+    });
     return withLock(function () {
       var s = Repo.find('Shortfalls', 'shortfall_id', s0.shortfall_id);
       var now = Util.nowIso();
@@ -237,6 +290,8 @@ var Shortfalls = {
       Audit.log(session.user_id, 'shortfall_fail', 'Shortfalls', s.shortfall_id, null, { reason: reason, left: Shortfalls.left(s) });
       var o = Repo.find('Orders', 'order_id', s.order_id);
       var item = Repo.find('Items', 'item_id', s.item_id) || { name: s.item_id };
+      if (s.request_id) { var rq = Repo.find('Requests', 'request_id', s.request_id) || {}; OrderNotify.send([rq.requested_by], session, 'requests',
+        ['تعذّر توفير صنف من طلبك ' + s.request_id, (item.name_ar || item.name) + ': ' + reason], ['An item of your request ' + s.request_id + ' cannot be found', item.name + ': ' + reason]); }
       if (o) OrderNotify.send(OrderNotify.cashiers(o), session, 'orders',
         ['تعذّر توفير صنف من طلبيتك ' + o.order_no, (item.name_ar || item.name) + ': ' + reason],
         ['An item of your order ' + o.order_no + ' cannot be found', item.name + ': ' + reason]);

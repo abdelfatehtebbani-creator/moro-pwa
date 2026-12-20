@@ -105,7 +105,7 @@ export async function render(root) {
         h('div.card-head', h('b', h('bdi', Data.nameOf(itemOf(s.item_id)))), storePill(s.store), h('span', h('bdi', shopName(s.shop_party_id))),
           h('span.muted.num', s.order_no + ' · ' + fmtDate(String(s.created_at).slice(0, 10)))),
         // the shop ordered 5, the store had 3: buy 2 (what was bought so far shows only once something was bought)
-        h('p', s.ordered_qty != null ? [t('sf_ordered'), ' ', h('b', q(s, s.ordered_qty)), ' · ', t('sf_store_had'), ' ', h('b', q(s, s.store_qty)), ' · '] : '',
+        h('p', s.ordered_qty != null ? [t(s.kind === 'dept' ? 'sf_dept_asked' : 'sf_ordered'), ' ', h('b', q(s, s.ordered_qty)), ' · ', t('sf_store_had'), ' ', h('b', q(s, s.store_qty)), ' · '] : '',
           t('sf_to_buy'), ' ', h('b.qty-neg', q(s, s.qty)),
           sfView === 'open' ? '' : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : s.status === 'to_store' ? 'soon' : 'low') }, t('sf_st_' + s.status))]),
         sfView === 'closed' && s.status === 'done' ? h('p', t('sf_bought'), ' ', h('b', q(s, s.bought_qty))) : '',
@@ -301,7 +301,7 @@ export async function render(root) {
       const childNo = 'P-' + s.order_no;
       return [h('h3', t('sf_buy'), ': ', h('bdi', Data.nameOf(it))),
         h('p', h('bdi', shopName(s.shop_party_id)), ' · ', t('sf_from'), ' ', s.order_no, ' · ', t('sf_to_buy'), ': ', h('b', fmtNum(r6(s.left / su0.f)) + ' ' + su0.u)),
-        h('small.muted', t('sf_buy_help', { n: childNo })),
+        h('small.muted', s.kind === 'dept' ? t('sf_buy_help_dept') : t('sf_buy_help', { n: childNo })),
         field(t('supplier'), sup, { wide: true }), field(t('qty'), qty), sw.el ? field(t('unit'), sw.el) : '',
         field(t('price') + ' / ' + t('unit'), price), h('p', t('amount'), ': ', total),
         exp ? field(t('expiry'), exp) : '', field(t('sf_invoice_opt'), inv), field(t('date'), date),
