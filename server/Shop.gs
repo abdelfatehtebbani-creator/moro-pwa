@@ -176,13 +176,21 @@ var Shop = {
     if (!lines.length) return;
     // the approval stands even if this fails (a product's recipe short of an ingredient): the lines stay open, and the
     // department hands them as before
-    try {
-      Shop.hand(session, { date: Util.today(), client_id: 'auto-' + orderId + '-' + Util.nowIso(),
-        lines: lines.map(function (l) { return { line_id: l.line_id, qty: Shop.left(l) }; }) }, true);
-      Audit.log(session.user_id, 'shop_auto_hand', 'Orders', orderId, null, { lines: lines.map(function (l) { return l.line_id; }) });
-    } catch (e) {
-      Audit.log(session.user_id, 'shop_auto_hand_failed', 'Orders', orderId, null, { error: String(e && (e.code || e.message) || e) });
-    }
+    // one line at a time: a product that cannot go (expired stock, a recipe short of an ingredient) stays open for its
+    // department, and does not hold back the other products of the order (it did until 0.9.439: one expired product
+    // left the whole order's products open)
+    var stamp = Util.nowIso(), done = [], failed = [];
+    lines.forEach(function (l) {
+      try {
+        Shop.hand(session, { date: Util.today(), client_id: 'auto-' + orderId + '-' + l.line_id + '-' + stamp,
+          lines: [{ line_id: l.line_id, qty: Shop.left(l) }] }, true);
+        done.push(l.line_id);
+      } catch (e) {
+        failed.push({ line_id: l.line_id, item_id: l.item_id, error: String(e && (e.code || e.message) || e) + (e && e.detail ? ': ' + e.detail : '') });
+      }
+    });
+    if (done.length) Audit.log(session.user_id, 'shop_auto_hand', 'Orders', orderId, null, { lines: done });
+    if (failed.length) Audit.log(session.user_id, 'shop_auto_hand_failed', 'Orders', orderId, null, { lines: failed });
   },
 
   /** The admin switches the departments' handing off (auto) or back on. p: {auto} */

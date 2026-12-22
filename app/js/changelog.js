@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.439', date: '2026-12-22',
+    ar: { news: ['التسليم التلقائي لمنتجات الأقسام عند اعتماد الطلبية صار صنفًا صنفًا. المنتج الذي لا يمكن تسليمه، مثل منتج له رصيد منتهي الصلاحية، يبقى وحده عند قسمه. قبل ذلك كان منتج واحد كهذا يوقف التسليم التلقائي لكل منتجات الطلبية.'] },
+    en: { news: ['Departments\' products are now handed automatically at approval one by one. A product that cannot go, such as one with expired stock, stays alone with its department. Before, one such product stopped the automatic handing of the whole order.'] } },
   { v: '0.9.438', date: '2026-12-20',
     ar: { news: ['م.المشتريات: في «حسب الطلب» صار رأس كل بطاقة (المحل أو القسم، رقم الطلبية، عدد الأصناف) بالشريط الأسود نفسه الذي في «حسب الصنف»، بالطول نفسه في العرضين.'] },
     en: { news: ['Purchasing: in «By request» each card header (shop or dept, order no., items) now has the same dark bar as «By item», the same length in both views.'] } },
