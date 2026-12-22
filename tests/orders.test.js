@@ -1246,3 +1246,18 @@ test('loading invoice: a final product with no price set is billed at its cost (
   assert.equal(r.prices.OA.I0002, Math.round(cost * 1.1 * 1e6) / 1e6);
   assert.equal(g.api('items.lastCosts', {}, tok.admin).data.final_costs.I0002, cost);
 });
+
+test('auto handing: one product with expired stock stays open for its department; the other products of the order are handed', () => {
+  const { g, tok } = env();
+  g.seed('Items', [{ item_id: 'I0005', name: 'KUNAFA TRAY', category: 'Food', unit: 'PC', min_stock: 0, active: true, store: 'FINAL', dept: 'P001' }]);
+  g.seed('Balances', [{ item_id: 'I0005', qty: 2, unit: 'PC' }]);
+  g.seed('Movements', [{ movement_id: 'MX1', date: '2020-01-01', kind: 'PROD_OUTPUT', item_id: 'I0005', qty: 2, unit: 'PC', expiry: '2020-01-02', status: 'active' }]);
+  g.api('settings.deptHandAuto', { auto: true }, tok.admin);
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0002', qty: 2 }, { item_id: 'I0005', qty: 1 }], send: true }, tok.cashier).data.order;
+  assert.equal(g.api('orders.approve', { order_id: o.order_id }, tok.dist).ok, true);
+  const lines = g.rows('ShopOrderLines').filter((l) => l.order_id === o.order_id);
+  assert.equal(lines.find((l) => l.item_id === 'I0002').status, 'handed');
+  assert.equal(lines.find((l) => l.item_id === 'I0005').status, 'open', 'expired stock: left to its department');
+  const fail = g.rows('Audit').find((a) => a.action === 'shop_auto_hand_failed' && a.entity_id === o.order_id);
+  assert.match(String(fail.after), /stock_expired/);
+});
