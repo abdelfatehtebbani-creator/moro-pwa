@@ -1,4 +1,5 @@
 // Small DOM helpers shared by the views.
+import { t } from './i18n.js';
 
 /** h('div.card', {onclick}, child, 'text', ...) – element builder. */
 export function h(tag, attrs, ...kids) {
@@ -89,6 +90,8 @@ export function dialog(build) {
 }
 
 const ICONS = {
+  eye: 'M12 5C6.5 5 2.7 9.1 1 12c1.7 2.9 5.5 7 11 7s9.3-4.1 11-7c-1.7-2.9-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  eye_off: 'M2.8 1.4 1.4 2.8l3.3 3.3C2.9 7.6 1.7 9.6 1 12c1.7 2.9 5.5 7 11 7 1.9 0 3.6-.5 5.1-1.3l4.1 4.1 1.4-1.4zM12 16.5A4.5 4.5 0 0 1 7.5 12c0-.8.2-1.6.6-2.3l1.9 1.9a2 2 0 0 0 2.4 2.4l1.9 1.9c-.7.4-1.5.6-2.3.6zM12 5c-1.3 0-2.6.2-3.7.6l2.1 2.1c.5-.1 1-.2 1.6-.2a4.5 4.5 0 0 1 4.5 4.5c0 .6-.1 1.1-.2 1.6l3.3 3.3c1.5-1.2 2.6-2.6 3.4-3.9C21.3 9.1 17.5 5 12 5z',
   exec: 'M3 13h2v7H3zm4-4h2v11H7zm4-4h2v15h-2zm4 7h2v8h-2zm4-3h2v11h-2zM3 3h18v2H3z',
   branches: 'M4 4h16l1 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zm1 8h2v6h4v-4h2v4h4v-6h2v8H5z',
   accounts: 'M4 10h3v7H4zm6.5 0h3v7h-3zM2 19h20v3H2zm15-9h3v7h-3zm-5-9L2 6v2h20V6z',
@@ -130,4 +133,25 @@ export function icon(name) {
   p.setAttribute('fill', 'currentColor');
   svg.append(p);
   return svg;
+}
+
+/**
+ * A PIN box with an eye button: a press shows the typed digits, a second press hides them again.
+ * Returns the wrapper; wrapper.input is the box itself (field() labels the box).
+ */
+export function showable(input) {
+  const btn = h('button.pin-eye', { type: 'button', tabindex: '-1' });
+  const draw = () => {
+    const shown = input.type === 'text';
+    btn.replaceChildren(icon(shown ? 'eye_off' : 'eye'));
+    btn.title = shown ? t('pin_hide') : t('pin_show');
+    btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-pressed', String(shown));
+  };
+  btn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the cursor in the box
+  btn.addEventListener('click', () => { input.type = input.type === 'password' ? 'text' : 'password'; draw(); input.focus(); });
+  draw();
+  const wrap = h('div.pin-wrap', input, btn);
+  wrap.input = input;
+  return wrap;
 }

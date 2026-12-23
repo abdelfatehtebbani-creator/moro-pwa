@@ -4,7 +4,7 @@ import { call } from '../api.js';
 import { Data, STORES, STORE_OPS } from '../data.js';
 import { t, errText } from '../i18n.js';
 import { IDLE_HOME_MINUTES } from '../config.js';
-import { h, toast, flash, fmtDate, trackFilled, dialog } from '../ui.js';
+import { h, toast, flash, fmtDate, trackFilled, dialog, showable } from '../ui.js';
 import { field, storePill } from '../components.js';
 import { readXlsx } from '../xlsx-read.js';
 
@@ -455,7 +455,7 @@ export async function render(root) {
         } catch (e) { err.textContent = errText(e); }
       };
       return [h('h3', u ? t('edit_user') : t('new_user')), field(t('display_name'), name), field(t('username'), user), field(t('role'), role),
-        field(u ? t('reset_pin') : t('pin'), pin), u ? h('label.check', active, ' ', t('active')) : null, shopField, vehicleField, deptField, branchField, devField, mfField,
+        field(u ? t('reset_pin') : t('pin'), showable(pin)), u ? h('label.check', active, ' ', t('active')) : null, shopField, vehicleField, deptField, branchField, devField, mfField,
         h('div.card-head', h('b', t('permissions')), reset), capBox,
         h('div.card-head', h('b', t('stores'))), h('small.muted', t('stores_help')), storeBox, opsHead, opsBox, err,
         h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: ok }, t('save')))];

@@ -1,10 +1,10 @@
 // Sign-in screen, and the one-time "create the admin account" screen on a fresh database.
 import { call, session } from '../api.js';
 import { t, errText, getLang, setLang } from '../i18n.js';
-import { h, flash, trackFilled } from '../ui.js';
+import { h, flash, trackFilled, showable } from '../ui.js';
 
 function field(label, input) {
-  return h('div.field', h('label', { for: input.id }, label), input);
+  return h('div.field', h('label', { for: (input.input || input).id }, label), input);
 }
 
 function shell(title, hint, body, onLang) {
@@ -40,7 +40,7 @@ export function showAuth(root, setupNeeded, noPin) {
       const newAcc = h('button.link.block', { type: 'button', onclick: () => { root.replaceChildren(registerForm()); const f = root.querySelector('input'); if (f) f.focus(); } }, t('reg_open'));
       // the development copy: every user in a list, filtered by role; a press signs in as that user
       const pickBox = noPin ? h('div.dev-users', h('p.muted', t('refreshing'))) : null;
-      const form = shell(t('login_title'), noPin ? t('login_no_pin') : null, [pickBox, field(t('username'), user), noPin ? null : field(t('pin'), pin), err, btn, newAcc], toggleLang);
+      const form = shell(t('login_title'), noPin ? t('login_no_pin') : null, [pickBox, field(t('username'), user), noPin ? null : field(t('pin'), showable(pin)), err, btn, newAcc], toggleLang);
       const signIn = async (name) => {
         btn.disabled = true; err.textContent = '';
         try {
@@ -118,7 +118,7 @@ export function showAuth(root, setupNeeded, noPin) {
       const btn = h('button.btn.block', { type: 'submit' }, t('reg_create'));
       const back = h('button.link.block', { type: 'button', onclick: render }, t('reg_back'));
       const form = shell(t('reg_hello', { n: w.name }), t(w.job === 'chef' ? 'reg_job_chef' : 'reg_job_assistant'),
-        [field(t('reg_dept'), dept), field(t('username'), user), h('small.muted', t('reg_user_help')), field(t('pin'), pin), field(t('pin_repeat'), pin2), err, btn, back], toggleLang);
+        [field(t('reg_dept'), dept), field(t('username'), user), h('small.muted', t('reg_user_help')), field(t('pin'), showable(pin)), field(t('pin_repeat'), showable(pin2)), err, btn, back], toggleLang);
       form.querySelector('form').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!dept.value) return flash(dept);
@@ -145,7 +145,7 @@ export function showAuth(root, setupNeeded, noPin) {
       const err = h('p.err-text', '');
       const btn = h('button.btn.block', { type: 'submit' }, t('create_admin'));
       const form = shell(t('setup_title'), t('setup_hint'),
-        [field(t('display_name'), name), field(t('username'), user), field(t('pin'), pin), field(t('pin_repeat'), pin2), err, btn], toggleLang);
+        [field(t('display_name'), name), field(t('username'), user), field(t('pin'), showable(pin)), field(t('pin_repeat'), showable(pin2)), err, btn], toggleLang);
       form.querySelector('form').addEventListener('submit', async (e) => {
         e.preventDefault();
         for (const f of [name, user, pin, pin2]) if (!f.value.trim()) return flash(f);

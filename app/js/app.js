@@ -9,7 +9,7 @@ import { MovStore } from './movstore.js';
 import { kv } from './db.js';
 import { Data } from './data.js';
 import { t, applyLang, getLang, setLang, errText, fmtDateTime, setAlias } from './i18n.js';
-import { h, icon, toast, flash, trackFilled, dialog, fmtDate } from './ui.js';
+import { h, icon, toast, flash, trackFilled, dialog, fmtDate, showable } from './ui.js';
 import { showAuth } from './views/login.js';
 import * as home from './views/home.js';
 import * as dashboard from './views/dashboard.js';
@@ -466,8 +466,8 @@ async function changePin() {
       try { const r = await call('auth.changePin', { old_pin: oldPin.value, new_pin: newPin.value }); session.token = r.token; close(true); }
       catch (e) { err.textContent = errText(e); }
     };
-    return [h('h3', t('change_pin')), h('div.field', h('label', t('old_pin')), oldPin), h('div.field', h('label', t('pin')), newPin),
-      h('div.field', h('label', t('pin_repeat')), newPin2), err,
+    return [h('h3', t('change_pin')), h('div.field', h('label', t('old_pin')), showable(oldPin)), h('div.field', h('label', t('pin')), showable(newPin)),
+      h('div.field', h('label', t('pin_repeat')), showable(newPin2)), err,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')), h('button.btn', { type: 'button', onclick: go }, t('save')))];
   });
   if (ok) toast(t('saved'), 'ok');
