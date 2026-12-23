@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.440', date: '2026-12-23',
+    ar: { news: ['في خانة الرمز زر عين: اضغطه لترى الرمز الذي كتبته، واضغطه مرة ثانية لإخفائه. موجود في شاشة الدخول، وتغيير الرمز، وفتح حساب، وشاشة المستخدمين.'] },
+    en: { news: ['PIN boxes now have an eye button: press it to see the PIN you typed, press again to hide it. On the sign-in screen, change PIN, opening an account and the users screen.'] } },
   { v: '0.9.439', date: '2026-12-22',
     ar: { news: ['التسليم التلقائي لمنتجات الأقسام عند اعتماد الطلبية صار صنفًا صنفًا. المنتج الذي لا يمكن تسليمه، مثل منتج له رصيد منتهي الصلاحية، يبقى وحده عند قسمه. قبل ذلك كان منتج واحد كهذا يوقف التسليم التلقائي لكل منتجات الطلبية.'] },
     en: { news: ['Departments\' products are now handed automatically at approval one by one. A product that cannot go, such as one with expired stock, stays alone with its department. Before, one such product stopped the automatic handing of the whole order.'] } },
