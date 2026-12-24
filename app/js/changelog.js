@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.441', date: '2026-12-24',
+    ar: { news: ['م.المشتريات: أزرار تبويب «النقص» («اشتريته وسلّمته» و«يستلمه المخزن اليوم» و«تعذّر توفيره») لا تظهر إلا لمن يملك صلاحيتها.'],
+      admin: 'صلاحيات «تجهيز الطلبيات» صارت مستقلة: «تبويب النقص» يعرض القائمة فقط، و«أزرار النقص» صلاحية جديدة للأزرار الثلاثة، و«طلبات الشراء الخاصة» لتبويبها فقط. من كانت عنده «طلبات الشراء الخاصة» احتفظ بالأزرار تلقائيًا. لمنح م.المشتريات الأزرار: المستخدمون ← حسابه ← «أزرار النقص».' },
+    en: { news: ['Purchasing: the Shortages tab buttons (bought and delivered, the store receives it today, cannot be found) show only for those allowed to use them.'],
+      admin: 'Shop orders permissions are now separate: «Shortages tab» shows the list only, the new «Shortage buttons» gives the three buttons, and «Special purchase requests» covers its own tab only. Those who had special requests kept the buttons.' } },
   { v: '0.9.440', date: '2026-12-23',
     ar: { news: ['في خانة الرمز زر عين: اضغطه لترى الرمز الذي كتبته، واضغطه مرة ثانية لإخفائه. موجود في شاشة الدخول، وتغيير الرمز، وفتح حساب، وشاشة المستخدمين.'] },
     en: { news: ['PIN boxes now have an eye button: press it to see the PIN you typed, press again to hide it. On the sign-in screen, change PIN, opening an account and the users screen.'] } },
