@@ -50,7 +50,7 @@ var PERM_TREE = [
     { key: 'tab_acc_opening', children: [{ leaf: 'accounts.opening' }, { leaf: 'accounts.start' }] }] },
   { key: 'returns', children: [{ leaf: 'returns.create' }, { leaf: 'returns.decide' }] },
   { key: 'shoporders', children: [{ leaf: 'shop.view' }, { leaf: 'shop.hand' }, { leaf: 'shop.unavailable' }, { leaf: 'shop.return' },
-    { leaf: 'shop.shortage' }, { leaf: 'shop.special' }, { leaf: 'shop.depts' }] },
+    { leaf: 'shop.shortage' }, { leaf: 'shop.shortage_act' }, { leaf: 'shop.special_req' }, { leaf: 'shop.depts' }] },
   { key: 'reports', children: [{ leaf: 'reports.view' }, { leaf: 'reports.charts' }].concat(REPORT_IDS.map(function (id) { return { leaf: 'report.' + id }; }))
 },
   { key: 'lpo', children: [{ leaf: 'lpo.view' }, { leaf: 'lpo.create' }, { leaf: 'lpo.approve' }, { leaf: 'lpo.terms' },
@@ -148,11 +148,12 @@ var CAPS = (function () {
     'shop.hand':         ['nav.shoporders', 'shop.list', 'shop.hand', 'kind.ISSUE', 'trips.direct', 'trips.drivers'],
     'shop.unavailable':  ['shop.unavailable'],
     'shop.return':       ['shop.return', 'kind.DEPT_RETURN'],
+    // each tab of «تجهيز الطلبيات» on its own (the user, 2026-12-24): the shortages tab seen; its buttons; the special requests
     'shop.shortage':     ['nav.shoporders', 'shop.list', 'shop.shortage', 'shortfall.list', 'shortfall.suggest'],
+    // what the stores could not supply: bought and brought to the shop, the store receives it, or cannot be found
+    'shop.shortage_act': ['nav.shoporders', 'shop.list', 'shop.shortage', 'shortfall.list', 'shortfall.suggest', 'shortfall.buy', 'shortfall.fail', 'shortfall.toStore'],
     // purchasing also prepares the special lines sent to purchasing (bought ready-made)
-    'shop.special':      ['nav.shoporders', 'shop.list', 'special.list', 'special.decide', 'shop.hand', 'shop.unavailable', 'shop.purchase',
-                          // what the stores could not supply: bought and brought to the shop, or cannot be found
-                          'shortfall.list', 'shortfall.buy', 'shortfall.fail', 'shortfall.toStore', 'shortfall.suggest'],
+    'shop.special_req':  ['nav.shoporders', 'shop.list', 'special.list', 'special.decide', 'shop.hand', 'shop.unavailable', 'shop.purchase'],
     'issue.edit_own':    ['movements.update', 'edit_own.issue'],
     'issue.edit_all':    ['movements.update', 'edit_own.issue', 'edit_all.issue'],
     'issue.delete':      ['movements.delete', 'delete.issue'],
@@ -224,14 +225,16 @@ var CAPS = (function () {
 })();
 
 /** Leaves split in several (lists saved before keep what they opened). */
-var SPLIT_CAPS = { 'accounts.view': ['accounts.balances', 'accounts.statement', 'accounts.lpo'] };
+var SPLIT_CAPS = { 'accounts.view': ['accounts.balances', 'accounts.statement', 'accounts.lpo'],
+  // 0.9.441: «طلبات الشراء الخاصة» held the shortages' buttons too; who had it keeps both
+  'shop.special': ['shop.special_req', 'shop.shortage_act'] };
 
 /** The bundles used before the tree, read as leaves (lists saved in Users.caps stay valid). */
 var OLD_CAPS = {
   receive: ['receive.view', 'receive.save', 'receive.return'],
   issue: ['issue.view', 'issue.post', 'issue.dept_return', 'issue.disposal'],
   shop_orders: ['shop.view', 'shop.hand', 'shop.unavailable', 'shop.return'],
-  special: ['shop.special', 'shop.shortage'],
+  special: ['shop.special_req', 'shop.shortage', 'shop.shortage_act'],
   production: ['production.view', 'production.post'],
   request_create: ['requests.view', 'requests.create'],
   request_fulfil: ['requests.view', 'requests.fulfil'],

@@ -111,9 +111,11 @@ export async function render(root) {
         onclick: () => { sfGroup = k; drawShortage(got); } }, t('sf_by_' + k))));
       const tools = got.sf.length ? h('div.sf-tools', who, grp) : '';
       const list = got.sf.filter((s) => !sfWho || s.shop_party_id === sfWho);
-      const btns = (s) => h('div.form-actions', h('button.btn', { type: 'button', onclick: () => sfBuy(s) }, t('sf_buy')),
-        h('button.btn.secondary', { type: 'button', onclick: () => sfStore(s) }, t('sf_to_store')),
-        h('button.btn.secondary', { type: 'button', onclick: () => sfFail(s) }, t('sf_fail')));
+      // the buttons only for who may use them (permission «أزرار النقص»); the tab alone shows the list
+      const btns = (s) => (Data.can('shortfall.buy') || Data.can('shortfall.toStore') || Data.can('shortfall.fail')
+        ? h('div.form-actions', Data.can('shortfall.buy') ? h('button.btn', { type: 'button', onclick: () => sfBuy(s) }, t('sf_buy')) : '',
+          Data.can('shortfall.toStore') ? h('button.btn.secondary', { type: 'button', onclick: () => sfStore(s) }, t('sf_to_store')) : '',
+          Data.can('shortfall.fail') ? h('button.btn.secondary', { type: 'button', onclick: () => sfFail(s) }, t('sf_fail')) : '') : '');
       const byItem = () => {
         const groups = new Map();
         list.forEach((s) => { if (!groups.has(s.item_id)) groups.set(s.item_id, []); groups.get(s.item_id).push(s); });

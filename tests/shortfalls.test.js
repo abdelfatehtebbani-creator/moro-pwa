@@ -193,3 +193,28 @@ test('shortfalls: a dept line refused when the stock is gone goes to purchasing 
   assert.match(open[0].reason, /No stock/);
   assert.equal(g.api('shortfall.fail', { shortfall_id: open[0].shortfall_id, reason: 'None in the market' }, tok.buyer).ok, true);
 });
+
+test('shortfalls: the shortages tab, its buttons and the special requests are separate permissions; who had «special» keeps the buttons', () => {
+  const { g, tok } = env();
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0003', qty: 5 }], send: true }, tok.cashier).data.order;
+  g.api('orders.approve', { order_id: o.order_id }, tok.dist);
+  const id = g.rows('Users').find((u) => u.username === 'buyer').user_id;
+  const set = (caps) => { g.run("Repo.update('Users', 'user_id', '" + id + "', { caps: '" + caps + "' }); Repo.flush(); Repo.reset();"); tok.p2 = g.api('auth.login', { username: 'buyer', pin: '5678' }).data.token; };
+  const sf = () => g.api('shortfall.list', {}, tok.p2);
+  const store = () => g.api('shortfall.toStore', { shortfall_id: 'SF000001' }, tok.p2);
+  // the tab only: sees the list, no buttons
+  set('shop.shortage');
+  assert.equal(sf().data.length, 1);
+  assert.equal(store().error.code, 'forbidden');
+  // the special requests only: no shortages
+  set('shop.special_req');
+  assert.equal(sf().error.code, 'forbidden');
+  assert.equal(g.api('special.list', {}, tok.p2).ok, true);
+  // the buttons alone work with the tab they need
+  set('shop.shortage_act');
+  assert.equal(sf().data.length, 1);
+  // a list saved before the split («special» held both): keeps the buttons and the special requests
+  set('shop.special');
+  assert.equal(g.api('special.list', {}, tok.p2).ok, true);
+  assert.equal(store().ok, true);
+});
