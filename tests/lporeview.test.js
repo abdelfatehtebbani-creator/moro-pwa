@@ -97,6 +97,19 @@ test('review: the same item on another waiting order or on an approved one not r
   assert.equal(review().accounts_start, day(0));
 });
 
+test('all together: the same item of two orders is one row, in the stock unit when the units differ; the month against the one before', () => {
+  const { g, send, review } = env();
+  g.seed('Movements', [receipt('P001', 'I0001', 10, 100, 0), receipt('P002', 'I0002', 10, 70, Number(day(0).slice(8, 10))), issue('I0001', 30, 3)]);
+  g.seed('Balances', [{ item_id: 'I0001', qty: 6, unit: 'PC' }]);
+  send([line('I0001', 5, 120, 'BOX'), { description: 'Gloves', qty: 1, unit: 'PC', price: 4 }]);
+  send([line('I0001', 4, 10), { description: 'gloves', qty: 2, unit: 'PC', price: 4 }, line('I0002', 1, 7)]);
+  const r = review();
+  assert.deepEqual(r.items.map((x) => [x.item_id, x.qty, x.unit, x.total, x.cover, x.after, x.lpos.length]),
+    [['I0001', 64, 'PC', 640, 6, 70, 2], ['', 3, 'PC', 12, undefined, undefined, 2], ['I0002', 1, 'PC', 7, undefined, undefined, 1]]);
+  assert.equal(r.normal, 7);
+  assert.deepEqual([r.month, r.last_month], [100, 70]);
+});
+
 test('notes: the manager asks, the writer answers, the order stays waiting; nobody else writes', () => {
   const { g, send, review, tok } = env();
   const a = send([line('I0003', 1, 5)]);

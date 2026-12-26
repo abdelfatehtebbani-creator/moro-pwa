@@ -2,13 +2,10 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
-  { v: '0.9.446', date: '2026-12-26',
-    ar: { news: ['«مراجعة المنتظرة»: أصناف كل أمر تظهر على بطاقته بكمياتها، وبجانب كل صنف ملاحظته: السعر السابق، أو المورد الأرخص وسعره، أو كم يكفي الرصيد، أو رقم الأمر الآخر.'] },
-    en: { news: ['«Review waiting»: the items of each LPO show on its card with their quantities, each with its own note beside it: the price before, the cheaper supplier and its price, how long the stock lasts, or the other LPO.'] } },
-  { v: '0.9.445', date: '2026-12-26',
-    ar: { news: ['أوامر الشراء LPO: شاشة «مراجعة المنتظرة» لمن يعتمد. تقارن كل مادة بآخر سعر شراء وبأرخص مورد آخر، وتبيّن كم يومًا يكفي الرصيد، وتضع ما يحتاج انتباهك أولًا. ما بلا ملاحظات يُعتمد دفعة واحدة بزر «إعتماد المحدد» أو «موافق على المحدد».', 'يمكن للمدير وم.المشتريات تبادل التعليقات على الأمر وهو بانتظار الاعتماد، ويصل إشعار بكل تعليق.'],
+  { v: '0.9.447', date: '2026-12-26',
+    ar: { news: ['أوامر الشراء LPO: شاشة «مراجعة المنتظرة» لمن يعتمد، وهي ملخص واحد لكل الأوامر المنتظرة: كم سندفع، وما يستحق التوقف عنده (تكرار، سعر ارتفع، مورد أرخص، رصيد كافٍ)، وعلى أي مواد ولأي موردين. ثم سطر واحد لكل أمر، ويُعتمد المحدد منها دفعة واحدة.', 'يمكن للمدير وم.المشتريات تبادل التعليقات على الأمر وهو بانتظار الاعتماد، ويصل إشعار بكل تعليق.'],
       admin: 'حدود التنبيه (زيادة السعر 5%، وأسعار 90 يومًا، ورصيد يكفي 30 يومًا) تتغير من «إعدادات LPO».' },
-    en: { news: ['LPO: a «Review waiting» screen for whoever approves. It compares each item with the last price paid and the cheapest other supplier, shows how long the stock lasts, and puts what needs attention first. LPOs with nothing to notice are approved together.', 'The manager and purchasing can exchange comments on an LPO while it waits; each comment sends a notification.'],
+    en: { news: ['LPO: a «Review waiting» screen for whoever approves: one summary of all the waiting LPOs. How much we will pay, what is worth a stop (ordered twice, price up, cheaper elsewhere, enough in stock), for which items and to which suppliers. Then one row per LPO; those ticked are approved together.', 'The manager and purchasing can exchange comments on an LPO while it waits; each comment sends a notification.'],
       admin: 'The alert limits (price up 5%, prices of 90 days, stock for 30 days) are changed in «LPO settings».' } },
   { v: '0.9.444', date: '2026-12-26',
     ar: { news: ['م.المشتريات: إذا بقي نقص صنف مفتوحًا من يوم سابق ثم طلبه المحل أو القسم نفسه مرة أخرى، تظهر على البطاقتين علامة «مطلوب أيضًا في …». يُسلَّم الصنف مرة واحدة (الكمية المقترحة كمية الطلب الأحدث)، ويُغلق النقصان معًا. وكذلك «يستلمه المخزن اليوم» و«تعذّر توفيره». وفي «حسب الصنف» يُحسب في المجموع مرة واحدة.'] },
