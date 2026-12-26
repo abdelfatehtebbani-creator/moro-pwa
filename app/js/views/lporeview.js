@@ -99,18 +99,18 @@ export async function renderReview(root, { preview }) {
   const bar = (v, max) => h('div.rv-meter', h('i', { style: 'width:' + Math.max(2, (v / (max || 1)) * 100).toFixed(1) + '%' }));
 
   // ---------- what is worth a stop: one row per kind, the items under it with a few words each
-  /** [[item, words]] of a kind, the dearest first; an item said once though it is on several orders. */
+  /** [[item, words]] of a kind ('rest': nothing to notice), the dearest first; an item said once though it is on several orders. */
   function points(kind) {
     const by = new Map();
     let amount = 0;
     d.orders.forEach((o) => o.lines.forEach((x) => {
-      if (!KINDS[kind].some((f) => x.flags.includes(f))) return;
+      if (kind === 'rest' ? x.flags.some((f) => f !== 'urgent') : !KINDS[kind].some((f) => x.flags.includes(f))) return;
       if (!x.rejected) amount += x.total;
       const words = kind === 'twice' ? twiceWords(o, x)
         : kind === 'price' ? t('rv_w_price', { a: money(x.price), b: money(x.last.price), v: money(x.extra) + ' QR' })
         : kind === 'cheaper' ? t('rv_w_cheaper', { s: partyName(x.best.party_id), a: money(x.best.price), b: money(x.price) })
         : kind === 'stock' ? (x.flags.includes('idle') ? t('rv_w_idle', { d: d.use_days, v: stockOf(x) }) : t('rv_w_stock', { d: daysText(x.cover) }))
-        : kind === 'newname' ? t('rv_w_newname', { q: fmtNum(x.qty) + ' ' + x.unit, p: money(x.price), s: partyName(o.lpo.party_id) })
+        : kind === 'newname' || kind === 'rest' ? t('rv_w_newname', { q: fmtNum(x.qty) + ' ' + x.unit, p: money(x.price), s: partyName(o.lpo.party_id) })
         : t('rv_w_' + KINDS.nocmp.find((f) => x.flags.includes(f)));
       const key = [itemKey(x), words, x.rejected, x.asked_qty || '', isAsked(o, x)].join('|');
       const g = by.get(key) || { o, x, words, total: 0 };
@@ -131,15 +131,21 @@ export async function renderReview(root, { preview }) {
     const okd = [...new Set((x.others || []).filter((o) => o.approved).map((o) => o.lpo_no))];
     return [wait.length > 1 ? t('rv_w_twice', { n: 'LPO ' + wait.join(', ') }) : '', okd.length ? t('rv_w_twice_ok', { n: 'LPO ' + okd.join(', ') }) : ''].filter(Boolean).join(' · ');
   }
+  const stop = (g) => h('div.rv-stop', h('div', { class: g.x.rejected ? 'rv-off' : '' }, h('b', lineName(g.x)), ': ', h('bdi', g.words), marks(g.o, g.x)), act(g.x));
   function stops() {
     const rows = Object.keys(KINDS).map((k) => [k, points(k)]).filter(([, p]) => p.list.length).map(([k, p]) => {
       const all = more.has(k) || p.list.length <= 3;
       return h('tr', { class: k === 'newname' ? 'rv-new' : '' }, h('td.rv-kind', t('rv_k_' + k), k === 'newname' ? h('small', t('rv_new_help')) : null),
-        h('td', p.list.slice(0, all ? undefined : 2).map((g) => h('div.rv-stop', h('div', { class: g.x.rejected ? 'rv-off' : '' }, h('b', lineName(g.x)), ': ', h('bdi', g.words), marks(g.o, g.x)), act(g.x))),
+        h('td', p.list.slice(0, all ? undefined : 2).map(stop),
           all ? null : link(t('rv_more_items', { n: p.list.length - 2 }), () => { more.add(k); draw(); })),
         h('td.rv-m', qr0(p.amount)));
     });
-    return h('table.rv-t.rv-stops', h('tbody', rows, d.normal > 0 ? h('tr', h('td.rv-kind.ok', t(rows.length ? 'rv_rest' : 'rv_all_normal')), h('td.muted', t('rv_rest_help')), h('td.rv-m', qr0(d.normal))) : null));
+    // the rest stays folded; opened, its items are decided on like the others
+    const rest = points('rest'), on = more.has('rest');
+    const fold = (text, attrs) => link(text, () => { on ? more.delete('rest') : more.add('rest'); draw(); }, { 'aria-expanded': String(on), ...attrs });
+    return h('table.rv-t.rv-stops', h('tbody', rows, rest.list.length ? h('tr', h('td.rv-kind.ok', fold([on ? '▾ ' : ar() ? '◂ ' : '▸ ', t(rows.length ? 'rv_rest' : 'rv_all_normal')], { class: 'link rv-fold' })),
+      h('td', h('div.muted', t('rv_rest_help')), on ? rest.list.map(stop) : null, fold(on ? t('rv_hide') : t('rv_show_items', { n: rest.list.length }))),
+      h('td.rv-m', qr0(rest.amount))) : null));
   }
 
   /** The first TOP rows, the rest summed in one line that opens them. */
