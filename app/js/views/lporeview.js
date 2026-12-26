@@ -17,6 +17,7 @@ const daysText = (n) => {
   const m = n % 100;
   return n < 1 ? 'أقل من يوم' : n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : fmtNum(n) + (m >= 3 && m <= 10 ? ' أيام' : m >= 11 ? ' يومًا' : ' يوم');
 };
+const BRIEF = 5;
 const TONE = { price: 'bad', urgent: 'info' };
 // written but not sent yet, kept while the screen is drawn again: {lpo_id: text}
 const drafts = {};
@@ -25,7 +26,7 @@ const drafts = {};
 export function notesBox(l, notes, canWrite, onSent) {
   const list = h('div.rv-notes');
   const draw = (ns) => list.replaceChildren(...ns.map((n) => h('div', { class: 'rv-note' + (n.user_id === Data.user.user_id ? ' me' : '') },
-    h('small', userName(n.user_id) + ' · ' + fmtDateTime(new Date(n.created_at + '+03:00'))), h('bdi', n.note))));
+    h('small', h('bdi', userName(n.user_id)), ' · ', h('bdi', fmtDateTime(new Date(n.created_at + '+03:00')))), h('bdi', n.note))));
   draw(notes);
   if (!canWrite) return notes.length ? h('div', h('h4', t('rv_notes')), list) : null;
   const input = trackFilled(h('input.input', { maxlength: 500, placeholder: t('rv_note_ph'), 'aria-label': t('rv_note_ph'), value: drafts[l.lpo_id] || '' }));
@@ -58,7 +59,7 @@ export function notesBox(l, notes, canWrite, onSent) {
 export async function renderReview(root, { preview }) {
   if (!root.childNodes.length) root.replaceChildren(h('p.muted', '…'));
   let d;
-  const open = new Set(), picked = new Set();
+  const open = new Set(), picked = new Set(), allItems = new Set();
 
   async function load(first) {
     try { d = await call('lpo.review'); } catch (e) {
@@ -72,32 +73,46 @@ export async function renderReview(root, { preview }) {
     draw();
   }
 
-  const flagText = (o, k) => {
-    const of = o.lines.filter((x) => x.flags.includes(k));
-    if (k === 'price') return t('rv_f_price', { p: Math.max(...of.map((x) => x.pct)) });
-    if (k === 'stock') return t('rv_f_stock', { d: daysText(Math.max(...of.map((x) => x.cover))) });
-    return t('rv_f_' + k, { d: k === 'urgent' ? d.urgent_days : d.use_days });
+  /** What to notice about one line, said in full: it stands beside its item. */
+  const lineFlags = (x) => x.flags.flatMap((k) => {
+    const pill = (text) => h('span', { class: 'rv-flag ' + (TONE[k] || '') }, text);
+    if (k === 'twice') return (x.others || []).map((o) => pill(t(o.approved ? 'rv_other_ok' : 'rv_other_wait', { n: o.lpo_no })));
+    if (k === 'price') return pill(t('rv_f_price', { p: x.pct, v: money(x.last.price) }));
+    if (k === 'cheaper') return pill([t('rv_f_cheaper'), ' ', h('bdi', partyName(x.best.party_id)), ': ', h('bdi.num', money(x.best.price))]);
+    if (k === 'stock' || k === 'urgent') return pill(t('rv_f_' + k, { d: daysText(x.cover) }));
+    return pill(t('rv_f_' + k, { d: d.use_days, v: k === 'idle' ? fmtNum(Math.round(x.free * 100) / 100) + ' ' + (x.stock_unit || '') : '' }));
+  });
+  const lineName = (x) => { const it = Data.items.get(x.item_id); return h('bdi', it ? Data.nameOf(it) : x.description); };
+  /** What concerns the order as a whole: the comments, or nothing to notice. */
+  const orderFlags = (o) => {
+    const out = [];
+    if (o.talk) out.push(h('span', { class: 'rv-flag ' + (o.talk === 'answered' ? 'info' : '') }, '💬 ' + t('rv_talk_' + o.talk)));
+    if (!o.attention) out.push(h('span.rv-flag.ok', t('rv_f_ok')));
+    return out.length ? h('div.rv-flags', out) : null;
   };
-  const flagsOf = (o) => {
-    const out = o.flags.map((k) => h('span', { class: 'rv-flag ' + (TONE[k] || '') }, flagText(o, k)));
-    if (o.talk) out.unshift(h('span', { class: 'rv-flag ' + (o.talk === 'answered' ? 'info' : '') }, '💬 ' + t('rv_talk_' + o.talk)));
-    if (!o.attention) out.unshift(h('span.rv-flag.ok', t('rv_f_ok')));
-    return h('div.rv-flags', out);
-  };
+  /** The items on the closed card: every one with something to notice, then the others up to BRIEF lines in all. */
+  function brief(o) {
+    const id = o.lpo.lpo_id;
+    const hot = o.lines.filter((x) => x.flags.length), rest = o.lines.filter((x) => !x.flags.length);
+    const room = allItems.has(id) ? rest.length : Math.max(0, BRIEF - hot.length);
+    const shown = rest.length - room === 1 ? rest : rest.slice(0, room);       // one line left out saves nothing
+    const left = rest.length - shown.length;
+    return h('div.rv-brief', [...hot, ...shown].map((x) => h('div.rv-bline',
+      h('span.rv-bname', lineName(x), ' ', h('bdi.num.muted', fmtNum(x.qty) + ' ' + x.unit)), lineFlags(x))),
+      left > 0 ? h('button.link', { type: 'button', onclick: () => { allItems.add(id); draw(); } }, t('rv_more_items', { n: left })) : null);
+  }
 
   function lineRow(x) {
     const has = (k) => x.flags.includes(k);
-    const it = Data.items.get(x.item_id);
     const cell = (label, ...kids) => h('td', { 'data-l': label }, kids);
     const none = ['unlinked', 'first', 'unit'].find(has);
     const days = (n) => (n === undefined ? h('span.muted', t('rv_no_use')) : daysText(n));
     return h('tr',
-      h('td.rv-name', h('bdi', it ? Data.nameOf(it) : x.description),
-        (x.others || []).map((o) => h('small.warn', t(o.approved ? 'rv_other_ok' : 'rv_other_wait', { n: o.lpo_no })))),
+      h('td.rv-name', lineName(x), h('div.rv-flags', lineFlags(x))),
       cell(t('qty'), h('bdi.num', fmtNum(x.qty) + ' ' + x.unit)),
       cell(t('rv_price'), h('bdi.num', money(x.price))),
       cell(t('rv_last'), x.last ? [h('bdi', { class: 'num' + (has('price') ? ' bad' : '') }, money(x.last.price)), ' ', h('small', h('bdi', partyName(x.last.party_id)), ' · ', fmtDate(x.last.date)),
-        Math.abs(x.extra) >= 0.01 ? h('small', { class: has('price') ? 'bad' : '' }, t(x.extra > 0 ? 'rv_extra' : 'rv_less', { v: money(Math.abs(x.extra)) })) : null] : h('small.warn', t('rv_f_' + none))),
+        Math.abs(x.extra) >= 0.01 ? h('small', { class: has('price') ? 'bad' : '' }, t(x.extra > 0 ? 'rv_extra' : 'rv_less', { v: money(Math.abs(x.extra)) })) : null] : h('span.muted', none ? '—' : '')),
       cell(t('rv_best'), !x.item_id ? '' : x.best ? [h('bdi', { class: 'num' + (has('cheaper') ? ' warn' : '') }, money(x.best.price)), h('small', h('bdi', partyName(x.best.party_id)), ' · ', fmtDate(x.best.date))] : h('span.muted', t('rv_no_best'))),
       cell(t('rv_cover'), !x.item_id ? '' : [h('span', { class: has('urgent') ? 'bad' : has('stock') ? 'warn' : '' }, days(x.cover)), h('small', h('bdi.num', fmtNum(Math.round(x.free * 100) / 100) + ' ' + (x.stock_unit || '')))]),
       cell(t('rv_after'), !x.item_id ? '' : days(x.after)));
@@ -111,11 +126,11 @@ export async function renderReview(root, { preview }) {
       h('div.rv-head',
         h('input', { type: 'checkbox', checked: picked.has(id), 'aria-label': 'LPO ' + l.lpo_no, onchange: (e) => { e.target.checked ? picked.add(id) : picked.delete(id); drawBar(); } }),
         h('b', h('bdi', 'LPO ' + l.lpo_no)),
-        h('span.rv-sup', h('bdi', partyName(l.party_id)), h('small', userName(l.created_by) + ' · ' + (age > 0 ? daysText(age) : fmtDateTime(new Date(l.submitted_at + '+03:00'))))),
+        h('span.rv-sup', h('bdi', partyName(l.party_id)), h('small', h('bdi', userName(l.created_by)), ' · ', h('bdi', age > 0 ? daysText(age) : fmtDateTime(new Date(l.submitted_at + '+03:00'))))),
         h('b', qr(l.total)),
         h('button.btn.small.secondary', { type: 'button', 'aria-expanded': String(isOpen), onclick: () => { isOpen ? open.delete(id) : open.add(id); draw(); } }, t(isOpen ? 'rv_hide' : 'rv_details'))),
-      flagsOf(o),
-      isOpen ? [
+      orderFlags(o),
+      !isOpen ? brief(o) : [
         h('div.rv-lines', h('table', h('thead', h('tr', ['rv_item', 'qty', 'rv_price', 'rv_last', 'rv_best', 'rv_cover', 'rv_after'].map((k) => h('th', t(k))))), h('tbody', o.lines.map(lineRow)))),
         l.note ? h('p', t('note') + ': ', h('bdi', l.note)) : null,
         h('div.rv-supfacts',
@@ -126,7 +141,7 @@ export async function renderReview(root, { preview }) {
           h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: (e) => decide(o, true, true, e.target) }, t('lpo_approve_sign')),
           h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: (e) => decide(o, true, false, e.target) }, t('lpo_ok_nosign')),
           h('button.btn.danger', { type: 'button', onclick: (e) => decide(o, false, false, e.target) }, t('lpo_reject')),
-          h('button.btn.secondary', { type: 'button', onclick: () => preview(l, o.lines) }, t('lpo_preview')))] : null);
+          h('button.btn.secondary', { type: 'button', onclick: () => preview(l, o.lines) }, t('lpo_preview')))]);
   }
 
   const bar = h('div.rv-bar');

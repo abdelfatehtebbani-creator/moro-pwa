@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.446', date: '2026-12-26',
+    ar: { news: ['«مراجعة المنتظرة»: أصناف كل أمر تظهر على بطاقته بكمياتها، وبجانب كل صنف ملاحظته: السعر السابق، أو المورد الأرخص وسعره، أو كم يكفي الرصيد، أو رقم الأمر الآخر.'] },
+    en: { news: ['«Review waiting»: the items of each LPO show on its card with their quantities, each with its own note beside it: the price before, the cheaper supplier and its price, how long the stock lasts, or the other LPO.'] } },
   { v: '0.9.445', date: '2026-12-26',
     ar: { news: ['أوامر الشراء LPO: شاشة «مراجعة المنتظرة» لمن يعتمد. تقارن كل مادة بآخر سعر شراء وبأرخص مورد آخر، وتبيّن كم يومًا يكفي الرصيد، وتضع ما يحتاج انتباهك أولًا. ما بلا ملاحظات يُعتمد دفعة واحدة بزر «إعتماد المحدد» أو «موافق على المحدد».', 'يمكن للمدير وم.المشتريات تبادل التعليقات على الأمر وهو بانتظار الاعتماد، ويصل إشعار بكل تعليق.'],
       admin: 'حدود التنبيه (زيادة السعر 5%، وأسعار 90 يومًا، ورصيد يكفي 30 يومًا) تتغير من «إعدادات LPO».' },

@@ -559,6 +559,12 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .rv-flag.bad { background: var(--danger-soft); color: var(--danger); }
 .rv-flag.info { background: var(--chilled-soft); color: var(--chilled); }
 .rv-flag.ok { background: var(--ok-soft); color: var(--ok); }
+.rv-brief { display: grid; gap: 2px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; justify-items: start; }
+.rv-bline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 3px 0; width: 100%; }
+.rv-bname { font-weight: 600; margin-inline-end: 4px; }
+.rv-bname .num { font-weight: 400; white-space: nowrap; }
+.rv-lines .rv-flags { margin-top: 4px; }
+.rv-lines .rv-flags:empty { display: none; }
 .rv-lines { margin: 10px 0; }
 .rv-lines th { position: static; }
 .rv-lines td { white-space: normal; vertical-align: top; }
@@ -580,6 +586,7 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .rv-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
 @media (max-width: 700px) {
   .rv-kpis { grid-template-columns: 1fr 1fr; }
+  .rv-bname { width: 100%; }
   .rv-limits { grid-template-columns: 1fr; }
   .rv-bar .btn { flex: 1; padding-inline: 8px; }
   /* each line of an order becomes a small block: the name, then its figures two by two */
