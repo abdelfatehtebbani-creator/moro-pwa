@@ -558,6 +558,18 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .rv-stops td:first-child { width: 170px; }
 .rv-stops .rv-m { text-align: end; }
 .rv-kind { font-weight: 600; color: var(--warn); } .rv-kind.ok { color: var(--ok); }
+/* one item of the summary and what was decided on it */
+.rv-kind small { display: block; font-weight: 400; color: var(--muted); }
+.rv-new td { background: #f6f0fc; } .rv-new .rv-kind { color: var(--final); }
+.rv-stop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rv-stop + .rv-stop { margin-top: 6px; }
+.rv-act { flex: none; }
+.rv-off, .rv-off td { color: var(--muted); } .rv-off b, .rv-off bdi { text-decoration: line-through; }
+.rv-item { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.rv-item-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rv-item-qty label { display: flex; align-items: center; gap: 8px; } .rv-item-qty .input { width: 110px; }
+.rv-item-qty > b { margin-inline-start: auto; }
+.rv-refuse { display: flex; align-items: center; gap: 8px; } .rv-refuse input { width: 19px; height: 19px; }
 .rv-meter { width: 120px; height: 7px; border-radius: 4px; background: #e9edf1; }
 .rv-meter i { display: block; height: 100%; border-radius: 4px; background: var(--teal); }
 .rv-check { width: 34px; } .rv-check input { width: 19px; height: 19px; display: block; }

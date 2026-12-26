@@ -105,7 +105,7 @@ async function renderLpo(root) {
       h('td.num', l.lpo_no), h('td.num', fmtDate(l.date)), h('td.wrap', h('bdi', partyName(l.party_id))), h('td.num', money(l.total)),
       h('td', h('span', { class: 'pill ' + PILL[l.status] }, t('lpo_st_' + l.status)),
         // comments under it; coloured when the other side wrote last and it still waits
-        talk[l.lpo_id] ? [' ', h('span', { class: 'pill ' + (l.status === 'submitted' && talk[l.lpo_id][1] !== Data.user.user_id ? 'soon' : 'out'), title: t('rv_notes') }, '💬 ' + talk[l.lpo_id][0])] : null),
+        talk[l.lpo_id] ? [' ', h('span', { class: 'pill ' + (l.status === 'submitted' && talk[l.lpo_id][1] && talk[l.lpo_id][1] !== Data.user.user_id ? 'soon' : 'out'), title: t('rv_notes') }, '💬 ' + talk[l.lpo_id][0])] : null),
       h('td', (Data.userNames || {})[l.created_by] || ''),
       h('td', h('button.btn.small', { type: 'button', onclick: (e) => { e.stopPropagation(); show(l.lpo_id); } }, t('view')))))
       : [h('tr', h('td.empty', { colspan: 7 }, t('lpo_none')))]));
@@ -118,7 +118,7 @@ async function renderLpo(root) {
     const l = res.lpo;
     if (l.created_by === Data.user.user_id) markSeen();
     const mine = l.created_by === Data.user.user_id || canDecide;
-    if (canWrite && mine && (l.status === 'draft' || l.status === 'rejected')) return editor(l, res.lines);
+    if (canWrite && mine && (l.status === 'draft' || l.status === 'rejected')) return editor(l, res.lines, res.notes);
     viewer(l, res.lines, res.notes);
   }
 
@@ -145,9 +145,9 @@ async function renderLpo(root) {
     const going = Outbox.queued('lpo.decide').some((j) => j.payload.lpo_id === l.lpo_id);
     // the order as it will print, before the decision (approve or reject from there)
     const preview = async () => {
-      const ask = !going && canDecide && l.status === 'submitted';
+      const ask = !going && canDecide && l.status === 'submitted' && kept(lines).length > 0;
       await loadSigs();
-      const total = lines.reduce((s, x) => s + Number(x.total || 0), 0);
+      const total = kept(lines).reduce((s, x) => s + Number(x.total || 0), 0);
       const pick = await dialog((close) => [
         h('h3', t('lpo_preview')),
         h('p.muted', t(ask ? 'lpo_preview_decide' : 'lpo_preview_view', { total: money(total) })),
@@ -174,8 +174,8 @@ async function renderLpo(root) {
       h('div.form-actions',
         going ? h('span.pill.soon', t('sending')) : null,
         l.status !== 'approved' ? h('button.btn.secondary', { type: 'button', onclick: preview }, t('lpo_preview')) : null,
-        !going && canDecide && l.status === 'submitted' ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
-        !going && canDecide && l.status === 'submitted' ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
+        !going && canDecide && l.status === 'submitted' && kept(lines).length ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
+        !going && canDecide && l.status === 'submitted' && kept(lines).length ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
         !going && canDecide && l.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
         l.status === 'approved' ? h('button.btn', { type: 'button', onclick: () => printLpo(l, lines) }, t('lpo_print')) : null,
         l.status === 'approved' && canWrite ? h('button.btn', { type: 'button', onclick: () => sendLpo(l, lines) }, t('lpo_send_out')) : null,
@@ -184,7 +184,7 @@ async function renderLpo(root) {
   }
 
   // ---------- editor: new, draft or rejected
-  async function editor(l, lines) {
+  async function editor(l, lines, notes = []) {
     const movs = await receipts();
     const suppliers = () => [...Data.parties.values()].filter((p) => p.kind === 'supplier' && p.active === true)
       .sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ value: p.party_id, label: p.name }));
@@ -341,14 +341,14 @@ async function renderLpo(root) {
           h('th', t('lpo_unit_price')), h('th', t('total')), h('th', ''))), body)),
           h('div.lpo-total', h('button.btn.secondary', { type: 'button', onclick: () => addLine() }, '+ ' + t('lpo_add_line')), h('span', t('total') + ' (QR): '), totalEl)),
         hist),
-      units,
+      units, l ? notesBox(l, notes, false) : null,
       h('div.form-actions',
         h('button.btn.secondary', { type: 'button', onclick: () => save(false) }, t('lpo_save_draft')),
         h('button.btn.secondary', { type: 'button', onclick: preview }, t('lpo_preview')),
         h('button.btn', { type: 'button', onclick: () => save(true) }, t('lpo_send')),
         l ? h('button.btn.danger', { type: 'button', onclick: remove }, t('delete')) : null,
         h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
-    if (l) { sup.set(l.party_id); lines.forEach((x) => addLine(x)); } else addLine();
+    if (l) { sup.set(l.party_id); (kept(lines).length ? kept(lines) : lines).forEach((x) => addLine(x)); } else addLine();
     supplierHistory();
     if (!l) sup.input.focus();
     detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -461,11 +461,14 @@ function fact(label, value) {
   return value === '' || value === null || value === undefined ? null : h('div', h('small.muted', label), h('div', h('bdi', value)));
 }
 
+/** Without the items the manager refused. */
+const kept = (lines) => lines.filter((x) => x.rejected !== true);
+
 function linesTable(lines) {
-  const total = lines.reduce((s, x) => s + Number(x.total || 0), 0);
+  const total = kept(lines).reduce((s, x) => s + Number(x.total || 0), 0);
   // the grand total also under the table: on a phone the table scrolls sideways
   return [h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('qty')), h('th', t('unit')), h('th', t('lpo_desc')), h('th', t('lpo_unit_price')), h('th', t('total')))),
-    h('tbody', lines.map((x) => h('tr', h('td.num', fmtNum(x.qty)), h('td', x.unit), h('td.wrap', h('bdi', x.description)), h('td.num', money(x.price)), h('td.num', money(x.total))))),
+    h('tbody', lines.map((x) => h('tr', { class: x.rejected === true ? 'rv-off' : '' }, h('td.num', fmtNum(x.qty)), h('td', x.unit), h('td.wrap', h('bdi', x.description), x.rejected === true ? [' ', h('span.pill.low', t('rv_refused'))] : null), h('td.num', money(x.price)), h('td.num', money(x.total))))),
     h('tfoot', h('tr', h('td', { colspan: 4 }, h('b', t('total') + ' (QR)')), h('td.num', h('b', money(total))))))),
     h('div.grand-total', t('lpo_grand_total') + ': ', h('b.num', money(total) + ' QR'))];
 }
@@ -632,6 +635,7 @@ async function sendLpo(l, lines) {
 
 /** The LPO laid out like the company's paper form (a preview carries a "not approved" mark). */
 function lpoSheet(l, lines, draft) {
+  lines = kept(lines);
   const p = Data.parties.get(l.party_id) || {};
   const b = Data.boot || {};
   const total = lines.reduce((s, x) => s + Number(x.total || 0), 0);

@@ -167,7 +167,7 @@ var CAPS = (function () {
     'reports.charts':    ['nav.reports', 'charts.view'],
     'lpo.view':          ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.signatures'],
     'lpo.create':        ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.save', 'lpo.delete', 'lpo.comment', 'lpo.signatures'],
-    'lpo.approve':       ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.decide', 'lpo.review', 'lpo.comment', 'lpo.approveMany', 'lpo.signatures'],
+    'lpo.approve':       ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.decide', 'lpo.review', 'lpo.comment', 'lpo.amend', 'lpo.approveMany', 'lpo.signatures'],
     'lpo.terms':         ['lpo.settings', 'lpo.signatures'],
     'cash.create':       ['nav.lpo', 'cash.list', 'cash.get', 'cash.save', 'cash.settle', 'cash.delete', 'cash.ledger', 'lpo.signatures'],
     'cash.approve':      ['nav.lpo', 'cash.list', 'cash.get', 'cash.decide', 'cash.ledger', 'lpo.signatures'],

@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.448', date: '2026-12-26',
+    ar: { news: ['«مراجعة المنتظرة»: زر «قرار» بجانب كل صنف في «يستحق أن تتوقف عنده» وفي الأمر المفتوح. منه يرفض المدير الصنف أو يغيّر كميته أو يعلّق عليه، في كل أمر يحتويه. الكمية تتغير في الأمر فورًا، والصنف المرفوض يُحذف منه عند اعتماد باقي الأصناف.', 'الأصناف غير المسجّلة في MORO تظهر تحت عنوان مستقل «اسم جديد».', 'م.المشتريات: يصلك إشعار بكل صنف رُفض أو تغيّرت كميته، ويبقى ذلك مكتوبًا تحت الأمر.'] },
+    en: { news: ['«Review waiting»: a «Decide» button beside every item worth a stop and in the opened LPO. The manager refuses the item, changes its quantity or comments on it, on every LPO that has it. The quantity changes at once; a refused item is taken off when the rest is approved.', 'Items not in MORO show under their own title, «New name».', 'Purchasing: you are notified of every item refused or changed, and it stays written under the LPO.'] } },
   { v: '0.9.447', date: '2026-12-26',
     ar: { news: ['أوامر الشراء LPO: شاشة «مراجعة المنتظرة» لمن يعتمد، وهي ملخص واحد لكل الأوامر المنتظرة: كم سندفع، وما يستحق التوقف عنده (تكرار، سعر ارتفع، مورد أرخص، رصيد كافٍ)، وعلى أي مواد ولأي موردين. ثم سطر واحد لكل أمر، ويُعتمد المحدد منها دفعة واحدة.', 'يمكن للمدير وم.المشتريات تبادل التعليقات على الأمر وهو بانتظار الاعتماد، ويصل إشعار بكل تعليق.'],
       admin: 'حدود التنبيه (زيادة السعر 5%، وأسعار 90 يومًا، ورصيد يكفي 30 يومًا) تتغير من «إعدادات LPO».' },
