@@ -7,6 +7,7 @@ import { MovStore } from '../movstore.js';
 import { Outbox } from '../outbox.js';
 import { t, errText } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, fmtMoveQty, trackFilled, dialog } from '../ui.js';
+import { defineItem } from '../newitem.js';
 import { combo, field, enterNav, checkAll, storePicker, doublePress, newId, recordFilters, enteredBy, storePill, completeItem } from '../components.js';
 
 let cleanup = null;
@@ -66,7 +67,7 @@ export async function render(root) {
     const mine = supplier.value ? openLpos() : [];
     lpoList.hidden = !mine.length;
     lpoList.replaceChildren(h('small.muted', t('lpo_pick_help')), h('div.lpo-chips', mine.map((x) => {
-      const left = (x[3] || []).filter((l) => l[3] > 0).length;
+      const left = (x[3] || []).filter((l) => l[3] > 0).length + (x[4] || []).length;
       return h('button.btn.secondary.small', { type: 'button', class: lpoBox.dataset.no === x[0] ? 'on' : '', onclick: () => openBatch(x) },
         'LPO ' + x[0], ' · ', fmtDate(x[2]), ' · ', t('lpo_lines_left', { n: left }));
     })));
@@ -79,34 +80,64 @@ export async function render(root) {
   function drawLpoListMarks() { lpoList.querySelectorAll('.lpo-chips button').forEach((b) => b.classList.toggle('on', !!lpoBox.dataset.no && b.textContent.startsWith('LPO ' + lpoBox.dataset.no + ' '))); }
   // a filled box is marked until the storekeeper goes into it
   const filled = (el) => { el.classList.add('autofill'); const off = () => el.classList.remove('autofill'); el.addEventListener('focus', off, { once: true }); el.addEventListener('input', off, { once: true }); return el; };
+  // one line of the table: l as in lpo_open [item_id, ordered, unit, still to come, price]. nw: a line that named no item, with
+  // what the receiver said of it (nw.def); typed: what was in its boxes before it was drawn again
+  function lineRow(l, nw, typed) {
+    const def = nw && nw.def;
+    const it = def && !def.item_id ? { name: def.name, name_ar: def.name_ar, store: def.store, unit: def.unit } : Data.items.get(l[0]);
+    const store = it ? Data.storeOf(it) : '';
+    const unitOk = !!(it && (def || Data.factorOf(it, l[2])));
+    const mine = !!(it && Data.canStore(store, 'receive'));
+    const fixed = fixedOf(it);
+    const on = h('input', { type: 'checkbox', checked: mine && unitOk, disabled: !mine || !unitOk });
+    const box = (el, v) => { const x = trackFilled(el); return typed && v !== undefined ? x : filled(x); };
+    const q = box(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: typed ? typed.q : l[3] }), typed && typed.q);
+    const pr = box(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: fixed !== null ? fixed : typed ? typed.pr : l[4] || '' }), typed && typed.pr);
+    if (fixed !== null) { pr.readOnly = true; pr.classList.add('locked'); }
+    const ex = (it || !nw) && needsExpiry(store) ? trackFilled(h('input.input.small', { type: 'date' })) : null;
+    const locs = it ? Data.locations.filter((c) => Data.storeOf(c) === store && c.active !== false) : [];
+    const loc = h('select.input.small', { disabled: !it }, h('option', { value: '' }, '—'), locs.map((c) => h('option', { value: c.name, selected: locs.length === 1 }, c.name)));
+    const why = nw ? '' : !it ? t('lpo_line_no_item') : !mine ? t('store_not_yours') : !unitOk ? t('err.unit_not_defined') : '';
+    const unit = l[2] || (it ? it.unit : '');
+    const b = { l, it, store, on, q, pr, ex, loc, fixed, unit, nw };
+    const name = !nw ? [h('bdi', it ? Data.nameOf(it) : l[0]), ' ', store ? storePill(store) : '']
+      : [h('span.pill.soon', t('ni_pill')), ' ', h('bdi', it ? Data.nameOf(it) : nw.name || nw.description), ' ', store ? storePill(store) : '',
+        def ? h('div', h('small.muted', def.item_id ? t('ni_linked', { n: nw.name || nw.description }) : t('ni_will_add'), def.pack_factor ? [' · ', h('bdi.nowrap', '1 ' + unit + ' = ' + fmtNum(def.pack_factor) + ' ' + it.unit)] : ''))
+          : nw.name && nw.description !== nw.name ? h('small.muted', ' ', h('bdi', nw.description)) : '',
+        h('div', h('button.btn.small', { type: 'button', class: def ? 'secondary' : '', onclick: () => define(b) }, t(def ? 'ni_change' : 'ni_define')))];
+    b.row = h('tr', { class: on.checked || (nw && !def) ? '' : 'off' },
+      h('td', on), h('td.wrap', ...name, why ? h('small.err-text', ' ' + why) : ''),
+      h('td.num', fmtNum(l[1])), h('td', q), h('td', h('bdi', unit)), h('td', pr), h('td', ex || ''), h('td', loc));
+    on.addEventListener('change', () => b.row.classList.toggle('off', !on.checked));
+    return b;
+  }
+  const newRow = (nw, typed) => lineRow([(nw.def && nw.def.item_id) || '', nw.qty, nw.unit, nw.qty, nw.price], nw, typed);
+  /** The receiver says what a new name is; its line is drawn again, ready to receive. */
+  async function define(b) {
+    const def = await defineItem(b.nw, b.nw.def);
+    const i = batch.indexOf(b);
+    if (!def || i < 0) return;
+    b.nw.def = def;
+    batch[i] = newRow(b.nw, { q: b.q.value, pr: b.pr.value });
+    b.row.replaceWith(batch[i].row);
+    if (batch[i].ex) batch[i].ex.focus(); else batch[i].loc.focus();
+  }
   function openBatch(x) {
     lpo.value = x[0];
     lpoBox.dataset.no = x[0];
-    batch = (x[3] || []).filter((l) => l[3] > 0).map((l) => {
-      const it = Data.items.get(l[0]);
-      const store = it ? Data.storeOf(it) : '';
-      const unitOk = !!(it && Data.factorOf(it, l[2]));
-      const mine = !!(it && Data.canStore(store, 'receive'));
-      const fixed = fixedOf(it);
-      const on = h('input', { type: 'checkbox', checked: mine && unitOk, disabled: !mine || !unitOk });
-      const q = filled(trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: l[3] })));
-      const pr = filled(trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: fixed !== null ? fixed : l[4] || '' })));
-      if (fixed !== null) { pr.readOnly = true; pr.classList.add('locked'); }
-      const ex = needsExpiry(store) ? trackFilled(h('input.input.small', { type: 'date' })) : null;
-      const locs = Data.locations.filter((c) => Data.storeOf(c) === store && c.active !== false);
-      const loc = h('select.input.small', h('option', { value: '' }, '—'), locs.map((c) => h('option', { value: c.name, selected: locs.length === 1 }, c.name)));
-      const why = !it ? t('lpo_line_no_item') : !mine ? t('store_not_yours') : !unitOk ? t('err.unit_not_defined') : '';
-      const row = h('tr', { class: on.checked ? '' : 'off' },
-        h('td', on), h('td.wrap', h('bdi', it ? Data.nameOf(it) : l[0]), ' ', store ? storePill(store) : '', why ? h('small.err-text', ' ' + why) : ''),
-        h('td.num', fmtNum(l[1])), h('td', q), h('td', h('bdi', l[2])), h('td', pr), h('td', ex || ''), h('td', loc));
-      on.addEventListener('change', () => row.classList.toggle('off', !on.checked));
-      return { l, it, store, on, q, pr, ex, loc, fixed, row };
-    });
+    batch = [...(x[3] || []).filter((l) => l[3] > 0).map((l) => lineRow(l)),
+      // the lines that name no item: new names, made items (or linked to one) with this receipt
+      ...(x[4] || []).map(([line, name, description, q, u, p]) => newRow({ line, name, description, qty: q, unit: u, price: p }))];
+    // goods already received under this LPO outside its lines: perhaps these very ones
+    const other = (x[4] || []).length ? (x[5] || []) : [];
     const saveAll = h('button.btn.save-btn', { type: 'button', onclick: (e) => saveBatch(x, e.currentTarget) }, t('lpo_receive_save'));
     const closeRest = h('button.btn.secondary', { type: 'button', onclick: () => closeLpo(x) }, t('lpo_close_rest'));
     lpoBox.replaceChildren(
       h('div.card-head', h('h3', t('lpo_receive_title', { no: x[0] })), h('button.btn.secondary.small', { type: 'button', onclick: () => { lpo.value = ''; closeBatch(); } }, t('close'))),
       h('small.muted', t('lpo_receive_help')),
+      (x[4] || []).length ? h('p.muted', t('ni_help')) : '',
+      other.length ? h('p.notice.warn', t('ni_other_received'), ' ', other.map(([id, q], i) => { const it = Data.items.get(id);
+        return [i ? '، ' : '', h('bdi', (it ? Data.nameOf(it) : id) + ' ' + fmtNum(q) + ' ' + (it ? it.unit : ''))]; })) : '',
       h('div.table-wrap', h('table', h('thead', h('tr', h('th', ''), h('th', t('item')), h('th', t('lpo_ordered')), h('th', t('qty')), h('th', t('unit')),
         h('th', t('price')), h('th', t('expiry')), h('th', t('location')))), h('tbody', batch.map((b) => b.row)))),
       h('div.form-actions', saveAll, closeRest));
@@ -129,8 +160,10 @@ export async function render(root) {
     if (bad.length) { bad.forEach((el) => flash(el)); bad[0].focus(); toast(t('fill_highlighted'), 'err'); return; }
     btn.disabled = true;
     const movements = go.map((b) => {
-      const q = Number(b.q.value), p = Number(b.pr.value), u = String(b.l[2]).toUpperCase();
-      return { client_id: newId(), kind: 'RECEIPT', date: date.value, party_id: supplier.value, item_id: b.l[0], qty: q, unit: u,
+      const q = Number(b.q.value), p = Number(b.pr.value), u = String(b.unit).toUpperCase();
+      // the same line sent again after a lost answer keeps its number, so it is not saved twice
+      b.id = b.id || newId();
+      return { client_id: b.id, kind: 'RECEIPT', date: date.value, party_id: supplier.value, ...(b.nw ? { line: b.nw.line } : { item_id: b.l[0] }), qty: q, unit: u,
         price: String(p), per: u, amount: String(Math.round(q * p * 100) / 100), discount: 0, discount_kind: '',
         doc_no: invoice.value.trim(), location: b.loc.value, expiry: b.ex ? b.ex.value : '', lpo_no: x[0] };
     });
@@ -138,10 +171,13 @@ export async function render(root) {
     // why when it refuses (a whole delivery is not left waiting unseen on the device)
     btn.textContent = t('sending');
     try {
-      await call('movements.save', { movements });
+      const news = go.filter((b) => b.nw);
+      const r = news.length ? await call('lpo.receive', { lpo_no: x[0], movements, items: news.map((b) => ({ ...b.nw.def, line: b.nw.line, description: b.nw.description })) })
+        : await call('movements.save', { movements });
+      const made = (r && r.created) || [];
       status.textContent = t('lpo_received', { n: movements.length, no: x[0] }) + ' ' + new Date().toLocaleTimeString('en-GB');
       status.className = 'form-status ok';
-      toast(t('lpo_received', { n: movements.length, no: x[0] }), 'ok');
+      toast(t('lpo_received', { n: movements.length, no: x[0] }) + (made.length ? ' · ' + t('ni_added', { n: made.map((i) => i.name + ' (' + i.item_id + ')').join('، ') }) : ''), 'ok');
       // the whole form back to its start (supplier, invoice number, date…): the next delivery is not saved under this invoice
       reset(true);
       Data.refresh().catch(() => {});

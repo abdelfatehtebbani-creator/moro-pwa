@@ -91,7 +91,7 @@ var CAPS = (function () {
     'dash.dayorders':    ['nav.dashboard', 'orders.daySum', 'dash.dayorders'],
     'receive.view':      ['nav.receive'],
     // who receives corrects an expiry date typed wrong (the expired stock on the dashboard)
-    'receive.save':      ['nav.receive', 'movements.save', 'kind.RECEIPT', 'items.complete', 'lpo.closeReceipt', 'stock.fixExpiry'],
+    'receive.save':      ['nav.receive', 'movements.save', 'kind.RECEIPT', 'items.complete', 'lpo.receive', 'lpo.closeReceipt', 'stock.fixExpiry'],
     'receive.return':    ['nav.receive', 'movements.save', 'kind.SUPPLIER_RETURN'],
     'receive.edit_own':  ['movements.update', 'edit_own.receive'],
     'receive.edit_all':  ['movements.update', 'edit_own.receive', 'edit_all.receive'],

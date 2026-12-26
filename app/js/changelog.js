@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.458', date: '2026-12-26',
+    ar: { news: ['«استلام البضاعة» بأمر شراء: السطر الذي ليس في قائمة الأصناف يظهر بعلامة «صنف جديد». اضغط «حدّد الصنف»: تظهر الأصناف المشابهة لتختار الموجود، أو تضيفه صنفًا جديدًا بمخزنك ووحدته الأساسية. عند حفظ الاستلام يُضاف إلى القائمة برقم جديد ويدخل رصيده ويرتبط بالأمر.'],
+      admin: ['يصلك إشعار بكل صنف جديد أُضيف عند الاستلام، لتكمل اسمه بالعربية وصورته من «المواد والموردون».'] },
+    en: { news: ['«Receive goods» by purchase order: a line that is not in the items list shows as «New item». Press «Say what it is»: similar items are offered so you pick the one that exists, or you add it as a new item with your store and its base unit. Saving the receipt adds it to the list with a new number, puts its quantity in stock and links it to the LPO.'],
+      admin: ['You are notified of every item added while receiving, to complete its Arabic name and its picture in «Items and suppliers».'] } },
   { v: '0.9.457', date: '2026-12-26',
     ar: { news: ['المشتريات التي ليس لها سعر لا تدخل في مقارنات الأسعار: آخر شراء، ومورد آخر أرخص، وأسعار الموردين السابقة في أمر الشراء، ومنحنى سعر المادة، وقيمة فروق الجرد. تُعتمد أحدث عملية شراء لها سعر.'] },
     en: { news: ['Purchases without a price are left out of price comparisons: last purchase, cheaper supplier, earlier supplier prices on an LPO, the item price chart and the value of count differences. The latest purchase with a price is used.'] } },

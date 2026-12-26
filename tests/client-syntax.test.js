@@ -35,3 +35,15 @@ test('reports: the number of records leaves out the total rows (English and Arab
     ['مخزن', 'I0003', 'ب', 1], ['مخزن', '', 'إجمالي مخزن', 1], ['', 'الإجمالي', '', 2]];
   assert.equal(recordCount(rows), 3, 'an item merely named Total… is still counted');
 });
+
+test('similar names: spelling, word order and Arabic letters', async () => {
+  const { similarItems } = await import(require('node:url').pathToFileURL(path.join(APP, 'js', 'similar.js')).href);
+  const items = [{ item_id: 'I1', name: 'PAPER CUP 8OZ', name_ar: 'كوب ورقي', aliases: '' }, { item_id: 'I2', name: 'MOZZARELLA CHEESE', name_ar: 'جبنة موزاريلا', aliases: '' },
+    { item_id: 'I3', name: 'SUGAR', name_ar: 'سكر', aliases: 'WHITE SUGAR' }, { item_id: 'I4', name: 'CHOCOLATE SAUCE', name_ar: '', aliases: '' }];
+  const ids = (...q) => similarItems(q, items).map((x) => x.item_id);
+  assert.deepEqual(ids('Cups paper 8 oz'), ['I1']);
+  assert.deepEqual(ids('mozarela chese'), ['I2']);
+  assert.deepEqual(ids('جبنه موزاريلا'), ['I2']);
+  assert.deepEqual(ids('White Sugar'), ['I3']);
+  assert.deepEqual(ids('GLOVES', ''), []);
+});

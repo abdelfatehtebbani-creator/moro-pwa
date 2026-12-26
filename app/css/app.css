@@ -1650,6 +1650,14 @@ html[dir=rtl] .item-star { padding: 0 0 0 4px; }
 .lpo-receive tr.off td { opacity: .45; }
 .lpo-receive .input.small { min-width: 70px; }
 .input.autofill { background: #fff7cc; }
+/* a new name on the LPO: one of the list, or a new item */
+.ni-part { border: 1px solid var(--border, #ddd); border-radius: 10px; padding: 10px; margin: 8px 0; }
+.ni-part h4 { margin: 0 0 8px; }
+.ni-list { display: grid; gap: 6px; margin-bottom: 6px; }
+.ni-same { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; width: 100%; min-height: 44px; padding: 6px 10px;
+  border: 1px solid var(--border, #ddd); border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.ni-same:hover:not(:disabled), .ni-same:focus-visible { border-color: var(--accent, #0d7a6f); }
+.ni-same:disabled { opacity: .6; cursor: default; }
 
 .cash-edited { color: #b45309; font-weight: 600; }
 /* cash purchases: settling after buying */

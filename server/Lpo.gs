@@ -222,6 +222,14 @@ var Notify = {
       en: { title: 'LPO ' + lpo.lpo_no + (ok ? ' approved' : ' rejected'), body: party + (ok ? (gone ? ' · without the refused items: ' + gone : '') + ' · you can print it now' : ' · ' + note) },
       page: 'lpo', badge: 1 });
   },
+  /** New items added while an LPO was received: whoever keeps the items list completes them (the other language's name, the picture). */
+  itemsMade: function (lpo, items, session) {
+    var names = items.map(function (i) { return i.item_id + ' ' + i.name; }).join(' · ');
+    Push.toUsers(Push.usersWith('rename.items').filter(function (u) { return u !== session.user_id; }), {
+      ar: { title: (items.length === 1 ? 'صنف جديد' : 'أصناف جديدة: ' + items.length) + ' من LPO ' + lpo.lpo_no, body: names + ' · أكمل الاسم بالعربية والصورة' },
+      en: { title: (items.length === 1 ? 'New item' : items.length + ' new items') + ' from LPO ' + lpo.lpo_no, body: names + ' · complete the Arabic name and the picture' },
+      page: 'masters', badge: 0 });
+  },
   cashSubmitted: function (id, date, total, session) {
     var pending = Repo.all('CashSheets').filter(function (l) { return l.status === 'submitted'; }).length;
     var body = Number(total).toFixed(2) + ' QR · ' + session.display_name;
@@ -262,21 +270,29 @@ var Notify = {
 
 /**
  * Approved LPOs not yet received in full, for the receiving screen: [lpo_no, party_id, date, lines], lines [[item_id, qty, unit, left]]
- * (left in the LPO's unit, from the receipts that name the LPO). A line without an item (a description) keeps its LPO open.
+ * (left in the LPO's unit, from the receipts that name the LPO). A line without an item (a new name) keeps its LPO open: these
+ * lines come fifth, [[line, name typed, description, qty, unit, price]], made items or linked to one when received (Lpo.receive);
+ * sixth, what was already received under this LPO of items on none of its lines [[item_id, qty in stock units]]: perhaps the same goods.
  */
 Lpo.openForReceipt = function () {
-  var got = {};
+  var got = {}, byNo = {};
   Repo.all('Movements').forEach(function (m) {
     if (m.kind !== 'RECEIPT' || m.status === 'deleted' || !m.lpo_no) return;
     var k = String(m.lpo_no) + '|' + m.item_id;
     got[k] = (got[k] || 0) + (Number(m.qty) || 0);
+    (byNo[String(m.lpo_no)] = byNo[String(m.lpo_no)] || {})[m.item_id] = true;
   });
   var lines = Repo.groupBy('LPOLines', 'lpo_id');
   // an LPO whose rest the storekeeper closed (an item refused, or not coming), or that purchasing ended by hand, is not offered any more
   return Repo.all('LPOs').filter(function (l) { return l.status === 'approved' && !l.closed_at && !LpoTrack.ended(l); }).map(function (l) {
-    var open = false;
+    var open = false, news = [], on = {};
     var ls = (lines[l.lpo_id] || []).map(function (x) {
-      if (!x.item_id) { open = true; return null; }
+      if (!x.item_id) {
+        open = true;
+        news.push([Number(x.line), String(x.item_text || ''), String(x.description || ''), Number(x.qty) || 0, String(x.unit || ''), Number(x.price) || 0]);
+        return null;
+      }
+      on[x.item_id] = true;
       var it = Repo.find('Items', 'item_id', x.item_id);
       var f = Packs.factor(it, x.unit);
       var q = Number(x.qty) || 0;
@@ -285,7 +301,9 @@ Lpo.openForReceipt = function () {
       // [item, ordered, unit, still to come, price per unit] (the price: receiving the whole LPO at once)
       return [x.item_id, q, String(x.unit || ''), left, Number(x.price) || 0];
     }).filter(Boolean);
-    return open ? [String(l.lpo_no), l.party_id, String(l.date), ls] : null;
+    var other = news.length ? Object.keys(byNo[String(l.lpo_no)] || {}).filter(function (id) { return !on[id]; })
+      .map(function (id) { return [id, Util.round(got[String(l.lpo_no) + '|' + id])]; }) : [];
+    return open ? [String(l.lpo_no), l.party_id, String(l.date), ls, news, other] : null;
   }).filter(Boolean).slice(-300);
 };
 
@@ -303,5 +321,77 @@ Lpo.closeReceipt = function (session, p) {
     Repo.update('LPOs', 'lpo_id', l.lpo_id, { closed_by: session.user_id, closed_at: now });
     Audit.log(session.user_id, 'lpo_receipt_closed', 'LPOs', l.lpo_id, null, { lpo_no: l.lpo_no });
     return { lpo_no: String(l.lpo_no), version: Version.bump() };
+  });
+};
+
+/**
+ * Goods of an approved LPO received together, with the lines that name no item («اسم جديد»): each becomes a new item, or is
+ * linked to the item the receiver says it is, and the LPO line then holds that item. All of it is saved, or nothing.
+ * p: {lpo_no, items: [{line, description, item_id, pack_factor}                      linked (pack_factor: when the LPO's unit is not known to it)
+ *                   | {line, description, name, name_ar, store, unit, pack_factor,   new: unit = its base unit, pack_factor = base units in one LPO unit
+ *                      family_id | new_family, family_factor}],
+ *     movements: as movements.save, with line in place of item_id for those items}
+ */
+Lpo.receive = function (session, p) {
+  return withLock(function () {
+    var moves = p.movements || [], items = p.items || [];
+    Util.require(moves.length > 0, 'nothing_to_save');
+    Perm.canKind(session, 'RECEIPT');
+    // sent again after the answer was lost: all of it is already saved
+    var known = {};
+    Repo.column('Movements', 'client_id').forEach(function (id) { if (id) known[id] = true; });
+    if (moves.every(function (m) { return m.client_id && known[m.client_id]; })) return Movements.save(session, { movements: moves });
+    var l = Repo.all('LPOs').filter(function (x) { return String(x.lpo_no) === String(p.lpo_no || ''); })[0];
+    Util.require(l && l.status === 'approved', 'lpo_unknown', p.lpo_no);
+    var rows = Repo.all('LPOLines').filter(function (x) { return x.lpo_id === l.lpo_id; });
+    var made = {}, fams = {}, created = [], linked = [];
+    items.forEach(function (x) {
+      var no = Number(x.line), row = rows.filter(function (r) { return Number(r.line) === no; })[0];
+      Util.require(row && !row.item_id && !made[no] && String(row.description) === String(x.description), 'lpo_line_changed');
+      var bought = Util.clean(row.unit).toUpperCase(), f = Util.num(x.pack_factor), it;
+      if (x.item_id) {
+        it = Repo.find('Items', 'item_id', x.item_id);
+        Util.require(it && it.active === true, 'item_unknown', x.item_id);
+        if (bought && !Packs.factor(it, bought)) {
+          // the LPO's unit is new to this item: how many stock units it holds, by whoever may set packaging units
+          Util.require(Perm.has(session, 'packaging') && f > 0, 'unit_not_defined', bought);
+          var packs = Packs.list(it).concat([{ unit: bought, factor: f }]);
+          var res = Repo.update('Items', 'item_id', it.item_id, { pack_units: Packs.pack(it.unit, packs) });
+          Audit.log(session.user_id, 'item_update', 'Items', it.item_id, res.before, res.after);
+        }
+        linked.push(it.item_id);
+      } else {
+        // a final product has the admin's price and its own department: it is not made here
+        Util.require(Stores.valid(x.store) && x.store !== 'FINAL', 'store_invalid');
+        Stores.require(session, x.store, 'receive');
+        var base = Util.clean(x.unit).toUpperCase();
+        Util.require(base, 'unit_required');
+        // the stock unit is the smallest one: the LPO's unit holds one of it or more
+        if (bought && bought !== base) Util.require(f !== null && f >= 1, 'factor_invalid');
+        var fam = { family_id: x.family_id, new_family: x.new_family }, key = x.new_family ? Util.key(x.new_family.name) : '';
+        if (key && fams[key]) fam = { family_id: fams[key] };                     // two new items of the same new generic material
+        var packed = bought && bought !== base;
+        it = Masters.saveItem(session, { name: x.name, name_ar: x.name_ar, store: x.store, unit: base,
+          pack_units: packed ? [{ unit: bought, factor: f }] : [], report_unit: packed ? bought : '',
+          family_id: fam.family_id, new_family: fam.new_family, family_factor: x.family_factor }, true).item;
+        if (key) fams[key] = it.family_id;
+        created.push(it);
+      }
+      made[no] = it.item_id;
+      Audit.log(session.user_id, x.item_id ? 'lpo_line_linked' : 'lpo_line_item_new', 'LPOLines', l.lpo_id, null,
+        { lpo_no: l.lpo_no, line: no, name: row.item_text || row.description, item_id: it.item_id });
+    });
+    if (items.length) Repo.setColumn('LPOLines', 'item_id', function (r) { return (r.lpo_id === l.lpo_id && made[Number(r.line)]) || r.item_id; });
+    var out = Movements.save(session, { movements: moves.map(function (m) {
+      var c = {};
+      Object.keys(m).forEach(function (k) { if (k !== 'line') c[k] = m[k]; });
+      if (!c.item_id) c.item_id = made[Number(m.line)] || '';
+      c.kind = 'RECEIPT'; c.lpo_no = String(l.lpo_no); c.party_id = l.party_id;
+      return c;
+    }) });
+    if (created.length) Notify.itemsMade(l, created, session);
+    out.created = created.map(function (i) { return { item_id: i.item_id, name: i.name }; });
+    out.linked = linked;
+    return out;
   });
 };
