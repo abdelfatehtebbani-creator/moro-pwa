@@ -566,6 +566,13 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .rv-stops .muted + .rv-stop { margin-top: 6px; }
 .rv-act { flex: none; } .rv-fold { color: inherit; font: inherit; }
 .rv h3.rv-sec { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); } .rv-sec small { font-weight: 400; margin-inline-start: 8px; }
+/* an order back with purchasing, or back from it */
+.rv-held { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; max-width: 50%; }
+.rv-lead .rv-stop + .rv-stop { margin-top: 12px; }
+.rv-ways { display: grid; gap: 6px; } .rv-ways[hidden] { display: none; }
+.rv-ways label { display: flex; align-items: flex-start; gap: 8px; } .rv-ways input { width: 18px; height: 18px; margin-top: 3px; flex: none; }
+.rv-qbox { background: var(--warn-soft); border-radius: 8px; padding: 10px 14px; display: grid; gap: 4px; margin: 10px 0; }
+.rv-asked > td { background: var(--warn-soft); } .rv-q { font-size: 13px; padding-top: 4px; white-space: normal; }
 .rv-best { background: var(--warn-soft); border-radius: 8px; padding: 6px 10px; } .rv-best .warn { color: var(--warn); }
 .rv-off, .rv-off td { color: var(--muted); } .rv-off b, .rv-off bdi { text-decoration: line-through; }
 .rv-item { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
@@ -602,6 +609,7 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 @media (max-width: 700px) {
   .card.rv { padding: 16px 12px; }
   .rv-big { font-size: 32px; }
+  .rv-lead .rv-stop { display: block; } .rv-lead .rv-act { margin-top: 6px; } .rv-held { max-width: none; justify-content: flex-start; }
   .rv-wide { display: none; } .rv-narrow { display: block; }
   .rv-t { font-size: 14px; } .rv-t th, .rv-t td { padding: 8px 4px; }
   .rv-stops td:first-child { width: 78px; }

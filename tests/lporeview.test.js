@@ -169,10 +169,11 @@ test('one item: its quantity changes on the order at once, a refused one can be 
   assert.deepEqual([o.lpo.total, o.lines[1].rejected, o.talk], [74, false, 'asked']);
   assert.equal(g.api('data.bootstrap', {}, tok.buyer).data.lpo_asked, 1);
 
+  g.api('lpo.comment', { lpo_id: a.lpo_id, withdraw: true, client_id: 'w' }, tok.admin);
   amend(tok.admin, 'c3', { line: 2, rejected: true });
   assert.equal(g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true }, tok.admin).ok, true);
   const got = g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data;
-  assert.deepEqual([got.lpo.total, got.lines.map((x) => [x.description, x.qty]), got.notes.length], [34, [['NEW', 6], ['Gloves', 1]], 5]);
+  assert.deepEqual([got.lpo.total, got.lines.map((x) => [x.description, x.qty]), got.notes.length], [34, [['NEW', 6], ['Gloves', 1]], 6]);
   assert.equal(amend(tok.admin, 'c4', { line: 1, qty: 3 }).error.code, 'lpo_not_submitted');
 });
 
@@ -206,4 +207,90 @@ test('a line with no item in MORO keeps what was typed in the item box, shown wi
   const got = g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data;
   assert.equal(got.notes[0].item, 'Gloves L · Nitrile, powder free');
   assert.equal(got.lines[0].item_text, 'Gloves L');
+});
+
+test('a question sends the order back to purchasing: not approved until corrected, answered and sent again under the same number', () => {
+  const { g, send, review, tok } = env();
+  const a = send([line('I0003', 10, 5), line('I0002', 4, 10), line('I0004', 1, 7)]), b = send([line('I0001', 1, 5)]);
+  const by = (id) => review().orders.find((o) => o.lpo.lpo_id === id);
+  const ask = (id, ln, note) => g.api('lpo.amend', { client_id: 'q' + ++seq, changes: [{ lpo_id: id, submitted_at: by(id).lpo.submitted_at, line: ln, note }] }, tok.admin);
+  const back = (over, ls) => { const r = g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data;
+    return g.api('lpo.save', { lpo_id: a.lpo_id, lpo_no: 999, date: r.lpo.date, party_id: 'P001', submit: true, submitted_at: r.lpo.submitted_at, updated_at: r.lpo.updated_at,
+      last_note: r.notes[r.notes.length - 1].note_id, lines: ls || r.lines.map((x) => ({ ...x, from: x.line })), ...over }, tok.buyer); };
+  assert.equal(g.api('data.bootstrap', {}, tok.admin).data.lpo_pending, 2);
+  ask(a.lpo_id, 1, 'Why 10?'); ask(a.lpo_id, 2, 'Remove it');
+  assert.equal(by(a.lpo_id).questions.length, 2);
+  assert.equal(g.api('data.bootstrap', {}, tok.admin).data.lpo_pending, 1);          // that one waits for purchasing, not for the manager
+  assert.equal(g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true }, tok.admin).error.code, 'lpo_question_open');
+  const all = () => review().orders.map((o) => ({ lpo_id: o.lpo.lpo_id, submitted_at: o.lpo.submitted_at, updated_at: o.lpo.updated_at }));
+  const many = g.api('lpo.approveMany', { orders: all() }, tok.admin).data;
+  assert.deepEqual([many.done.map(Number), many.asked.map(Number), many.skipped], [[b.lpo_no], [a.lpo_no], []]);
+
+  assert.equal(back({ answer: '' }).error.code, 'lpo_answer_required');
+  assert.equal(back({ answer: 'x', submit: false }).error.code, 'lpo_locked');
+  assert.equal(back({ answer: 'x', last_note: 'LN000001' }).error.code, 'lpo_changed');   // the manager asked more meanwhile
+  const r = back({ answer: 'Six are enough' }, [{ item_id: 'I0003', description: 'NEW', qty: 6, unit: 'PC', price: 4, from: 1 }, { item_id: 'I0004', description: 'IDLE', qty: 1, unit: 'PC', price: 7, from: 3 }, { description: 'Box', qty: 2, unit: 'PC', price: 1 }]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(Number(r.data.lpo_no), a.lpo_no);
+  const o = by(a.lpo_id);
+  assert.deepEqual([o.talk, o.questions.length, o.lpo.total, o.lines[0].asked_qty, o.lines.length], ['answered', 0, 33, 10, 3]);
+  assert.deepEqual(o.round.map((n) => [n.kind || '', n.item || '', n.qty_was === undefined ? '' : n.qty_was, n.qty_now === undefined ? '' : n.qty_now, n.note]), [
+    ['', 'NEW', '', '', 'Why 10?'], ['', 'SUGAR', '', '', 'Remove it'],
+    ['qty', 'NEW', 10, 6, ''], ['price', 'NEW', 5, 4, ''], ['removed', 'SUGAR', 4, '', ''], ['added', 'Box', '', 2, ''], ['', '', '', '', 'Six are enough']]);
+  assert.equal(back({ answer: 'x' }).error.code, 'lpo_locked');
+  assert.equal(g.api('data.bootstrap', {}, tok.admin).data.lpo_pending, 1);
+
+  // the item asked about removed: that is the answer. A question may be taken back by the manager
+  ask(a.lpo_id, 3, 'What is it?');
+  const two = g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data.lines.slice(0, 2).map((x) => ({ ...x, from: x.line }));
+  assert.equal(back({}, two).ok, true);
+  assert.equal(by(a.lpo_id).talk, 'answered');
+  ask(a.lpo_id, 1, 'Sure?');
+  assert.equal(g.api('lpo.comment', { lpo_id: a.lpo_id, withdraw: true, client_id: 'w1' }, tok.buyer).error.code, 'forbidden');
+  assert.equal(g.api('lpo.comment', { lpo_id: a.lpo_id, withdraw: true, client_id: 'w2' }, tok.admin).ok, true);
+  ask(a.lpo_id, 1, 'Which one?');
+  back({ answer: 'This' });
+  assert.deepEqual(by(a.lpo_id).round.map((n) => n.note), ['Which one?', 'This']);        // not the question taken back
+  assert.equal(g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true }, tok.admin).ok, true);
+});
+
+test('an order rejected with a question on it and sent again has no question left open', () => {
+  const { g, send, review, tok } = env();
+  const a = send([line('I0003', 1, 5)]);
+  g.api('lpo.comment', { lpo_id: a.lpo_id, note: 'Why?', client_id: 'c1' }, tok.admin);
+  g.api('lpo.decide', { lpo_id: a.lpo_id, approve: false, note: 'no' }, tok.admin);
+  assert.equal(g.api('lpo.save', { lpo_id: a.lpo_id, date: day(0), party_id: 'P001', submit: true, lines: [line('I0003', 2, 5)] }, tok.buyer).ok, true);
+  assert.equal(review().orders[0].questions.length, 0);
+  assert.equal(g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true }, tok.admin).ok, true);
+});
+
+test('the rest passes: only the item asked about goes back to purchasing, on an order with the next number', () => {
+  const { g, send, review, tok } = env();
+  const a = send([line('I0003', 10, 5), line('I0002', 4, 10), line('I0004', 1, 7)], { pr_no: 'PR9' }), b = send([line('I0001', 1, 5)]);
+  const by = (no) => review().orders.find((o) => Number(o.lpo.lpo_no) === Number(no));
+  const ask = (no, ln, over) => g.api('lpo.amend', { client_id: 'q' + ++seq, changes: [{ lpo_id: by(no).lpo.lpo_id, submitted_at: by(no).lpo.submitted_at, line: ln, note: 'Why?', ...over }] }, tok.admin);
+  g.api('lpo.amend', { client_id: 'c0', changes: [{ lpo_id: a.lpo_id, submitted_at: by(a.lpo_no).lpo.submitted_at, line: 2, qty: 3 }] }, tok.admin);
+  assert.equal(ask(a.lpo_no, 2, { pass: true }).ok, true);
+  const no = b.lpo_no + 1, n = by(no), o = by(a.lpo_no);
+  assert.deepEqual([o.lpo.total, o.talk, o.lines.map((x) => x.line)], [57, '', [1, 3]]);
+  assert.deepEqual([n.lpo.total, n.talk, n.lpo.pr_no, n.lines.map((x) => [x.line, x.description, x.qty, x.asked_qty]), n.questions.map((q) => q.line)], [30, 'asked', 'PR9', [[1, 'SUGAR', 3, 4]], [1]]);
+  // a second item of the same order joins the first
+  assert.equal(ask(a.lpo_no, 3, { pass: true }).ok, true);
+  assert.deepEqual([by(no).lines.map((x) => x.line), by(no).lpo.total, by(a.lpo_no).lpo.total, review().orders.length], [[1, 2], 37, 50, 3]);
+  // the last item left: nothing to pass, the whole order waits; letting the rest pass later is refused too
+  assert.equal(ask(a.lpo_no, 1, { pass: true }).ok, true);
+  assert.deepEqual([by(a.lpo_no).talk, review().orders.length], ['asked', 3]);
+  const pass = (x, t) => g.api('lpo.pass', { lpo_id: x.lpo.lpo_id, submitted_at: x.lpo.submitted_at }, t);
+  assert.equal(pass(by(a.lpo_no), tok.admin).error.code, 'lpo_no_rest');
+  // an order held whole, let pass afterwards
+  const c = send([line('I0003', 1, 5), line('I0002', 1, 10)]);
+  ask(c.lpo_no, 1);
+  assert.equal(pass(by(c.lpo_no), tok.buyer).error.code, 'forbidden');
+  assert.equal(pass(by(c.lpo_no), tok.admin).ok, true);
+  assert.equal(g.api('lpo.decide', { lpo_id: c.lpo_id, approve: true }, tok.admin).ok, true);
+  assert.deepEqual(by(c.lpo_no + 1).lines.map((x) => x.description), ['NEW']);
+  // purchasing removes the item: the order made for it is deleted, not one that waits without a question
+  assert.equal(g.api('lpo.delete', { lpo_id: by(c.lpo_no + 1).lpo.lpo_id }, tok.buyer).ok, true);
+  assert.equal(g.api('lpo.delete', { lpo_id: b.lpo_id }, tok.buyer).error.code, 'lpo_locked');
+  assert.equal(by(c.lpo_no + 1), undefined);
 });

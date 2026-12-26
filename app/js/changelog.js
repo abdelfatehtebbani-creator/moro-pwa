@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.453', date: '2026-12-26',
+    ar: { news: ['«مراجعة المنتظرة»: عندما يسأل المدير عن صنف يختار: «تعليق الأمر كله» فيرجع إلى م.المشتريات بالرقم نفسه، أو «تمرير الباقي» فيرجع الصنف وحده في أمر برقم جديد ويبقى الباقي جاهزًا للاعتماد. الأمر الذي عليه سؤال لا يُعتمد حتى يعود، أو يسحب المدير سؤاله.', 'م.المشتريات: الأمر الذي سأل عنه المدير يُفتح للتصحيح. صحّح الصنف أو احذفه، واكتب ردّك، ثم اضغط «إعادة للاعتماد». يرى المدير ردّك وما تغيّر.'] },
+    en: { news: ['«Review waiting»: when the manager asks about an item, they choose: «Hold the whole LPO», which goes back to purchasing under the same number, or «Let the rest pass», where only the item goes back on a new LPO and the rest is ready to approve. An LPO with a question is not approved until it returns, or the question is taken back.', 'Purchasing: an LPO the manager asked about opens for correction. Correct the item or remove it, write your answer, then press «Send back for approval». The manager sees your answer and the changes.'] } },
   { v: '0.9.452', date: '2026-12-26',
     ar: { news: ['«مراجعة المنتظرة»: الضغط خارج القسم المفتوح يطويه.'] },
     en: { news: ['«Review waiting»: a press outside an opened part folds it.'] } },

@@ -72,6 +72,7 @@ var ROUTES = {
   'lpo.review':       function (s, p) { return LpoReview.review(s, p); },
   'lpo.comment':      function (s, p) { return LpoReview.comment(s, p); },
   'lpo.amend':        function (s, p) { return LpoReview.amend(s, p); },
+  'lpo.pass':         function (s, p) { return LpoReview.pass(s, p); },
   'lpo.approveMany':  function (s, p) { return LpoReview.approveMany(s, p); },
   'lpo.delete':       function (s, p) { return Lpo.remove(s, p); },
   'lpo.settings':     function (s, p) { return Lpo.settings(s, p); },

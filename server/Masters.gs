@@ -578,7 +578,7 @@ var Masters = {
       })() : [],
       // approved purchase orders, for a receipt to name the one it answers
       lpo_open: Perm.has(session, 'nav.receive') ? Lpo.openForReceipt() : [],
-      lpo_pending: Perm.has(session, 'lpo.decide') ? Repo.all('LPOs').filter(function (l) { return l.status === 'submitted'; }).length : 0,
+      lpo_pending: Perm.has(session, 'lpo.decide') ? LpoReview.pending() : 0,
       // the writer's own LPOs that were approved or rejected: the app shows a mark until they are opened
       lpo_decided: Perm.has(session, 'lpo.save') ? Repo.all('LPOs').filter(function (l) {
         return l.created_by === session.user_id && (l.status === 'approved' || l.status === 'rejected');
@@ -662,7 +662,7 @@ Masters.costOverPrice = function () {
 };
 
 var DECISIONS = [
-  { key: 'lpo', route: 'lpo', perm: 'lpo.decide', count: function () { return Repo.all('LPOs').filter(function (l) { return l.status === 'submitted'; }).length; } },
+  { key: 'lpo', route: 'lpo', perm: 'lpo.decide', count: function () { return LpoReview.pending(); } },
   { key: 'cash', route: 'lpo', perm: 'cash.decide', count: function () { return Repo.all('CashSheets').filter(function (s) { return s.status === 'submitted'; }).length; } },
   { key: 'counts', route: 'counts', perm: 'counts.approve', count: function () { return Repo.all('Counts').filter(function (c) { return c.status === 'open'; }).length; } },
   { key: 'special', route: 'orderapprove', perm: 'orders.route', count: function () { return Orders.pendingSpecial(); } },
