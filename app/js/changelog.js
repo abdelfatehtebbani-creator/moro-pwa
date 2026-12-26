@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.459', date: '2026-12-26',
+    ar: { news: ['«مراجعة المنتظرة»: أسماء الأصناف بلون أزرق وخط عريض في عمود خاص بها، والتفاصيل بجانبها بخط أهدأ.'] },
+    en: { news: ['«Review waiting»: item names are blue and bold in a column of their own, with the details beside them in a quieter text.'] } },
   { v: '0.9.458', date: '2026-12-26',
     ar: { news: ['«استلام البضاعة» بأمر شراء: السطر الذي ليس في قائمة الأصناف يظهر بعلامة «صنف جديد». اضغط «حدّد الصنف»: تظهر الأصناف المشابهة لتختار الموجود، أو تضيفه صنفًا جديدًا بمخزنك ووحدته الأساسية. عند حفظ الاستلام يُضاف إلى القائمة برقم جديد ويدخل رصيده ويرتبط بالأمر.'],
       admin: ['يصلك إشعار بكل صنف جديد أُضيف عند الاستلام، لتكمل اسمه بالعربية وصورته من «المواد والموردون».'] },
