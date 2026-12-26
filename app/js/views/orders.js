@@ -26,6 +26,8 @@ const CASHIER_TABS = { new: null, draft: ['draft'], sent: ['sent', 'approved', '
   archive: ['received', 'invoiced', 'rejected', 'cancelled', 'merged'] };
 const APPROVE_TABS = ['follow', 'sent', 'approved', 'ready', 'diff', 'rejected', ''];
 // the stages of an order on the follow-up tab, in order
+// a small order of one item that purchasing bought for a shop's shortage and brought straight to it (Shortfalls.buy)
+const boughtByPurchasing = (o) => !!o.parent_id && (o.lines || []).length === 1 && o.lines[0].purchase === 'shortage';
 const STAGES = ['sent', 'approved', 'ready', 'in_trip', 'loaded', 'delivered', 'received', 'invoiced'];
 const tabs = { orders: 'new', orderapprove: 'sent' };
 let cleanup = null;
@@ -158,7 +160,9 @@ export async function render(root, name) {
     }
     // the cashier: orders delivered to the shop, waiting to be received
     if (!approveMode) {
-      const d = all.filter((o) => o.status === 'delivered').length;
+      // what purchasing brought counts once per shop (one card), like an order
+      const del = all.filter((o) => o.status === 'delivered');
+      const d = del.filter((o) => !boughtByPurchasing(o)).length + new Set(del.filter(boughtByPurchasing).map((o) => o.shop_party_id)).size;
       if (counts.delivered) { counts.delivered.hidden = !d; counts.delivered.textContent = String(d); }
       return;
     }
@@ -499,9 +503,56 @@ export async function render(root, name) {
       // orders saved on this device and still on their way to the server
       const going = approveMode ? 0 : Outbox.queued('orders.save').length;
       // the «all» tab: the orders delivered today stay open, every other day is folded (opened by a tap, kept open on refresh)
-      const body = !list.length ? [h('p.empty', t('no_rows'))] : approveMode && !tab ? byDay(list) : list.map(card);
+      // «وصلت»: what purchasing bought and brought (one small order per item) on one card per shop, apart from distribution's orders
+      const arrived = tab === 'delivered';
+      const plain = arrived ? list.filter((o) => !boughtByPurchasing(o)) : list;
+      const bought = arrived ? list.filter(boughtByPurchasing) : [];
+      const shops = [...new Set(bought.map((o) => o.shop_party_id))];
+      const body = !list.length ? [h('p.empty', t('no_rows'))] : approveMode && !tab ? byDay(list)
+        : [...plain.map(card), ...shops.map((sp) => purchasesCard(sp, bought.filter((o) => o.shop_party_id === sp)))];
       listBox.replaceChildren(...(going ? [h('p.pill.soon', t('orders_sending', { n: going }))] : []), ...body);
     } catch (e) { listBox.replaceChildren(h('p.empty', errText(e))); }
+  }
+
+  /**
+   * What purchasing bought for a shop's shortages and brought straight to it (the user, 2026-12-26): one card per shop,
+   * one row per item; each item received on its own (its own small order «P-…» on the server).
+   */
+  function purchasesCard(shopId, list) {
+    const mayReceive = Data.can('orders.receive') && (!approveMode ? shopId === shop : standIn);
+    const temp = mayReceive ? trackFilled(h('input.input.num.arrival-temp', { type: 'number', step: '0.1', inputmode: 'decimal' })) : null;
+    const rows = list.map((o) => {
+      const l = o.lines[0];
+      const it = Data.items.get(l.item_id) || { name: l.item_id, unit: l.unit };
+      const su = suL(l, it), hq = r6(l.handed_qty / su.f);
+      const going = sending(o.order_id);
+      let cell = going ? h('span.pill.soon', t('sending')) : '';
+      if (mayReceive && !going) {
+        const q = trackFilled(h('input.input.num.small', { type: 'number', step: 'any', min: 0, max: hq, value: hq }));
+        const why = h('select.input.small', h('option', { value: '' }, t('short_reason')), SHORT_REASONS.map((r) => h('option', { value: r }, t('short_' + r))));
+        const extra = h('span.recv-short', { hidden: true }, why);
+        q.addEventListener('input', () => { extra.hidden = !(lineBase(l, q.value, l.handed_qty) < l.handed_qty); });
+        const btn = h('button.btn.small', { type: 'button', onclick: async () => {
+          if (temp.value === '' || !isFinite(Number(temp.value))) { flash(temp); toast(t('err.temp_invalid'), 'err'); return; }
+          const v = q.value === '' ? -1 : lineBase(l, q.value, l.handed_qty);
+          if (v < 0 || v > l.handed_qty) return flash(q);
+          if (v < l.handed_qty && !why.value) return flash(why);
+          btn.disabled = true;
+          try { await act('orders.receive', { order_id: o.order_id, temp: Number(temp.value), lines: [{ line_no: l.line_no, qty: v, reason: why.value, note: '' }] }); toast(t('order_received'), 'ok'); }
+          catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
+        } }, t('pb_receive'));
+        cell = h('div.pb-recv', q, h('span', su.u), btn, extra);
+      }
+      const from = String(o.order_no).replace(/^P\d*-/, '');
+      // one row per item (reads on a phone as on a computer)
+      return h('div.sf-row', h('p', h('b', h('bdi', Data.nameOf(it))), ' · ', h('b', h('bdi', fmtNum(hq) + ' ' + su.u)),
+        h('span.muted', ' · ' + t('pb_from') + ' ' + from + (o.delivered_at ? ' · ' + t('pb_at') + ' ' + String(o.delivered_at).slice(11, 16) : ''))), cell);
+    });
+    return h('div.req-card',
+      h('div.card-head', h('b', h('bdi', shopName(shopId))), h('span.pill.soon', t('pb_title')), h('span.muted', t('pb_items', { n: list.length }))),
+      h('small.muted', t('pb_help')),
+      mayReceive ? h('label.arrival', t('arrival_temp'), ' ', temp) : '',
+      ...rows);
   }
 
   const openDays = new Set();
