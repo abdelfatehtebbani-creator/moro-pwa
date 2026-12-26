@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.450', date: '2026-12-26',
+    ar: { news: ['«مراجعة المنتظرة»: سطر «الباقي طبيعي» يُفتح بالضغط عليه، وبجانب كل صنف فيه زر «قرار» للرفض أو تعديل الكمية أو التعليق.'] },
+    en: { news: ['«Review waiting»: «The rest is normal» opens when pressed, with a «Decide» button beside each item to refuse it, change its quantity or comment.'] } },
   { v: '0.9.449', date: '2026-12-26',
     ar: { news: ['أوامر الشراء LPO: السطر الذي ليس له مادة في MORO يُحفظ فيه ما كُتب في خانة المادة، ويظهر مع الوصف في «مراجعة المنتظرة» وعند فتح الأمر. الورقة المطبوعة للمورد تبقى بالوصف فقط.'] },
     en: { news: ['LPO: a line without a MORO item now keeps what was typed in the item box, shown with the description in «Review waiting» and in the opened LPO. The sheet printed for the supplier keeps the description only.'] } },
