@@ -279,7 +279,7 @@ export async function renderReview(root, { preview }) {
       h('div.rv-top', h('div.rv-big', qr0(all)), h('p',
         t('rv_head', { n: d.orders.length, s: new Set(d.orders.map((o) => o.lpo.party_id)).size }), oldest > 0 ? ' ' + t('rv_oldest', { d: daysText(oldest) }) : '', h('br'),
         h('span.muted', t('rv_month_then', { v: txt0(then) + ' QR' }), pct === null ? '.' : t(pct > 0 ? 'rv_month_up' : pct < 0 ? 'rv_month_down' : 'rv_month_same', { p: Math.abs(pct), v: txt0(d.last_month) })))),
-      h('h3', t('rv_stops')), stops(),
+      h('h3', t('rv_stops')), h('p.muted.rv-silent', t('rv_silent')), stops(),
       section('items', 'rv_what', t('rv_n_items', { n: d.items.length }), itemsTable),
       section('suppliers', 'rv_whom', t('rv_n_sup', { n: new Set(d.orders.map((o) => o.lpo.party_id)).size }), suppliersTable),
       section('orders', 'rv_decide', t('rv_n_orders', { n: d.orders.length }), () => h('table.rv-t.rv-dec', h('tbody', d.orders.map(order)))), foot,
@@ -399,7 +399,7 @@ export async function renderReview(root, { preview }) {
       off ? h('p', t('rv_many_off', { n: off })) : null,
       none ? h('p', t('rv_many_none', { n: none })) : null,
       h('p.muted', t(sign ? 'rv_many_sign' : 'rv_many_nosign')),
-      warned ? h('p.err-text', t('rv_many_warn', { n: warned })) : null,
+      warned ? h('p', t('rv_many_warn', { n: warned })) : null,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
         h('button.btn', { type: 'button', onclick: () => close(true) }, t(sign ? 'lpo_approve_sign' : 'lpo_ok_nosign')))]);
     if (!go) return;

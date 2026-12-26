@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.455', date: '2026-12-26',
+    ar: { news: ['«مراجعة المنتظرة»: ما لا تقرر فيه شيئًا يُعتبر موافقًا عليه عند اعتماد أمره، ومكتوب ذلك تحت «يستحق أن تتوقف عنده» وعند تأكيد الاعتماد.'] },
+    en: { news: ['«Review waiting»: what you do not decide on counts as agreed when its LPO is approved; this is written under «Worth a stop» and when you confirm the approval.'] } },
   { v: '0.9.454', date: '2026-12-26',
     ar: { news: ['«مراجعة المنتظرة»: إذا كان للصنف مورد آخر أرخص، تفتح نافذة «قرار» وفيها سؤال جاهز «لماذا لا نشتريه من المورد …؟» يمكن تغييره أو مسحه. لا يُرسل إلا بالضغط على «إرسال السؤال»، ويختفي إذا رفضت الصنف أو غيّرت كميته.'] },
     en: { news: ['«Review waiting»: when another supplier is cheaper, the «Decide» box opens with a ready question, «Why not buy it from …?», to change or clear. It is sent only by «Send the question», and goes away when you refuse the item or change its quantity.'] } },
