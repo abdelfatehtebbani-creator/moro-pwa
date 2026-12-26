@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.457', date: '2026-12-26',
+    ar: { news: ['المشتريات التي ليس لها سعر لا تدخل في مقارنات الأسعار: آخر شراء، ومورد آخر أرخص، وأسعار الموردين السابقة في أمر الشراء، ومنحنى سعر المادة، وقيمة فروق الجرد. تُعتمد أحدث عملية شراء لها سعر.'] },
+    en: { news: ['Purchases without a price are left out of price comparisons: last purchase, cheaper supplier, earlier supplier prices on an LPO, the item price chart and the value of count differences. The latest purchase with a price is used.'] } },
   { v: '0.9.456', date: '2026-12-26',
     ar: { news: ['تبويب جديد «متابعة الأوامر» في «أوامر الشراء LPO»: كل أمر مع حالته، وما استُلم من كل صنف وما لم يُستلم وما رُفض.', 'م.المشتريات يغيّر حالة أمر معتمد أو عدة أوامر معًا: استُلم كله، رُفضت البضاعة، لن يأتي، أو العودة إلى الاستلام الفعلي. الرصيد لا يتغير، ويُكتب من غيّرها ومتى.'],
       admin: ['المستخدمون: لمن صلاحياته محددة يدويًا، فعّل «تبويب متابعة الأوامر» و«تغيير حالة الأمر» تحت «أوامر الشراء LPO».'] },

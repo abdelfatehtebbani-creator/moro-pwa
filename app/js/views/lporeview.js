@@ -116,7 +116,7 @@ export async function renderReview(root, { preview }) {
     const by = new Map();
     let amount = 0;
     d.orders.forEach((o) => o.lines.forEach((x) => {
-      if (kind === 'rest' ? x.flags.some((f) => f !== 'urgent') : !KINDS[kind].some((f) => x.flags.includes(f))) return;
+      if (kind === 'rest' ? x.flags.some((f) => f !== 'urgent' && f !== 'noprice') : !KINDS[kind].some((f) => x.flags.includes(f))) return;
       if (!x.rejected) amount += x.total;
       const words = kind === 'twice' ? twiceWords(o, x)
         : kind === 'price' ? t('rv_w_price', { a: money(x.price), b: money(x.last.price), v: money(x.extra) + ' QR' })
@@ -217,7 +217,7 @@ export async function renderReview(root, { preview }) {
   function lineRow(o, x) {
     const has = (k) => x.flags.includes(k);
     const cell = (label, ...kids) => h('td', { 'data-l': label }, kids);
-    const none = ['unlinked', 'first', 'unit'].find(has);
+    const none = ['unlinked', 'first', 'unit', 'noprice'].find(has);
     const days = (n) => (n === undefined ? h('span.muted', t('rv_no_use')) : daysText(n));
     return h('tr', { class: x.rejected ? 'rv-off' : '' },
       h('td.rv-name', lineName(x), marks(o, x), has('twice') && !x.rejected ? h('small.warn', twiceWords(o, x)) : null, h('div', act(x))),

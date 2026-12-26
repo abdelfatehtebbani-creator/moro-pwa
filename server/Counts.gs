@@ -30,9 +30,11 @@ var Counts = {
     itemIds.forEach(function (id) { want[id] = true; out[id] = ''; });
     var last = {};
     Repo.all('Movements').forEach(function (m) {
-      if (!want[m.item_id] || m.kind !== 'RECEIPT' || m.status === 'deleted' || !(Number(m.qty) > 0) || m.amount === '') return;
+      if (!want[m.item_id] || m.kind !== 'RECEIPT' || m.status === 'deleted' || !(Number(m.qty) > 0)) return;
+      var amount = Number(m.final_amount !== '' && m.final_amount !== undefined ? m.final_amount : m.amount);
+      if (!(amount > 0)) return;      // received without a price
       var k = String(m.date) + String(m.created_at || '');
-      if (!last[m.item_id] || k >= last[m.item_id].k) last[m.item_id] = { k: k, p: Number(m.final_amount !== '' ? m.final_amount : m.amount) / Number(m.qty) };
+      if (!last[m.item_id] || k >= last[m.item_id].k) last[m.item_id] = { k: k, p: amount / Number(m.qty) };
     });
     Object.keys(last).forEach(function (id) { out[id] = Util.round(last[id].p); });
     return out;
