@@ -79,6 +79,7 @@ var ROUTES = {
   'lpo.setTrack':     function (s, p) { return LpoTrack.set(s, p); },
   'lpo.settings':     function (s, p) { return Lpo.settings(s, p); },
   'lpo.signatures':   function () { return Lpo.signatures(); },
+  'lpo.receive':     function (s, p) { return Lpo.receive(s, p); },
   'lpo.closeReceipt': function (s, p) { return Lpo.closeReceipt(s, p); },
   'settings.idle':    function (s, p) { return Masters.saveIdle(s, p); },
   'settings.dayStart': function (s, p) { return Masters.saveDayStart(s, p); },

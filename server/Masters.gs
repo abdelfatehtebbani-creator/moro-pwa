@@ -71,8 +71,12 @@ var Masters = {
     });
   },
 
-  /** payload: {item_id?, name, store (or category from older apps), unit, min_stock, image, active} */
-  saveItem: function (session, p) {
+  /**
+   * payload: {item_id?, name, store (or category from older apps), unit, min_stock, image, active}
+   * byOrder: a new item of an approved purchase order, made while its goods are received (Lpo.receive): the manager approved
+   * it on the order, so whoever receives needs no permission to add items or packaging units.
+   */
+  saveItem: function (session, p, byOrder) {
     return withLock(function () {
       var name = Util.clean(p.name);
       Util.require(name, 'name_required');
@@ -80,7 +84,7 @@ var Masters = {
       Util.require(!dup.length, 'name_taken', dup.length ? dup[0].item_id : '');
       var store = p.store !== undefined ? p.store : (p.category === 'Packaging' ? 'PACK' : p.category === 'Food' ? 'DRY' : '');
       if (!p.item_id) {
-        Perm.require(session, 'add_items');
+        if (byOrder !== true) Perm.require(session, 'add_items');
         Util.require(Stores.valid(store), 'store_invalid');
         Util.require(Util.clean(p.unit), 'unit_required');
         // a new raw material is classed in a generic material (family) with what one of its units holds
@@ -91,8 +95,8 @@ var Masters = {
         var item = { item_id: 'I' + Util.pad(n + 1, 4), name: name, category: Stores.categoryOf(store), unit: Util.clean(p.unit).toUpperCase(),
                      min_stock: Util.num(p.min_stock) || 0, image: Util.clean(p.image), active: true, aliases: '',
                      created_at: Util.nowIso(), store: store,
-                     pack_units: p.pack_units !== undefined && Perm.has(session, 'packaging') ? Packs.pack(Util.clean(p.unit).toUpperCase(), p.pack_units) : '',
-                     report_unit: p.report_unit !== undefined && Perm.has(session, 'packaging') ? Util.clean(p.report_unit).toUpperCase() : '',
+                     pack_units: p.pack_units !== undefined && (byOrder === true || Perm.has(session, 'packaging')) ? Packs.pack(Util.clean(p.unit).toUpperCase(), p.pack_units) : '',
+                     report_unit: p.report_unit !== undefined && (byOrder === true || Perm.has(session, 'packaging')) ? Util.clean(p.report_unit).toUpperCase() : '',
                      sale_price: Util.num(p.sale_price) === null ? '' : Util.num(p.sale_price), shop_orderable: p.shop_orderable === true,
                      store_unit: p.store_unit !== undefined && Perm.has(session, 'packaging') ? Util.clean(p.store_unit).toUpperCase() : '',
                      final_price: p.final_price !== undefined && Perm.has(session, 'final_price') ? Masters.finalPrice(p.final_price) : '',
