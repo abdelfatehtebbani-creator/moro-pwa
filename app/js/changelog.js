@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.442', date: '2026-12-26',
+    ar: { news: ['الكاشير: في «وصلت» صار ما اشتراه م.المشتريات وسلّمه مباشرة في بطاقة واحدة لكل محل «من م.المشتريات»، منفصلة عن طلبية م.التوزيع. تكتب درجة الحرارة مرة واحدة، ثم تستلم كل صنف وحده بزر «استلام».'] },
+    en: { news: ['Cashier: in «Arrived», what purchasing bought and brought straight to the shop is on one card per shop, «From purchasing», apart from distribution\'s order. Type the temperature once, then receive each item on its own.'] } },
   { v: '0.9.441', date: '2026-12-24',
     ar: { news: ['م.المشتريات: أزرار تبويب «النقص» («اشتريته وسلّمته» و«يستلمه المخزن اليوم» و«تعذّر توفيره») لا تظهر إلا لمن يملك صلاحيتها.'],
       admin: 'صلاحيات «تجهيز الطلبيات» صارت مستقلة: «تبويب النقص» يعرض القائمة فقط، و«أزرار النقص» صلاحية جديدة للأزرار الثلاثة، و«طلبات الشراء الخاصة» لتبويبها فقط. من كانت عنده «طلبات الشراء الخاصة» احتفظ بالأزرار تلقائيًا. لمنح م.المشتريات الأزرار: المستخدمون ← حسابه ← «أزرار النقص».' },

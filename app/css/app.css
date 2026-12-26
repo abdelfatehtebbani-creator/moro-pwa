@@ -1579,3 +1579,6 @@ tr.cash-extra td { background: #eef6ff; }
 .sf-row b bdi, .req-card p b bdi { white-space: nowrap; }
 .sf-head { background: var(--navy); color: #fff; padding: 6px 12px; border-radius: 6px; }
 .sf-head .muted, .sf-head .qty-neg, .sf-head b { color: #fff; }
+/* «وصلت»: what purchasing brought, received item by item (0.9.442) */
+.pb-recv { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pb-recv .input.small { width: 90px; }
