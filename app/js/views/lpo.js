@@ -9,6 +9,7 @@ import { t, errText, fmtDateTime } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { combo, field } from '../components.js';
 import * as cash from './cash.js';
+import { renderReview, notesBox } from './lporeview.js';
 import { loadSigs, signBlock, imagesReady } from '../sigs.js';
 
 const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
@@ -25,7 +26,7 @@ export function badgeCount() {
   let seen = '';
   try { seen = localStorage.getItem(SEEN_KEY) || ''; } catch { /* storage blocked */ }
   const news = (b.lpo_decided || []).filter((x) => String(x[2] || '') > seen).length;
-  return (Number(b.lpo_pending) || 0) + news + cash.badgeCount();
+  return (Number(b.lpo_pending) || 0) + (Number(b.lpo_asked) || 0) + news + cash.badgeCount();
 }
 function markSeen() {
   const last = (Data.boot && Data.boot.lpo_decided || []).map((x) => String(x[2] || '')).sort().pop();
@@ -67,7 +68,7 @@ function lpoCount() {
   const b = Data.boot || {};
   let seen = '';
   try { seen = localStorage.getItem(SEEN_KEY) || ''; } catch { /* storage blocked */ }
-  return (Number(b.lpo_pending) || 0) + (b.lpo_decided || []).filter((x) => String(x[2] || '') > seen).length;
+  return (Number(b.lpo_pending) || 0) + (Number(b.lpo_asked) || 0) + (b.lpo_decided || []).filter((x) => String(x[2] || '') > seen).length;
 }
 
 async function renderLpo(root) {
@@ -75,23 +76,37 @@ async function renderLpo(root) {
   const canDecide = Data.can('lpo.decide');
   const list = h('tbody', h('tr', h('td.empty', { colspan: 7 }, '…')));
   const detail = h('div');
-  let filter = canDecide && (Data.boot.lpo_pending > 0) ? 'submitted' : '';
+  // whoever approves starts on the review of what is waiting (compared, approved together)
+  let filter = canDecide && (Data.boot.lpo_pending > 0) ? 'review' : '';
   let nextNo = '';
+  let limits = {};
+  const reviewBox = h('div');
+  let listCard = null;
   const tabs = h('div.tabs');
 
-  const drawTabs = () => tabs.replaceChildren(...['', ...STATUSES].map((s) => h('button', { type: 'button', class: filter === s ? 'on' : '',
-    onclick: () => { filter = s; drawTabs(); loadList(); } }, s ? t('lpo_st_' + s) : t('all'))));
+  const drawTabs = () => tabs.replaceChildren(...[...(canDecide ? ['review'] : []), '', ...STATUSES].map((s) => h('button', { type: 'button', class: filter === s ? 'on' : '',
+    onclick: () => { filter = s; detail.replaceChildren(); drawTabs(); loadList(); } }, s === 'review' ? t('rv_tab') : s ? t('lpo_st_' + s) : t('all'))));
 
   // a decision sent (or refused): the list and the open LPO follow
   sentHook = (e) => { if (e.detail && e.detail.action === 'lpo.decide') loadList(e.detail.payload.lpo_id); };
   async function loadList(openId) {
+    const at = filter;
+    listCard.hidden = at === 'review';
+    reviewBox.hidden = at !== 'review';
+    if (at === 'review') renderReview(reviewBox, { preview: (l, lines) => sheetDialog(l, lines) });
     let res;
-    try { res = await call('lpo.list', filter ? { status: filter } : {}); } catch (e) { toast(errText(e), 'err'); return; }
+    try { res = await call('lpo.list', at && at !== 'review' ? { status: at } : {}); } catch (e) { if (at !== 'review') toast(errText(e), 'err'); return; }
     nextNo = res.next_no;
+    limits = res.limits || {};
+    if (at !== filter) return;      // another tab was opened meanwhile
+    const talk = res.talk || {};
     const rows = res.lpos.filter((l) => l.status !== 'cancelled');
     list.replaceChildren(...(rows.length ? rows.map((l) => h('tr.click', { onclick: () => show(l.lpo_id) },
       h('td.num', l.lpo_no), h('td.num', fmtDate(l.date)), h('td.wrap', h('bdi', partyName(l.party_id))), h('td.num', money(l.total)),
-      h('td', h('span', { class: 'pill ' + PILL[l.status] }, t('lpo_st_' + l.status))), h('td', (Data.userNames || {})[l.created_by] || ''),
+      h('td', h('span', { class: 'pill ' + PILL[l.status] }, t('lpo_st_' + l.status)),
+        // comments under it; coloured when the other side wrote last and it still waits
+        talk[l.lpo_id] ? [' ', h('span', { class: 'pill ' + (l.status === 'submitted' && talk[l.lpo_id][1] !== Data.user.user_id ? 'soon' : 'out'), title: t('rv_notes') }, '💬 ' + talk[l.lpo_id][0])] : null),
+      h('td', (Data.userNames || {})[l.created_by] || ''),
       h('td', h('button.btn.small', { type: 'button', onclick: (e) => { e.stopPropagation(); show(l.lpo_id); } }, t('view')))))
       : [h('tr', h('td.empty', { colspan: 7 }, t('lpo_none')))]));
     if (openId) show(openId);
@@ -104,11 +119,11 @@ async function renderLpo(root) {
     if (l.created_by === Data.user.user_id) markSeen();
     const mine = l.created_by === Data.user.user_id || canDecide;
     if (canWrite && mine && (l.status === 'draft' || l.status === 'rejected')) return editor(l, res.lines);
-    viewer(l, res.lines);
+    viewer(l, res.lines, res.notes);
   }
 
   // ---------- read-only view: approve / reject (admin), print (approved)
-  function viewer(l, lines) {
+  function viewer(l, lines, notes = []) {
     const p = Data.parties.get(l.party_id) || {};
     // approve: «موافق» (no signature) or «إعتماد» (sign = true: the approver's signature prints on the LPO)
     const decide = async (approve, sign) => {
@@ -125,7 +140,7 @@ async function renderLpo(root) {
       // queued and sent in the background: the screen does not wait for the server
       try { await Outbox.add('lpo.decide', { lpo_id: l.lpo_id, approve, note, sign: approve && sign === true }, 'LPO ' + l.lpo_no); toast(t(approve ? 'lpo_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
       catch (e) { toast(errText(e), 'err'); return; }
-      viewer(l, lines);
+      viewer(l, lines, notes);
     };
     const going = Outbox.queued('lpo.decide').some((j) => j.payload.lpo_id === l.lpo_id);
     // the order as it will print, before the decision (approve or reject from there)
@@ -155,6 +170,7 @@ async function renderLpo(root) {
           ((Data.userNames || {})[l.decided_by] || '') + ' · ' + fmtDateTime(new Date(l.decided_at + '+03:00'))) : null,
         l.decision_note ? fact(t('lpo_reject_why'), h('b.err-text', l.decision_note)) : null),
       linesTable(lines),
+      notesBox(l, notes, l.status === 'submitted' && !going && (canDecide || l.created_by === Data.user.user_id)),
       h('div.form-actions',
         going ? h('span.pill.soon', t('sending')) : null,
         l.status !== 'approved' ? h('button.btn.secondary', { type: 'button', onclick: preview }, t('lpo_preview')) : null,
@@ -344,28 +360,32 @@ async function renderLpo(root) {
     const r = await dialog((close) => {
       const terms = h('textarea.input#lpo-terms', { rows: 7 }, b.lpo_terms || '');
       const company = h('textarea.input#lpo-company', { rows: 4 }, b.lpo_company || '');
+      const lim = Object.fromEntries(['price', 'days', 'cover'].map((k) => [k, h('input.input.num', { id: 'rv-l-' + k, type: 'number', min: k === 'price' ? 0 : 1, step: 'any', value: limits[k] })]));
       const start = h('input.input.num#lpo-start', { type: 'number', min: 1, value: nextNo });
       return [h('h3', t('lpo_settings')), field(t('lpo_terms'), terms), h('small.muted', t('lpo_terms_help')), field(t('lpo_company'), company),
-        field(t('lpo_next_no'), start), h('small.muted', t('lpo_next_help')), signaturesBox(),
+        field(t('lpo_next_no'), start), h('small.muted', t('lpo_next_help')),
+        h('h4', t('rv_limits')), h('div.rv-limits', field(t('rv_l_price'), lim.price), field(t('rv_l_days'), lim.days), field(t('rv_l_cover'), lim.cover)), signaturesBox(),
         h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
-          h('button.btn', { type: 'button', onclick: () => close({ terms: terms.value, company: company.value, start: start.value }) }, t('save')))];
+          h('button.btn', { type: 'button', onclick: () => close({ terms: terms.value, company: company.value, start: start.value,
+            limits: Object.fromEntries(Object.entries(lim).filter(([k, i]) => i.value !== '' && Number(i.value) !== Number(limits[k])).map(([k, i]) => [k, Number(i.value)])) }) }, t('save')))];
     });
     if (!r) return;
     const pl = { terms: r.terms, company: r.company };
+    if (Object.keys(r.limits).length) pl.limits = r.limits;
     if (Number(r.start) !== Number(nextNo)) pl.start = Number(r.start);
     try { await call('lpo.settings', pl); toast(t('saved'), 'ok'); await Data.refresh(); loadList(); }
     catch (e) { toast(errText(e), 'err'); }
   }
 
   drawTabs();
+  listCard = h('div.card', h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('lpo_no')), h('th', t('date')), h('th', t('supplier')), h('th', t('total') + ' (QR)'),
+    h('th', ''), h('th', t('lpo_written_by')), h('th', ''))), list)));
   root.replaceChildren(h('div.card', h('h2', t('lpo')),
     h('div.form-actions', tabs, h('div.spacer'),
       canWrite ? h('button.btn', { type: 'button', onclick: () => editor(null, []) }, '+ ' + t('lpo_new')) : null,
       Data.can('lpo.settings') ? h('button.btn.secondary', { type: 'button', onclick: settings }, t('lpo_settings')) : null)),
     // the open LPO (new, edited or viewed) above the list
-    detail,
-    h('div.card', h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('lpo_no')), h('th', t('date')), h('th', t('supplier')), h('th', t('total') + ' (QR)'),
-      h('th', ''), h('th', t('lpo_written_by')), h('th', ''))), list))));
+    detail, reviewBox, listCard);
   await loadList();
   if (!canDecide) markSeen();
 }
@@ -453,6 +473,13 @@ function linesTable(lines) {
 function confirmBox(text) {
   return dialog((close) => [h('p', text), h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
     h('button.btn', { type: 'button', onclick: () => close(true) }, t('ok')))]);
+}
+
+/** The LPO as it will print, only to look at (from the review screen). */
+async function sheetDialog(l, lines) {
+  await loadSigs();
+  await dialog((close) => [h('h3', t('lpo_preview')), h('div.lpo-preview-wrap', lpoSheet(l, lines, true)),
+    h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('close')))]);
 }
 
 /** Prints the LPO on one A4 page. */
