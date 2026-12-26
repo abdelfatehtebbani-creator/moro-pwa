@@ -9,7 +9,7 @@ import { t, errText, fmtDateTime } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { combo, field } from '../components.js';
 import * as cash from './cash.js';
-import { renderReview, notesBox } from './lporeview.js';
+import { writtenName, renderReview, notesBox } from './lporeview.js';
 import { loadSigs, signBlock, imagesReady } from '../sigs.js';
 
 const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
@@ -274,7 +274,7 @@ async function renderLpo(root) {
       rows.push(row);
       body.append(row.tr);
       if (x.item_id) { it.set(x.item_id); if (x.description) desc.value = x.description; if (x.unit) row.setUnit(x.unit); if (x.price !== undefined) price.value = x.price; }
-      else if (x.description) { desc.value = x.description; row.setUnit(x.unit); }
+      else if (x.description) { it.input.value = x.item_text || ''; it.input.classList.toggle('filled', !!x.item_text); desc.value = x.description; row.setUnit(x.unit); }
       row.paint();
       if (!x.item_id && !x.description) it.input.focus(); else if (!x.qty) qty.focus();
       return row;
@@ -283,7 +283,7 @@ async function renderLpo(root) {
     const payload = (submit) => ({
       lpo_id: l ? l.lpo_id : undefined, lpo_no: no.value, date: date.value, delivery_date: delivery.value, party_id: sup.value,
       pr_no: pr.value, requisitioner: req.value, tender: tender.value, non_tender_reason: nonTender.value, note: note.value, submit,
-      lines: rows.map((r) => ({ item_id: r.it.value, description: r.desc.value, qty: r.qty.value, unit: r.unit.value, price: r.price.value })),
+      lines: rows.map((r) => ({ item_id: r.it.value, item_text: r.it.value ? '' : r.it.input.value.trim(), description: r.desc.value, qty: r.qty.value, unit: r.unit.value, price: r.price.value })),
     });
     const complete = () => {
       if (!no.value) { flash(no); return false; }
@@ -468,7 +468,7 @@ function linesTable(lines) {
   const total = kept(lines).reduce((s, x) => s + Number(x.total || 0), 0);
   // the grand total also under the table: on a phone the table scrolls sideways
   return [h('div.table-wrap', h('table', h('thead', h('tr', h('th', t('qty')), h('th', t('unit')), h('th', t('lpo_desc')), h('th', t('lpo_unit_price')), h('th', t('total')))),
-    h('tbody', lines.map((x) => h('tr', { class: x.rejected === true ? 'rv-off' : '' }, h('td.num', fmtNum(x.qty)), h('td', x.unit), h('td.wrap', h('bdi', x.description), x.rejected === true ? [' ', h('span.pill.low', t('rv_refused'))] : null), h('td.num', money(x.price)), h('td.num', money(x.total))))),
+    h('tbody', lines.map((x) => h('tr', { class: x.rejected === true ? 'rv-off' : '' }, h('td.num', fmtNum(x.qty)), h('td', x.unit), h('td.wrap', x.item_id ? h('bdi', x.description) : writtenName(x), x.rejected === true ? [' ', h('span.pill.low', t('rv_refused'))] : null), h('td.num', money(x.price)), h('td.num', money(x.total))))),
     h('tfoot', h('tr', h('td', { colspan: 4 }, h('b', t('total') + ' (QR)')), h('td.num', h('b', money(total))))))),
     h('div.grand-total', t('lpo_grand_total') + ': ', h('b.num', money(total) + ' QR'))];
 }

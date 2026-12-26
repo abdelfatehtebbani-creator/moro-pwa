@@ -194,3 +194,16 @@ test('refused on one of two orders: no longer ordered twice; several approved: r
   assert.deepEqual(g.rows('LPOs').map((l) => [l.status, l.total]), [['approved', 3], ['approved', 5], ['rejected', 0]]);
   assert.deepEqual(g.rows('LPOLines').map((x) => [x.lpo_id, x.item_id]), [[a.lpo_id, 'I0002'], [b.lpo_id, 'I0003'], [c.lpo_id, 'I0002']]);
 });
+
+test('a line with no item in MORO keeps what was typed in the item box, shown with its description', () => {
+  const { g, send, review, tok } = env();
+  const a = send([{ item_text: 'Gloves L', description: 'Nitrile, powder free', qty: 2, unit: 'BOX', price: 4 }, { item_id: 'I0003', item_text: 'x', qty: 1, price: 5 }]);
+  send([{ item_text: 'gloves l', description: 'nitrile, powder free', qty: 1, unit: 'BOX', price: 4 }, { description: 'Nitrile, powder free', qty: 1, unit: 'BOX', price: 4 }]);
+  const r = review(), o = r.orders.find((x) => x.lpo.lpo_id === a.lpo_id);
+  assert.deepEqual(o.lines.map((x) => x.item_text), ['Gloves L', '']);
+  assert.deepEqual(r.items.filter((x) => !x.item_id).map((x) => [x.item_text, x.qty]), [['Gloves L', 3], ['', 1]]);
+  g.api('lpo.amend', { client_id: 'c', changes: [{ lpo_id: a.lpo_id, submitted_at: o.lpo.submitted_at, line: 1, rejected: true }] }, tok.admin);
+  const got = g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data;
+  assert.equal(got.notes[0].item, 'Gloves L · Nitrile, powder free');
+  assert.equal(got.lines[0].item_text, 'Gloves L');
+});

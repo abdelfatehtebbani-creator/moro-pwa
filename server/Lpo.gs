@@ -51,7 +51,7 @@ var Lpo = {
 
   /**
    * p: {lpo_id?, lpo_no, date, delivery_date, party_id, requisitioner, tender, non_tender_reason, pr_no, note,
-   *     lines: [{item_id, description, qty, unit, price}], submit}
+   *     lines: [{item_id, item_text, description, qty, unit, price}], submit}
    */
   save: function (session, p) {
     return withLock(function () {
@@ -76,7 +76,8 @@ var Lpo = {
         var desc = Util.clean(x.description) || (item ? item.name : '');
         Util.require(desc, 'name_required', i + 1);
         return { line: i + 1, item_id: item ? item.item_id : '', description: desc, qty: Util.round(qty),
-                 unit: Util.clean(x.unit).toUpperCase() || (item ? item.unit : ''), price: Util.round(price), total: Util.round(qty * price) };
+                 unit: Util.clean(x.unit).toUpperCase() || (item ? item.unit : ''), price: Util.round(price), total: Util.round(qty * price),
+                 item_text: item ? '' : Util.clean(x.item_text).slice(0, 200) };      // typed in the item box, no such item in MORO
       });
       Util.require(lines.length > 0, 'nothing_to_save');
       var total = Util.round(lines.reduce(function (s, x) { return s + x.total; }, 0));
