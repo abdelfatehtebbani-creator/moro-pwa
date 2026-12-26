@@ -231,3 +231,21 @@ test('shortfalls: packaging bought and brought is received without a temperature
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(g.rows('Orders').find((x) => x.order_id === b.data.order.order_id).arrival_temp, '');
 });
+
+test('shortfalls: the same item left open from a day before and asked again by the same shop is delivered once, closing both', () => {
+  const { g, tok } = env();
+  const o1 = g.api('orders.save', { lines: [{ item_id: 'I0003', qty: 5 }], send: true }, tok.cashier).data.order;
+  g.api('orders.approve', { order_id: o1.order_id }, tok.dist);
+  const o2 = g.api('orders.save', { lines: [{ item_id: 'I0003', qty: 8 }], send: true }, tok.cashier).data.order;
+  g.api('orders.approve', { order_id: o2.order_id }, tok.dist);
+  let open = g.api('shortfall.list', {}, tok.buyer).data;
+  assert.equal(open.length, 2);
+  const old = open.find((s) => s.order_no === o1.order_no);
+  assert.deepEqual(old.twins.map((x) => [x.order_no, x.qty]), [[o2.order_no, 8]]);
+  const b = g.api('shortfall.buy', { shortfall_id: old.shortfall_id, client_id: 't1', qty: 8, party_id: 'P009', price: 1 }, tok.buyer);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.equal(g.api('shortfall.list', {}, tok.buyer).data.length, 0, 'both closed');
+  assert.equal(g.rows('Orders').filter((x) => x.parent_id).length, 1, 'one delivery');
+  const closed = g.api('shortfall.list', { status: 'closed' }, tok.buyer).data;
+  assert.match(closed.find((s) => s.order_no === o2.order_no).note, new RegExp(o1.order_no));
+});
