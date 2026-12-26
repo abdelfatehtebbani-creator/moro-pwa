@@ -27,6 +27,7 @@ const num0 = (n) => h('bdi.num', txt0(n));
 const qr0 = (n) => h('bdi.num', txt0(n) + ' QR');
 // written but not sent yet, kept while the screen is drawn again: {lpo_id: text}
 const drafts = {};
+let pressOutside = null;      // the page's one listener that folds what is open (below)
 
 /** An item MORO does not have, as purchasing wrote it: the item box, then the description when it says something else. */
 export function writtenName(x) {
@@ -100,7 +101,7 @@ export async function renderReview(root, { preview }) {
   /** A press that opens or folds a part of the page. */
   const folder = (key, text, attrs) => link(text, () => { more.has(key) ? more.delete(key) : more.add(key); draw(); }, { 'aria-expanded': String(more.has(key)), ...attrs });
   /** A folded part: its title, a few words on what is in it, and the body once opened. */
-  const section = (key, title, hint, body) => [h('h3.rv-sec', folder('sec-' + key, [arrow(more.has('sec-' + key)), t(title)], { class: 'rv-fold' }), ' ', h('small.muted', hint)), more.has('sec-' + key) ? body() : null];
+  const section = (key, title, hint, body) => h('div', { 'data-fold': 'sec-' + key }, h('h3.rv-sec', folder('sec-' + key, [arrow(more.has('sec-' + key)), t(title)], { class: 'rv-fold' }), ' ', h('small.muted', hint)), more.has('sec-' + key) ? body() : null);
   const bar = (v, max) => h('div.rv-meter', h('i', { style: 'width:' + Math.max(2, (v / (max || 1)) * 100).toFixed(1) + '%' }));
 
   // ---------- what is worth a stop: one row per kind, the items under it with a few words each
@@ -140,14 +141,14 @@ export async function renderReview(root, { preview }) {
   function stops() {
     const rows = Object.keys(KINDS).map((k) => [k, points(k)]).filter(([, p]) => p.list.length).map(([k, p]) => {
       const all = more.has(k) || p.list.length <= 3;
-      return h('tr', { class: k === 'newname' ? 'rv-new' : '' }, h('td.rv-kind', t('rv_k_' + k), k === 'newname' ? h('small', t('rv_new_help')) : null),
+      return h('tr', { class: k === 'newname' ? 'rv-new' : '', 'data-fold': k }, h('td.rv-kind', t('rv_k_' + k), k === 'newname' ? h('small', t('rv_new_help')) : null),
         h('td', p.list.slice(0, all ? undefined : 2).map(stop),
           all ? null : link(t('rv_more_items', { n: p.list.length - 2 }), () => { more.add(k); draw(); })),
         h('td.rv-m', qr0(p.amount)));
     });
     // the rest stays folded; opened, its items are decided on like the others
     const rest = points('rest'), on = more.has('rest'), fold = (text, attrs) => folder('rest', text, attrs);
-    return h('table.rv-t.rv-stops', h('tbody', rows, rest.list.length ? h('tr', h('td.rv-kind.ok', fold([arrow(on), t(rows.length ? 'rv_rest' : 'rv_all_normal')], { class: 'link rv-fold' })),
+    return h('table.rv-t.rv-stops', h('tbody', rows, rest.list.length ? h('tr', { 'data-fold': 'rest' }, h('td.rv-kind.ok', fold([arrow(on), t(rows.length ? 'rv_rest' : 'rv_all_normal')], { class: 'link rv-fold' })),
       h('td', h('div.muted', t('rv_rest_help')), on ? rest.list.map(stop) : null, fold(on ? t('rv_hide') : t('rv_show_items', { n: rest.list.length }))),
       h('td.rv-m', qr0(rest.amount))) : null));
   }
@@ -358,6 +359,27 @@ export async function renderReview(root, { preview }) {
     }
     after();
   }
+
+  // A press outside an opened part folds it. Not from a dialog, a «Decide» button or the «Selected» line: they are used with a
+  // part open. What is outside is seen before the press acts, and folded after it (a tick must still count).
+  if (pressOutside) document.removeEventListener('click', pressOutside, true);
+  pressOutside = (e) => {
+    if (!root.isConnected) { document.removeEventListener('click', pressOutside, true); pressOutside = null; return; }
+    if (!d || root.hidden || !(e.target instanceof Element) || e.target.closest('.dialog-back, .rv-act, .rv-foot, .toast')) return;
+    const part = e.target.closest('[data-fold]'), here = part && root.contains(part) ? part.dataset.fold : '';
+    const shut = [...root.querySelectorAll('[data-fold]')].map((x) => x.dataset.fold).filter((k) => k !== here && more.has(k));
+    if (!shut.length) return;
+    const top = here ? part.getBoundingClientRect().top : 0;
+    setTimeout(() => {
+      if (!root.isConnected) return;
+      shut.forEach((k) => more.delete(k));
+      draw();
+      // what was pressed stays under the finger though a part above it closed
+      const now = here && root.querySelector('[data-fold="' + here + '"]');
+      if (now) window.scrollBy(0, now.getBoundingClientRect().top - top);
+    }, 0);
+  };
+  document.addEventListener('click', pressOutside, true);
 
   await load(true);
 }

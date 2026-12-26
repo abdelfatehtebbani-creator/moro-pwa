@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.452', date: '2026-12-26',
+    ar: { news: ['«مراجعة المنتظرة»: الضغط خارج القسم المفتوح يطويه.'] },
+    en: { news: ['«Review waiting»: a press outside an opened part folds it.'] } },
   { v: '0.9.451', date: '2026-12-26',
     ar: { news: ['«مراجعة المنتظرة»: كل الأوامر محددة عند فتح الشاشة، فأزل التحديد عمّا لا تريد اعتماده الآن. الأقسام «على ماذا سندفع» و«لمن سندفع» و«القرار» مطوية وتُفتح بالضغط، ويبقى سطر «المحدد» وزرّا الاعتماد ظاهرين.', 'نافذة «قرار» تعرض المورد الأرخص باسمه وسعره والفرق على الكمية.'] },
     en: { news: ['«Review waiting»: every LPO is ticked when the screen opens; untick those you do not want to approve now. «What we will pay for», «Whom we will pay» and «Decision» are folded and open when pressed; the «Selected» line and its buttons stay in view.', 'The «Decide» box names the cheaper supplier with its price and the difference on the quantity.'] } },
