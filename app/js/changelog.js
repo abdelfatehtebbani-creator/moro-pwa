@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.460', date: '2026-12-26',
+    ar: { news: ['«مراجعة المنتظرة»: في «لمن سندفع» اضغط على المورد لترى الأصناف المطلوبة منه: الكمية والسعر والمبلغ ورقم الأمر، وما يستحق الانتباه، وزر «قرار».'] },
+    en: { news: ['«Review waiting»: under «Whom we will pay», press a supplier to see the items asked from it: quantity, price, amount and LPO number, what is worth noticing, and the «Decide» button.'] } },
   { v: '0.9.459', date: '2026-12-26',
     ar: { news: ['«مراجعة المنتظرة»: أسماء الأصناف بلون أزرق وخط عريض في عمود خاص بها، والتفاصيل بجانبها بخط أهدأ.'] },
     en: { news: ['«Review waiting»: item names are blue and bold in a column of their own, with the details beside them in a quieter text.'] } },
