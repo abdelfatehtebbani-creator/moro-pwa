@@ -6,7 +6,7 @@ import { Data } from '../data.js';
 import { t, errText, fmtDateTime } from '../i18n.js';
 import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js';
 import { field } from '../components.js';
-import { writtenName } from './lporeview.js';
+import { writtenName, daysText } from './lporeview.js';
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const partyName = (id) => (Data.parties.get(id) || {}).name || id || '';
@@ -16,6 +16,7 @@ const PILL = { submitted: 'soon', none: 'soon', partial: 'st-chilled', received:
 // the tabs, and the states each one holds; an approved order with an item the manager refused is also under «refused»
 const TABS = {
   all: () => true,
+  late: (o) => o.late > 0,
   none: (o) => o.state === 'none',
   partial: (o) => o.state === 'partial',
   received: (o) => o.state === 'received',
@@ -70,6 +71,7 @@ export function renderTrack(root, isOpen) {
       h('td.rv-no', h('button.link', { type: 'button', 'aria-expanded': String(on) }, (on ? '▾ ' : '◂ ') + o.lpo_no), h('small.muted.lt-sub', fmtDate(o.date))),
       h('td', h('bdi', partyName(o.party_id)), h('small.muted.lt-sub', h('bdi.num', money(o.total) + ' QR'))),
       h('td', pill(o),
+        o.late ? h('small.lt-sub.err-text', t('lt_late_for', { d: daysText(o.late) })) : null,
         o.status === 'approved' && o.state !== 'received' && done(o) ? h('small.muted.lt-sub', t('lt_items', { a: done(o), b: o.lines.length })) : null,
         o.refused.length ? h('small.lt-sub.err-text', t('lt_refused_n', { n: o.refused.length })) : null,
         o.track ? h('small.muted.lt-sub', t('lt_by_hand')) : null));

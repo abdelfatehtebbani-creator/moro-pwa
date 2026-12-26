@@ -8,6 +8,8 @@
  */
 /** Marks that end an order: it is not offered on receiving any more. 'open' takes the mark (and «إغلاق الباقي») away. */
 var LPO_TRACK_ENDS = ['received', 'cancelled', 'refused'];
+/** Days from the approval after which an order not received in full is late, and the hour from which that is told. */
+var LPO_LATE_DAYS = 3, LPO_LATE_HOUR = 8;
 
 var LpoTrack = {
   /** Ended by hand? */
@@ -53,12 +55,71 @@ var LpoTrack = {
     return Object.keys(by).filter(function (k) { return !on[k]; }).map(function (k) { return by[k]; });
   },
 
+  /** Days since the approval of an order still expected (not received, or in part), from LPO_LATE_DAYS on; else 0. */
+  lateOf: function (l, state, today) {
+    if ((state !== 'none' && state !== 'partial') || !l.decided_at) return 0;
+    var d = daysBetweenIso(String(l.decided_at).slice(0, 10), today);
+    return d >= LPO_LATE_DAYS ? d : 0;
+  },
+
+  /**
+   * Once a day, by the first request from 08:00: the orders whose third day after the approval came since the last time and
+   * that are not received in full are told to their writer and to whoever approves, one message each for all the orders.
+   * An order is told once. The very first time only the day is kept: the orders already late show on the screen («متأخر»)
+   * without a message. The day is written before anything is sent: an error loses a message rather than repeating it.
+   */
+  remindLate: function (at) {
+    var now = at || Util.nowIso(), today = now.slice(0, 10);
+    if (Number(now.slice(11, 13)) < LPO_LATE_HOUR || String(Settings.get('lpo_late_day', '')) >= today) return;
+    try {
+      var last = withLock(function () {
+        var was = String(Settings.get('lpo_late_day', ''));
+        if (was >= today) return '';
+        Settings.set('lpo_late_day', today);
+        return was;
+      });
+      if (!last) return;
+      var due = Repo.all('LPOs').filter(function (l) {
+        if (l.status !== 'approved' || !l.decided_at || l.closed_at || LpoTrack.ended(l)) return false;
+        var day = String(l.decided_at).slice(0, 10);
+        return daysBetweenIso(day, today) >= LPO_LATE_DAYS && daysBetweenIso(day, last) < LPO_LATE_DAYS;
+      });
+      if (!due.length) return;
+      var rows = Repo.groupBy('LPOLines', 'lpo_id'), named = {};
+      Repo.all('Movements').forEach(function (m) {
+        if (m.kind !== 'RECEIPT' || m.status === 'deleted' || m.status === 'cancelled' || !m.lpo_no) return;
+        var k = String(m.lpo_no) + '|' + m.item_id;
+        named[k] = (named[k] || 0) + (Number(m.qty) || 0);
+      });
+      due = due.map(function (l) { return { l: l, state: LpoTrack.stateOf(l, LpoTrack.linesOf(l, rows[l.lpo_id] || [], named)) }; })
+        .filter(function (x) { return LpoTrack.lateOf(x.l, x.state, today) > 0; })
+        .sort(function (a, b) { return Number(a.l.lpo_no) - Number(b.l.lpo_no); });
+      var managers = Push.usersWith('lpo.decide'), writers = {};
+      if (due.length) LpoTrack.tellLate(managers, due);
+      due.forEach(function (x) { if (managers.indexOf(x.l.created_by) < 0) (writers[x.l.created_by] = writers[x.l.created_by] || []).push(x); });
+      Object.keys(writers).forEach(function (u) {
+        var user = Repo.find('Users', 'user_id', u);
+        if (user && user.active === true) LpoTrack.tellLate([u], writers[u]);
+      });
+    } catch (e) { console.error('lpo late ' + (e && e.stack || e)); }      // never stops the request that came by
+  },
+
+  tellLate: function (users, list) {
+    var one = list.length === 1 ? list[0] : null, part = one && one.state === 'partial';
+    var name = function (x) { return (Repo.find('Parties', 'party_id', x.l.party_id) || {}).name || ''; };
+    var body = one ? name(one) : list.map(function (x) { return x.l.lpo_no + ' ' + name(x); }).join(' · ');
+    Push.toUsers(users, {
+      ar: { title: one ? 'LPO ' + one.l.lpo_no + (part ? ' استُلم جزء منه فقط' : ' لم يُستلم') : 'أوامر شراء لم تُستلم كاملة: ' + list.length, body: 'مضت ' + LPO_LATE_DAYS + ' أيام على الاعتماد · ' + body },
+      en: { title: one ? 'LPO ' + one.l.lpo_no + (part ? ' received only in part' : ' not received') : 'LPOs not received in full: ' + list.length, body: LPO_LATE_DAYS + ' days since the approval · ' + body },
+      page: 'lpo', badge: 1 });
+  },
+
   /** Every order sent (the last 500) with its state and lines. Who writes orders sees their own; whoever approves, or only reads, sees all. */
   list: function (session) {
     var all = Repo.all('LPOs').filter(function (l) {
       return (l.status === 'submitted' || l.status === 'approved' || l.status === 'rejected') && (Perm.has(session, 'lpo.decide') || Lpo.sees(session, l));
     }).sort(function (a, b) { return (Number(b.lpo_no) || 0) - (Number(a.lpo_no) || 0); }).slice(0, 500);
-    var rows = Repo.groupBy('LPOLines', 'lpo_id'), notes = LpoReview.notesBy(), named = {}, loose = {};
+    var rows = Repo.groupBy('LPOLines', 'lpo_id'), notes = LpoReview.notesBy(), named = {}, loose = {}, today = Util.today();
     Repo.all('Movements').forEach(function (m) {
       if (m.kind !== 'RECEIPT' || m.status === 'deleted' || m.status === 'cancelled') return;
       if (m.lpo_no) { var k = String(m.lpo_no) + '|' + m.item_id; named[k] = (named[k] || 0) + (Number(m.qty) || 0); }
@@ -76,7 +137,7 @@ var LpoTrack = {
       });
       return { lpo_id: l.lpo_id, lpo_no: l.lpo_no, date: l.date, delivery_date: l.delivery_date, party_id: l.party_id, total: Number(l.total) || 0,
         created_by: l.created_by, decided_by: l.decided_by, decided_at: l.decided_at, decision_note: l.decision_note, status: l.status,
-        state: state, stamp: LpoTrack.stamp(l), track: l.track || '', track_by: l.track_by || '', track_at: l.track_at || '', track_note: l.track_note || '',
+        state: state, late: LpoTrack.lateOf(l, state, today), stamp: LpoTrack.stamp(l), track: l.track || '', track_by: l.track_by || '', track_at: l.track_at || '', track_note: l.track_note || '',
         closed_by: l.closed_by || '', closed_at: l.closed_at || '', lines: lines, refused: l.status === 'approved' ? LpoTrack.refusedOf(mine, notes[l.lpo_id]) : [] };
     }) };
   },

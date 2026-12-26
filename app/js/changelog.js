@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.462', date: '2026-12-26',
+    ar: { news: ['أوامر الشراء LPO: إذا مضت 3 أيام على اعتماد أمر ولم يُستلم كاملًا، يصل إشعار واحد عنه إلى م.المشتريات الذي كتبه وإلى المدير، صباحًا من الساعة 8.', '«متابعة الأوامر»: تبويب «متأخر» يجمع هذه الأوامر، وبجانب كل أمر كم يومًا مضى على اعتماده. يخرج الأمر منه عند استلامه كله أو تغيير حالته أو إغلاق باقيه.'] },
+    en: { news: ['LPO: when 3 days pass after an LPO is approved and it is not received in full, one notification goes to the purchasing officer who wrote it and to the manager, from 8 in the morning.', '«Follow-up»: the «Late» tab gathers these LPOs, with the days since the approval beside each. An LPO leaves it when it is received in full, its state is changed or its rest is closed.'] } },
   { v: '0.9.461', date: '2026-12-26',
     ar: { news: ['«مراجعة المنتظرة»: الصنف الذي يكفي رصيده أقل من يومين يظهر أولًا تحت «يستحق أن تتوقف عنده» بعنوان «مستعجل»، ولم يعد ضمن «الباقي طبيعي».'] },
     en: { news: ['«Review waiting»: an item whose stock lasts less than two days comes first under «Worth a stop», as «Urgent», and is no longer among the normal ones.'] } },

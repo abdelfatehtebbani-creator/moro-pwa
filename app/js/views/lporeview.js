@@ -13,7 +13,7 @@ const qr = (n) => h('bdi.num', money(n) + ' QR');
 const partyName = (id) => (Data.parties.get(id) || {}).name || id || '';
 const userName = (id) => (Data.userNames || {})[id] || '';
 /** «3 أيام», «45 يومًا» / «3 days». */
-const daysText = (n) => {
+export const daysText = (n) => {
   if (!ar()) return n < 1 ? 'Under a day' : fmtNum(n) + (n === 1 ? ' day' : ' days');
   const m = n % 100;
   return n < 1 ? 'أقل من يوم' : n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : fmtNum(n) + (m >= 3 && m <= 10 ? ' أيام' : m >= 11 ? ' يومًا' : ' يوم');
