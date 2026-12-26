@@ -144,3 +144,53 @@ test('several approved at once: an order decided meanwhile or changed since is l
   assert.equal(g.rows('LPOs')[0].signed, true);
   assert.equal(g.api('lpo.decide', { lpo_id: c.lpo_id, approve: true, submitted_at: 'old' }, tok.admin).error.code, 'lpo_changed');
 });
+
+test('one item: its quantity changes on the order at once, a refused one can be taken back and leaves the order at approval', () => {
+  const { g, send, review, tok } = env();
+  const a = send([line('I0003', 10, 5), line('I0002', 4, 10), { description: 'Gloves', qty: 1, unit: 'PC', price: 4 }]);
+  const at = review().orders[0].lpo.submitted_at;
+  const amend = (t, cid, ...changes) => g.api('lpo.amend', { client_id: cid, changes: changes.map((c) => ({ lpo_id: a.lpo_id, submitted_at: at, ...c })) }, t);
+  assert.equal(amend(tok.buyer, 'x', { line: 1, qty: 6 }).error.code, 'forbidden');
+  assert.equal(amend(tok.admin, 'x', { line: 1, qty: 0 }).error.code, 'qty_invalid');
+  assert.equal(amend(tok.admin, 'x', { line: 1, qty: 10 }).error.code, 'nothing_to_save');
+  assert.equal(amend(tok.admin, 'x', { line: 1, qty: 6 }, { line: 9, rejected: true }).error.code, 'not_found');      // all or none
+  assert.equal(amend(tok.admin, 'x', { line: 1, qty: 6, submitted_at: 'old' }).error.code, 'lpo_changed');
+  assert.equal(review().orders[0].lpo.total, 94);
+
+  for (let i = 0; i < 2; i++) assert.equal(amend(tok.admin, 'c1', { line: 1, qty: 6 }, { line: 2, rejected: true, note: 'enough' }).ok, true);   // the same press twice
+  let o = review().orders[0];
+  assert.deepEqual([o.lpo.total, o.lines[0].qty, o.lines[0].total, o.lines[0].asked_qty, o.lines[1].rejected], [34, 6, 30, 10, true]);
+  assert.deepEqual(o.notes.map((n) => [n.kind, n.item, n.qty_was, n.qty_now, n.note]), [['qty', 'NEW', 10, 6, ''], ['reject', 'SUGAR', '', '', 'enough']]);
+  assert.equal(o.talk, '');                                      // nothing for the writer to answer
+  assert.equal(g.api('data.bootstrap', {}, tok.buyer).data.lpo_asked, 0);
+  assert.deepEqual(review().items.map((x) => x.description), ['NEW', 'Gloves']);
+  assert.equal(amend(tok.admin, 'c2', { line: 2, rejected: false }, { line: 3, note: 'Which size?' }).ok, true);
+  o = review().orders[0];
+  assert.deepEqual([o.lpo.total, o.lines[1].rejected, o.talk], [74, false, 'asked']);
+  assert.equal(g.api('data.bootstrap', {}, tok.buyer).data.lpo_asked, 1);
+
+  amend(tok.admin, 'c3', { line: 2, rejected: true });
+  assert.equal(g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true }, tok.admin).ok, true);
+  const got = g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data;
+  assert.deepEqual([got.lpo.total, got.lines.map((x) => [x.description, x.qty]), got.notes.length], [34, [['NEW', 6], ['Gloves', 1]], 5]);
+  assert.equal(amend(tok.admin, 'c4', { line: 1, qty: 3 }).error.code, 'lpo_not_submitted');
+});
+
+test('refused on one of two orders: no longer ordered twice; several approved: refused items leave, an order with nothing left is rejected', () => {
+  const { g, send, review, tok } = env();
+  const a = send([line('I0003', 1, 5), line('I0002', 1, 3)]), b = send([line('I0003', 1, 5)]), c = send([line('I0002', 2, 3)]);
+  const by = (id) => review().orders.find((o) => o.lpo.lpo_id === id);
+  assert.ok(by(b.lpo_id).lines[0].flags.includes('twice'));
+  const old = review().orders.map((o) => ({ lpo_id: o.lpo.lpo_id, submitted_at: o.lpo.submitted_at, updated_at: '2020-01-01T00:00:00' }));
+  const no = (id, ln, cid) => assert.equal(g.api('lpo.amend', { client_id: cid, changes: [{ lpo_id: id, submitted_at: by(id).lpo.submitted_at, line: ln, rejected: true }] }, tok.admin).ok, true);
+  no(a.lpo_id, 1, 'c1');
+  assert.ok(!by(b.lpo_id).lines[0].flags.includes('twice'));
+  no(c.lpo_id, 1, 'c2');
+  assert.equal(by(c.lpo_id).attention, true);
+  assert.equal(g.api('lpo.decide', { lpo_id: c.lpo_id, approve: true }, tok.admin).error.code, 'lpo_all_refused');
+  assert.equal(g.api('lpo.approveMany', { orders: old }, tok.admin).data.skipped.length, 3);       // changed since the screen was read
+  const r = g.api('lpo.approveMany', { orders: review().orders.map((o) => ({ lpo_id: o.lpo.lpo_id, submitted_at: o.lpo.submitted_at, updated_at: o.lpo.updated_at })) }, tok.admin).data;
+  assert.deepEqual([r.done.length, r.refused.map(Number), r.skipped], [2, [c.lpo_no], []]);
+  assert.deepEqual(g.rows('LPOs').map((l) => [l.status, l.total]), [['approved', 3], ['approved', 5], ['rejected', 0]]);
+  assert.deepEqual(g.rows('LPOLines').map((x) => [x.lpo_id, x.item_id]), [[a.lpo_id, 'I0002'], [b.lpo_id, 'I0003'], [c.lpo_id, 'I0002']]);
+});

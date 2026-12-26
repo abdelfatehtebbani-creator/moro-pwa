@@ -39,9 +39,9 @@ var SCHEMA = {
   LPOs:         ['lpo_id', 'lpo_no', 'date', 'delivery_date', 'party_id', 'requisitioner', 'tender', 'non_tender_reason', 'pr_no',
                  'note', 'total', 'status', 'created_by', 'created_at', 'submitted_at', 'decided_by', 'decided_at', 'decision_note',
                  'updated_at', 'signed', 'closed_by', 'closed_at'],
-  LPOLines:     ['lpo_id', 'line', 'item_id', 'description', 'qty', 'unit', 'price', 'total'],
-  // the manager and the writer about a waiting LPO (LpoReview.gs)
-  LpoNotes:     ['note_id', 'lpo_id', 'user_id', 'note', 'created_at', 'client_id'],
+  LPOLines:     ['lpo_id', 'line', 'item_id', 'description', 'qty', 'unit', 'price', 'total', 'rejected'],
+  // the manager and the writer about a waiting LPO, and what the manager changed on its items (LpoReview.gs)
+  LpoNotes:     ['note_id', 'lpo_id', 'user_id', 'note', 'created_at', 'client_id', 'kind', 'line', 'item', 'qty_was', 'qty_now', 'unit'],
   CashSheets:   ['sheet_id', 'date', 'note', 'total', 'opening', 'status', 'created_by', 'created_at', 'submitted_at', 'decided_by',
                  'decided_at', 'decision_note', 'updated_at', 'approved_total', 'signed', 'edited_by', 'edited_at', 'submitted_by',
                  'settled_total', 'settled_by', 'settled_at', 'settle_note'],

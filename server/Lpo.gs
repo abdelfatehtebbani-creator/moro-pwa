@@ -112,14 +112,16 @@ var Lpo = {
       Util.require(l, 'not_found');
       Util.require(l.status === 'submitted', 'lpo_not_submitted');
       // from the review screen: not when it was taken back and sent again with changes since
-      if (p.submitted_at !== undefined) Util.require(String(l.submitted_at) === String(p.submitted_at), 'lpo_changed');
+      if (p.submitted_at !== undefined) Util.require(LpoReview.same(l, p), 'lpo_changed');
       var ok = p.approve === true;
       if (!ok) Util.require(Util.clean(p.note), 'reason_required');
+      else Util.require(!LpoReview.allRejected(l.lpo_id), 'lpo_all_refused');
       // sign: approved with «إعتماد» (the approver's signature prints), not «موافق»
       var res = Repo.update('LPOs', 'lpo_id', l.lpo_id, { status: ok ? 'approved' : 'rejected', decided_by: session.user_id,
         decided_at: Util.nowIso(), decision_note: Util.clean(p.note), signed: ok && p.sign === true, updated_at: Util.nowIso() });
       Audit.log(session.user_id, ok ? 'lpo_approve' : 'lpo_reject', 'LPOs', l.lpo_id, res.before, res.after);
-      Notify.lpoDecided(l, ok, Util.clean(p.note), session);
+      var gone = ok ? LpoReview.dropRejected([l.lpo_id])[l.lpo_id] || 0 : 0;
+      Notify.lpoDecided(l, ok, Util.clean(p.note), session, gone);
       return { status: res.after.status, version: Version.bump() };
     });
   },
@@ -186,12 +188,13 @@ var Notify = {
       ar: { title: 'LPO ' + no + ' بانتظار اعتمادك', body: body }, en: { title: 'LPO ' + no + ' awaits your approval', body: body },
       page: 'lpo', badge: pending });
   },
-  lpoDecided: function (lpo, ok, note, session) {
+  /** gone: how many items the manager refused, taken off the approved order. */
+  lpoDecided: function (lpo, ok, note, session, gone) {
     if (lpo.created_by === session.user_id) return;
     var party = (Repo.find('Parties', 'party_id', lpo.party_id) || {}).name || '';
     Push.toUsers([lpo.created_by], {
-      ar: { title: 'LPO ' + lpo.lpo_no + (ok ? ' اعتُمد' : ' رُفض'), body: party + (ok ? ' · يمكنك طباعته الآن' : ' · ' + note) },
-      en: { title: 'LPO ' + lpo.lpo_no + (ok ? ' approved' : ' rejected'), body: party + (ok ? ' · you can print it now' : ' · ' + note) },
+      ar: { title: 'LPO ' + lpo.lpo_no + (ok ? ' اعتُمد' : ' رُفض'), body: party + (ok ? (gone ? ' · دون الأصناف المرفوضة: ' + gone : '') + ' · يمكنك طباعته الآن' : ' · ' + note) },
+      en: { title: 'LPO ' + lpo.lpo_no + (ok ? ' approved' : ' rejected'), body: party + (ok ? (gone ? ' · without the refused items: ' + gone : '') + ' · you can print it now' : ' · ' + note) },
       page: 'lpo', badge: 1 });
   },
   cashSubmitted: function (id, date, total, session) {
