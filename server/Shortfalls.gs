@@ -92,6 +92,23 @@ var Shortfalls = {
       ['Shortage to buy ' + req.request_id, dept + ': ' + told.map(function (x) { return x.item.name + ' ' + x.qty + ' ' + x.item.unit; }).join(', ')]);
   },
 
+  /**
+   * The same item still open for the same shop or dept from another order (left from a day before and asked again):
+   * delivered once, the user's rule 2026-12-26 – whatever closes one closes the others (newest first).
+   */
+  twins: function (s) {
+    return Repo.all('Shortfalls').filter(function (x) {
+      return x.shortfall_id !== s.shortfall_id && x.status === 'open' && x.item_id === s.item_id && x.shop_party_id === s.shop_party_id;
+    }).sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
+  },
+  /** Closes the twins of a shortfall just closed, with the same status (inside the lock). */
+  closeTwins: function (session, s, status, now) {
+    Shortfalls.twins(s).forEach(function (x) {
+      Repo.update('Shortfalls', 'shortfall_id', x.shortfall_id, { status: status, note: 'مع ' + s.order_no + ' (' + s.shortfall_id + ')', closed_at: now, closed_by: session.user_id });
+      Audit.log(session.user_id, 'shortfall_twin_closed', 'Shortfalls', x.shortfall_id, null, { with: s.shortfall_id, status: status });
+    });
+  },
+
   view: function (s) {
     var item = Repo.find('Items', 'item_id', s.item_id) || {};
     var out = {};
@@ -102,6 +119,7 @@ var Shortfalls = {
     out.ordered_qty = s.ordered_qty === '' || s.ordered_qty == null ? null : Number(s.ordered_qty) || 0;
     out.store_qty = s.store_qty === '' || s.store_qty == null ? null : Number(s.store_qty) || 0;
     out.store = Stores.of(item);
+    out.twins = s.status === 'open' ? Shortfalls.twins(s).map(function (x) { return { shortfall_id: x.shortfall_id, order_no: x.order_no, qty: Number(x.qty) || 0, created_at: x.created_at }; }) : [];
     out.kind = s.request_id ? 'dept' : 'shop';
     out.category = item.category || '';
     out.buys = String(s.buys || '').split(' ').filter(String).map(function (id) {
@@ -229,6 +247,7 @@ var Shortfalls = {
       var s = Repo.find('Shortfalls', 'shortfall_id', s0.shortfall_id), now = Util.nowIso();
       Repo.update('Shortfalls', 'shortfall_id', s.shortfall_id, { bought_qty: Util.round((Number(s.bought_qty) || 0) + base),
         buys: String(s.buys || '').split(' ').filter(String).concat([saved[1].movement_id]).join(' '), status: 'done', closed_at: now, closed_by: session.user_id });
+      Shortfalls.closeTwins(session, s, 'done', now);
       Audit.log(session.user_id, 'shortfall_buy', 'Shortfalls', s.shortfall_id, null,
         { qty: base, supplier: party.party_id, price: price, unit: unit, request: s.request_id, movements: [saved[0].movement_id, saved[1].movement_id] });
       var req = Repo.find('Requests', 'request_id', s.request_id) || {};
@@ -255,6 +274,7 @@ var Shortfalls = {
       // the user (2026-12-19): the shop receives what was bought, less or more than it lacked; nothing follows from it
       ch.status = 'done'; ch.closed_at = now; ch.closed_by = session.user_id;
       Repo.update('Shortfalls', 'shortfall_id', s.shortfall_id, ch);
+      Shortfalls.closeTwins(session, s, 'done', now);
       Audit.log(session.user_id, 'shortfall_buy', 'Shortfalls', s.shortfall_id, null,
         { qty: base, supplier: party.party_id, price: price, unit: unit, order: oid, movements: [saved[0].movement_id, saved[1].movement_id] });
       var after = Repo.find('Orders', 'order_id', oid);
@@ -272,6 +292,7 @@ var Shortfalls = {
       Util.require(s.status === 'open', 'shortfall_closed', s.status);
       var now = Util.nowIso();
       Repo.update('Shortfalls', 'shortfall_id', s.shortfall_id, { status: 'to_store', note: Util.clean(p.note), closed_at: now, closed_by: session.user_id });
+      Shortfalls.closeTwins(session, s, 'to_store', now);
       Audit.log(session.user_id, 'shortfall_to_store', 'Shortfalls', s.shortfall_id, null, { left: Shortfalls.left(s) });
       return { shortfall: Shortfalls.view(Repo.find('Shortfalls', 'shortfall_id', s.shortfall_id)), version: Version.bump() };
     });
@@ -287,6 +308,7 @@ var Shortfalls = {
       Util.require(s.status === 'open', 'shortfall_closed', s.status);
       var now = Util.nowIso();
       Repo.update('Shortfalls', 'shortfall_id', s.shortfall_id, { status: 'failed', note: reason, closed_at: now, closed_by: session.user_id });
+      Shortfalls.closeTwins(session, s, 'failed', now);
       Audit.log(session.user_id, 'shortfall_fail', 'Shortfalls', s.shortfall_id, null, { reason: reason, left: Shortfalls.left(s) });
       var o = Repo.find('Orders', 'order_id', s.order_id);
       var item = Repo.find('Items', 'item_id', s.item_id) || { name: s.item_id };

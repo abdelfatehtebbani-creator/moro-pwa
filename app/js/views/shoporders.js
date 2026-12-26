@@ -120,13 +120,17 @@ export async function render(root) {
         const groups = new Map();
         list.forEach((s) => { if (!groups.has(s.item_id)) groups.set(s.item_id, []); groups.get(s.item_id).push(s); });
         return [...groups.values()].map((g0) => {
-          const s0 = g0[0], tot = g0.reduce((a, s) => a + (sfView === 'open' ? s.qty : (Number(s.bought_qty) || 0)), 0);
+          const s0 = g0[0];
+          // asked again by the same shop/dept: counted once (its newest order)
+          const newestBy = {};
+          g0.forEach((s) => { const k = s.shop_party_id, n = newestBy[k]; if (!n || String(s.created_at) > String(n.created_at)) newestBy[k] = s; });
+          const tot = sfView === 'open' ? Object.values(newestBy).reduce((a, s) => a + s.qty, 0) : g0.reduce((a, s) => a + (Number(s.bought_qty) || 0), 0);
           return h('div.req-card',
             h('div.card-head.sf-head', h('b', h('bdi', Data.nameOf(itemOf(s0.item_id)))), storePill(s0.store),
               h('span', t(sfView === 'open' ? 'sf_total_buy' : 'sf_bought'), ': ', h('b.qty-neg', q(s0, tot))), h('span.muted', t('sf_requests') + ': ' + g0.length)),
             ...g0.map((s) => h('div.sf-row',
               h('p', h('b', h('bdi', shopName(s.shop_party_id))), ' · ', h('span.muted.num', s.order_no + ' · ' + fmtDate(String(s.created_at).slice(0, 10))), ' · ',
-                t('sf_to_buy'), ' ', h('b', q(s, s.qty)),
+                t('sf_to_buy'), ' ', h('b', q(s, s.qty)), ' ', twinNote(s),
                 sfView === 'open' ? '' : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : s.status === 'to_store' ? 'soon' : 'low') }, t('sf_st_' + s.status))]),
               sfView === 'open' ? btns(s) : '')));
         });
@@ -145,7 +149,7 @@ export async function render(root) {
               // the shop ordered 5, the store had 3: buy 2
               h('p', h('b', h('bdi', Data.nameOf(itemOf(s.item_id)))), ' ', storePill(s.store), ' · ',
                 s.ordered_qty != null ? [t(s.kind === 'dept' ? 'sf_dept_asked' : 'sf_ordered'), ' ', h('b', q(s, s.ordered_qty)), ' · ', t('sf_store_had'), ' ', h('b', q(s, s.store_qty)), ' · '] : '',
-                t('sf_to_buy'), ' ', h('b.qty-neg', q(s, s.qty)),
+                t('sf_to_buy'), ' ', h('b.qty-neg', q(s, s.qty)), ' ', twinNote(s),
                 sfView === 'open' ? '' : [' ', h('span', { class: 'pill ' + (s.status === 'done' ? 'in' : s.status === 'to_store' ? 'soon' : 'low') }, t('sf_st_' + s.status))]),
               sfView === 'closed' && s.status === 'done' ? h('p', t('sf_bought'), ' ', h('b', q(s, s.bought_qty)),
                 s.buys.length ? h('span.muted', ' (' + s.buys.map((b) => b.order_no).join(' · ') + ')') : '') : '',
@@ -309,6 +313,9 @@ export async function render(root) {
   }
 
   // purchasing bought (part of) a shortfall and brought it to the shop: supplier, quantity, price, the supplier's invoice
+  // the same item asked again by the same shop/dept from another order: closed together
+  const twinNote = (s) => ((s.twins || []).length ? h('small.pill.soon', t('sf_twins', { nos: s.twins.map((x) => x.order_no).join('، ') })) : '');
+
   async function sfBuy(s) {
     const it = Data.items.get(s.item_id) || { name: s.item_id, unit: s.unit };
     const food = it.category === 'Food';
@@ -318,7 +325,9 @@ export async function render(root) {
         .sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ value: p.party_id, label: p.name }));
       const sup = combo({ id: 'sf-supplier', options: supplierOpts });
       const su = itemSu(s);
-      const qty = trackFilled(h('input.input.num#sf-qty', { type: 'number', step: 'any', min: 0, value: r6(s.left / su.f) }));
+      // asked again by the same shop/dept: delivered once, the newest order's quantity first
+      const newest = (s.twins || []).concat([{ qty: s.left, created_at: s.created_at }]).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+      const qty = trackFilled(h('input.input.num#sf-qty', { type: 'number', step: 'any', min: 0, value: r6(newest.qty / su.f) }));
       const sw = unitSwitch(it, qty, su.u);
       const price = trackFilled(h('input.input.num#sf-price', { type: 'number', step: 'any', min: 0 }));
       const inv = trackFilled(h('input.input#sf-inv'));
@@ -341,6 +350,7 @@ export async function render(root) {
       return [h('h3', t('sf_buy'), ': ', h('bdi', Data.nameOf(it))),
         h('p', h('bdi', shopName(s.shop_party_id)), ' · ', t('sf_from'), ' ', s.order_no, ' · ', t('sf_to_buy'), ': ', h('b', fmtNum(r6(s.left / su0.f)) + ' ' + su0.u)),
         h('small.muted', s.kind === 'dept' ? t('sf_buy_help_dept') : t('sf_buy_help', { n: childNo })),
+        twinNote(s),
         field(t('supplier'), sup, { wide: true }), field(t('qty'), qty), sw.el ? field(t('unit'), sw.el) : '',
         field(t('price') + ' / ' + t('unit'), price), h('p', t('amount'), ': ', total),
         exp ? field(t('expiry'), exp) : '', field(t('sf_invoice_opt'), inv), field(t('date'), date),
