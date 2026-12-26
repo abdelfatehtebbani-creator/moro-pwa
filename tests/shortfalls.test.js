@@ -73,6 +73,7 @@ test('shortfalls: what the stock lacks is copied to purchasing at approval; boug
   // the cashier receives it like any delivered order; distribution invoices it at the price paid
   const child = g.api('orders.list', {}, tok.cashier).data.find((x) => x.order_no === 'P-' + o.order_no);
   assert.equal(child.lines[0].handed_qty, 25);
+  assert.equal(g.api('orders.receive', { order_id: child.order_id }, tok.cashier).error.code, 'temp_invalid', 'food needs its temperature');
   assert.equal(g.api('orders.receive', { order_id: child.order_id, temp: 20 }, tok.cashier).ok, true);
   const inv = g.api('invoices.create', { order_id: child.order_id }, tok.dist);
   assert.equal(inv.ok, true, JSON.stringify(inv));
@@ -217,4 +218,16 @@ test('shortfalls: the shortages tab, its buttons and the special requests are se
   set('shop.special');
   assert.equal(g.api('special.list', {}, tok.p2).ok, true);
   assert.equal(store().ok, true);
+});
+
+test('shortfalls: packaging bought and brought is received without a temperature', () => {
+  const { g, tok } = env();
+  const o = g.api('orders.save', { lines: [{ item_id: 'I0003', qty: 5 }], send: true }, tok.cashier).data.order;
+  g.api('orders.approve', { order_id: o.order_id }, tok.dist);
+  const sf = g.api('shortfall.list', {}, tok.buyer).data[0];
+  const b = g.api('shortfall.buy', { shortfall_id: sf.shortfall_id, client_id: 'n1', qty: 5, party_id: 'P009', price: 1 }, tok.buyer);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  const r = g.api('orders.receive', { order_id: b.data.order.order_id }, tok.cashier);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(g.rows('Orders').find((x) => x.order_id === b.data.order.order_id).arrival_temp, '');
 });
