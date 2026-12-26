@@ -344,6 +344,7 @@ function handleRequest(body) {
     Perm.check(action, session);
     var data = ROUTES[action](session, payload);
     Repo.flush();                                  // what was changed outside a lock (rare)
+    LpoTrack.remindLate();                         // the approved orders not received in full after three days (once a day)
     // phone messages: kept, and the app asks right after to send them (push: true)
     return Push.keep() ? { ok: true, data: data, push: true } : { ok: true, data: data };
   } catch (e) {
