@@ -29,7 +29,8 @@ var Lpo = {
     if (!Perm.has(session, 'lpo.decide')) all = all.filter(function (l) { return Lpo.sees(session, l); });
     if (p && p.status) all = all.filter(function (l) { return l.status === p.status; });
     all.sort(function (a, b) { return (Number(b.lpo_no) || 0) - (Number(a.lpo_no) || 0); });
-    return { lpos: all.slice(0, 500), next_no: Lpo.nextNo(), pending: Repo.all('LPOs').filter(function (l) { return l.status === 'submitted'; }).length };
+    all = all.slice(0, 500);
+    return { lpos: all, talk: LpoReview.talkOf(all), limits: LpoReview.limits(), next_no: Lpo.nextNo(), pending: Repo.all('LPOs').filter(function (l) { return l.status === 'submitted'; }).length };
   },
 
   /** Its writer sees an order; someone who only reads orders (no writing: the accountant) sees every order once sent. */
@@ -45,7 +46,7 @@ var Lpo = {
     var lines = Repo.all('LPOLines').filter(function (x) { return x.lpo_id === l.lpo_id; })
       .sort(function (a, b) { return Number(a.line) - Number(b.line); });
     var party = Repo.find('Parties', 'party_id', l.party_id) || {};
-    return { lpo: l, lines: lines, party_name: party.name || l.party_id };
+    return { lpo: l, lines: lines, notes: LpoReview.notesBy()[l.lpo_id] || [], party_name: party.name || l.party_id };
   },
 
   /**
@@ -110,6 +111,8 @@ var Lpo = {
       var l = Repo.find('LPOs', 'lpo_id', p.lpo_id);
       Util.require(l, 'not_found');
       Util.require(l.status === 'submitted', 'lpo_not_submitted');
+      // from the review screen: not when it was taken back and sent again with changes since
+      if (p.submitted_at !== undefined) Util.require(String(l.submitted_at) === String(p.submitted_at), 'lpo_changed');
       var ok = p.approve === true;
       if (!ok) Util.require(Util.clean(p.note), 'reason_required');
       // sign: approved with «إعتماد» (the approver's signature prints), not «موافق»
@@ -152,6 +155,7 @@ var Lpo = {
       if (p.terms !== undefined) Settings.set('lpo_terms', String(p.terms || '').replace(/\r/g, '').trim());
       if (p.company !== undefined) Settings.set('lpo_company', String(p.company || '').replace(/\r/g, '').trim());
       if (p.start !== undefined) { var s = Number(p.start); Util.require(s > 0, 'lpo_no_invalid'); Settings.set('lpo_start', s); }
+      if (p.limits !== undefined) LpoReview.saveLimits(p.limits || {});
       // a user's signature (a small picture as a data URL), printed on the LPOs and cash sheets they write or approve; '' removes it
       if (p.signature !== undefined) {
         var uid = String(p.signature && p.signature.user_id || '');
@@ -163,7 +167,7 @@ var Lpo = {
         Settings.set('sig_' + uid, data);
         Settings.set('lpo_sig_users', ids.join(','));
       }
-      Audit.log(session.user_id, 'lpo_settings', 'Settings', 'lpo', null, { terms: p.terms !== undefined, company: p.company !== undefined, start: p.start,
+      Audit.log(session.user_id, 'lpo_settings', 'Settings', 'lpo', null, { terms: p.terms !== undefined, company: p.company !== undefined, start: p.start, limits: p.limits,
         signature: p.signature !== undefined ? String(p.signature && p.signature.user_id || '') + (p.signature && p.signature.data ? '' : ' removed') : undefined });
       return { version: Version.bump() };
     });

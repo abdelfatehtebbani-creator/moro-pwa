@@ -2,6 +2,14 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.445', date: '2026-12-26',
+    ar: { news: ['أوامر الشراء LPO: شاشة «مراجعة المنتظرة» لمن يعتمد. تقارن كل مادة بآخر سعر شراء وبأرخص مورد آخر، وتبيّن كم يومًا يكفي الرصيد، وتضع ما يحتاج انتباهك أولًا. ما بلا ملاحظات يُعتمد دفعة واحدة بزر «إعتماد المحدد» أو «موافق على المحدد».', 'يمكن للمدير وم.المشتريات تبادل التعليقات على الأمر وهو بانتظار الاعتماد، ويصل إشعار بكل تعليق.'],
+      admin: 'حدود التنبيه (زيادة السعر 5%، وأسعار 90 يومًا، ورصيد يكفي 30 يومًا) تتغير من «إعدادات LPO».' },
+    en: { news: ['LPO: a «Review waiting» screen for whoever approves. It compares each item with the last price paid and the cheapest other supplier, shows how long the stock lasts, and puts what needs attention first. LPOs with nothing to notice are approved together.', 'The manager and purchasing can exchange comments on an LPO while it waits; each comment sends a notification.'],
+      admin: 'The alert limits (price up 5%, prices of 90 days, stock for 30 days) are changed in «LPO settings».' } },
+  { v: '0.9.444', date: '2026-12-26',
+    ar: { news: ['م.المشتريات: إذا بقي نقص صنف مفتوحًا من يوم سابق ثم طلبه المحل أو القسم نفسه مرة أخرى، تظهر على البطاقتين علامة «مطلوب أيضًا في …». يُسلَّم الصنف مرة واحدة (الكمية المقترحة كمية الطلب الأحدث)، ويُغلق النقصان معًا. وكذلك «يستلمه المخزن اليوم» و«تعذّر توفيره». وفي «حسب الصنف» يُحسب في المجموع مرة واحدة.'] },
+    en: { news: ['Purchasing: when an item left open from a day before is asked again by the same shop or dept, both cards say «Also asked in …». It is delivered once (the newest order\'s quantity first), and both close together; so do «the store receives it today» and «cannot be found». In «By item» it counts once in the total.'] } },
   { v: '0.9.443', date: '2026-12-26',
     ar: { news: ['الكاشير: في بطاقة «من م.المشتريات» لا تُطلب درجة الحرارة لمواد التغليف والتنظيف والعُدّة. يظهر الحقل فقط إذا كان في البطاقة صنف آخر، ويُطلب عند استلام ذلك الصنف فقط.'] },
     en: { news: ['Cashier: on the «From purchasing» card, packaging, cleaning and equipment need no temperature. The box shows only when another item is on the card, and is needed only to receive that item.'] } },

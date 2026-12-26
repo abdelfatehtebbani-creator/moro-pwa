@@ -541,6 +541,57 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
   .lpo-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lpo-work { grid-template-columns: minmax(0, 1fr); }
 }
+/* the review of the LPOs awaiting approval */
+.rv-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-block: 14px; }
+.rv-kpis > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.rv-kpis b { display: block; font-size: 22px; line-height: 1.4; }
+.rv-kpis small { color: var(--muted); }
+.rv-kpis .warn b { color: var(--warn); } .rv-kpis .ok b { color: var(--ok); }
+.rv-title { margin: 16px 0 8px; font-size: 16px; }
+.rv-order { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+.rv-order.on { border-color: var(--teal); }
+.rv-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.rv-head input { width: 20px; height: 20px; flex: none; }
+.rv-head .rv-sup { flex: 1; min-width: 140px; }
+.rv-head .rv-sup small { display: block; color: var(--muted); }
+.rv-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rv-flag { border-radius: 6px; padding: 2px 9px; font-size: 13px; background: var(--warn-soft); color: var(--warn); }
+.rv-flag.bad { background: var(--danger-soft); color: var(--danger); }
+.rv-flag.info { background: var(--chilled-soft); color: var(--chilled); }
+.rv-flag.ok { background: var(--ok-soft); color: var(--ok); }
+.rv-lines { margin: 10px 0; }
+.rv-lines th { position: static; }
+.rv-lines td { white-space: normal; vertical-align: top; }
+.rv-lines tbody tr:hover { background: none; }
+.rv-lines td small { display: block; color: var(--muted); }
+.rv-lines .bad, .rv-lines td small.bad { color: var(--danger); }
+.rv-lines .warn, .rv-lines td small.warn { color: var(--warn); }
+.rv-supfacts { display: flex; flex-wrap: wrap; gap: 4px 22px; background: #fafbfc; border-radius: 6px; padding: 8px 12px; font-size: 14px; }
+.rv-supfacts small { color: var(--muted); }
+.rv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.rv-notes { margin-top: 10px; display: grid; gap: 6px; }
+.rv-note { background: #f5f7f9; border-radius: 8px; padding: 6px 12px; justify-self: start; max-width: 100%; overflow-wrap: anywhere; }
+.rv-note.me { background: var(--teal-soft); }
+.rv-note small { color: var(--muted); display: block; }
+.rv-write { display: flex; gap: 8px; }
+.rv-write .input { flex: 1; min-width: 0; }
+.rv-bar { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--navy); color: #fff; border-radius: var(--radius); padding: 10px 14px; margin-top: 12px; }
+.rv-bar > span { flex: 1; min-width: 150px; }
+.rv-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+@media (max-width: 700px) {
+  .rv-kpis { grid-template-columns: 1fr 1fr; }
+  .rv-limits { grid-template-columns: 1fr; }
+  .rv-bar .btn { flex: 1; padding-inline: 8px; }
+  /* each line of an order becomes a small block: the name, then its figures two by two */
+  .rv-lines table, .rv-lines tbody { display: block; }
+  .rv-lines thead { display: none; }
+  .rv-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .rv-lines td { display: block; border: 0; padding: 0; min-width: 0; }
+  .rv-lines td:empty { display: none; }
+  .rv-lines td.rv-name { grid-column: 1 / -1; font-weight: 600; }
+  .rv-lines td[data-l]::before { content: attr(data-l); display: block; color: var(--muted); font-size: 12px; }
+}
+@media (max-width: 900px) { .rv-bar { bottom: 72px; } }
 /* the LPO sheet: printed, and shown on screen in the preview before sending */
 .lpo-print { font: 9.5pt Arial, Helvetica, sans-serif; color: #000; }
 .lpo-print td { white-space: normal; border: 0; }

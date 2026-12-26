@@ -583,6 +583,8 @@ var Masters = {
       lpo_decided: Perm.has(session, 'lpo.save') ? Repo.all('LPOs').filter(function (l) {
         return l.created_by === session.user_id && (l.status === 'approved' || l.status === 'rejected');
       }).map(function (l) { return [l.lpo_id, l.status, l.decided_at]; }) : [],
+      // the writer's waiting LPOs with a question from the manager
+      lpo_asked: Perm.has(session, 'lpo.save') ? LpoReview.askedOf(session.user_id) : 0,
       cash_pending: Perm.has(session, 'cash.decide') ? Repo.all('CashSheets').filter(function (l) { return l.status === 'submitted'; }).length : 0,
       cash_decided: Perm.has(session, 'cash.save') ? Repo.all('CashSheets').filter(function (l) {
         return l.created_by === session.user_id && (l.status === 'approved' || l.status === 'rejected');
