@@ -75,6 +75,8 @@ var ROUTES = {
   'lpo.pass':         function (s, p) { return LpoReview.pass(s, p); },
   'lpo.approveMany':  function (s, p) { return LpoReview.approveMany(s, p); },
   'lpo.delete':       function (s, p) { return Lpo.remove(s, p); },
+  'lpo.track':        function (s) { return LpoTrack.list(s); },
+  'lpo.setTrack':     function (s, p) { return LpoTrack.set(s, p); },
   'lpo.settings':     function (s, p) { return Lpo.settings(s, p); },
   'lpo.signatures':   function () { return Lpo.signatures(); },
   'lpo.closeReceipt': function (s, p) { return Lpo.closeReceipt(s, p); },

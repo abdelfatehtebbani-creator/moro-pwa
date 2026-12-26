@@ -10,6 +10,7 @@ import { h, toast, flash, fmtNum, fmtDate, trackFilled, dialog } from '../ui.js'
 import { combo, field } from '../components.js';
 import * as cash from './cash.js';
 import { writtenName, noteWords, renderReview, notesBox } from './lporeview.js';
+import { renderTrack } from './lpotrack.js';
 import { loadSigs, signBlock, imagesReady } from '../sigs.js';
 
 const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
@@ -43,7 +44,7 @@ async function receipts() {
   } catch { return []; }
 }
 
-// the screen has two tabs: purchase orders and cash purchases (each shown to whoever may open it)
+// the screen's tabs: purchase orders, what became of them, and cash purchases (each shown to whoever may open it)
 let section = '';
 let sentHook = null;
 ['moro:sent', 'moro:rejected'].forEach((ev) => window.addEventListener(ev, (e) => { if (sentHook) sentHook(e); }));
@@ -52,14 +53,16 @@ let sentHook = null;
 export function dispose() { cash.dispose(); }
 
 export async function render(root) {
-  const parts = [Data.can('lpo.list') ? 'lpo' : null, Data.can('cash.list') ? 'cash' : null].filter(Boolean);
+  const parts = [Data.can('lpo.list') ? 'lpo' : null, Data.can('lpo.track') ? 'track' : null, Data.can('cash.list') ? 'cash' : null].filter(Boolean);
   if (!parts.includes(section)) section = parts[0] || 'lpo';
   const box = h('div');
   const bar = h('div.tabs.lpo-sections');
+  const count = (p) => (p === 'cash' ? cash.badgeCount() : p === 'lpo' ? lpoCount() : 0);
   const draw = () => {
     bar.replaceChildren(...parts.map((p) => h('button', { type: 'button', class: section === p ? 'on' : '', onclick: () => { section = p; draw(); } },
-      t(p === 'lpo' ? 'lpo_tab' : 'cash_purchases'), h('span.badge', { hidden: !(p === 'cash' ? cash.badgeCount() : lpoCount()) }, String(p === 'cash' ? cash.badgeCount() : lpoCount())))));
-    (section === 'cash' ? cash.render : renderLpo)(box);
+      t({ lpo: 'lpo_tab', track: 'lt_title', cash: 'cash_purchases' }[p]), h('span.badge', { hidden: !count(p) }, String(count(p))))));
+    if (section === 'track') renderTrack(box, () => section === 'track' && box.isConnected);
+    else (section === 'cash' ? cash.render : renderLpo)(box);
   };
   root.replaceChildren(parts.length > 1 ? bar : '', box);
   draw();

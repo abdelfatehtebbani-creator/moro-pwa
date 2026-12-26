@@ -53,7 +53,7 @@ var PERM_TREE = [
     { leaf: 'shop.shortage' }, { leaf: 'shop.shortage_act' }, { leaf: 'shop.special_req' }, { leaf: 'shop.depts' }] },
   { key: 'reports', children: [{ leaf: 'reports.view' }, { leaf: 'reports.charts' }].concat(REPORT_IDS.map(function (id) { return { leaf: 'report.' + id }; }))
 },
-  { key: 'lpo', children: [{ leaf: 'lpo.view' }, { leaf: 'lpo.create' }, { leaf: 'lpo.approve' }, { leaf: 'lpo.terms' },
+  { key: 'lpo', children: [{ leaf: 'lpo.view' }, { leaf: 'lpo.create' }, { leaf: 'lpo.approve' }, { leaf: 'lpo.terms' }, { leaf: 'lpo.track' }, { leaf: 'lpo.track_set' },
     { leaf: 'cash.create' }, { leaf: 'cash.approve' }, { leaf: 'cash.handover' }] },
   { key: 'counts', children: [{ leaf: 'counts.view' }, { leaf: 'counts.open' }, { leaf: 'counts.save' }, { leaf: 'counts.approve' }, { leaf: 'counts.cancel' }] },
   { key: 'masters', children: [
@@ -169,6 +169,9 @@ var CAPS = (function () {
     'lpo.create':        ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.save', 'lpo.delete', 'lpo.comment', 'lpo.signatures'],
     'lpo.approve':       ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.decide', 'lpo.review', 'lpo.comment', 'lpo.amend', 'lpo.pass', 'lpo.approveMany', 'lpo.signatures'],
     'lpo.terms':         ['lpo.settings', 'lpo.signatures'],
+    // «متابعة الأوامر»: what came of each order; and its state put by hand (the stock never changes)
+    'lpo.track':         ['nav.lpo', 'lpo.track'],
+    'lpo.track_set':     ['nav.lpo', 'lpo.track', 'lpo.setTrack'],
     'cash.create':       ['nav.lpo', 'cash.list', 'cash.get', 'cash.save', 'cash.settle', 'cash.delete', 'cash.ledger', 'lpo.signatures'],
     'cash.approve':      ['nav.lpo', 'cash.list', 'cash.get', 'cash.decide', 'cash.ledger', 'lpo.signatures'],
     'cash.handover':     ['nav.lpo', 'cash.list', 'cash.get', 'cash.float', 'cash.ledger', 'lpo.signatures'],
@@ -268,7 +271,7 @@ var ROLE_CAPS = {
   // the accountant hands over the cash, not the admin (the admin can still be given it by hand)
   admin:       Object.keys(CAPS).filter(function (l) { return l !== 'cash.handover'; }),
   storekeeper: ['dash.view', 'maint.report'].concat(leavesFromOld(['receive', 'issue', 'shop_orders', 'production', 'request_create', 'request_fulfil', 'edit_own', 'masters', 'see_prices', 'packaging', 'count'])).concat(['coffee.view', 'coffee.pack']),
-  purchasing:  leavesFromOld(['receive', 'edit_own', 'masters', 'min_stock', 'lists', 'see_prices', 'special', 'packaging']).concat(['lpo.view', 'lpo.create', 'cash.create', 'coffee.view']),
+  purchasing:  leavesFromOld(['receive', 'edit_own', 'masters', 'min_stock', 'lists', 'see_prices', 'special', 'packaging']).concat(['lpo.view', 'lpo.create', 'lpo.track', 'lpo.track_set', 'cash.create', 'coffee.view']),
   production:  ['dash.view', 'hr.penalty_propose', 'maint.report'].concat(leavesFromOld(['request_create'])).concat(['shop.depts', 'production.view', 'production.post', 'returns.decide', 'orders.route']),
   // the shop's cashier writes and sends its orders; distribution approves them; a department head prepares
   // the lines of their department (Users.depts) and records what they make

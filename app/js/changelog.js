@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.456', date: '2026-12-26',
+    ar: { news: ['تبويب جديد «متابعة الأوامر» في «أوامر الشراء LPO»: كل أمر مع حالته، وما استُلم من كل صنف وما لم يُستلم وما رُفض.', 'م.المشتريات يغيّر حالة أمر معتمد أو عدة أوامر معًا: استُلم كله، رُفضت البضاعة، لن يأتي، أو العودة إلى الاستلام الفعلي. الرصيد لا يتغير، ويُكتب من غيّرها ومتى.'],
+      admin: ['المستخدمون: لمن صلاحياته محددة يدويًا، فعّل «تبويب متابعة الأوامر» و«تغيير حالة الأمر» تحت «أوامر الشراء LPO».'] },
+    en: { news: ['New tab «Follow-up» in «Purchase orders (LPO)»: every LPO with its state, and what was received of each item, what was not and what was refused.', 'Purchasing changes the state of an approved LPO, or several together: received, goods refused, will not come, or back to the actual receipts. The stock does not change, and who changed it and when is written.'],
+      admin: ['Users: for those with hand-picked permissions, tick «Follow-up tab» and «Change the state of an LPO» under «Purchase orders (LPO)».'] } },
   { v: '0.9.455', date: '2026-12-26',
     ar: { news: ['«مراجعة المنتظرة»: ما لا تقرر فيه شيئًا يُعتبر موافقًا عليه عند اعتماد أمره، ومكتوب ذلك تحت «يستحق أن تتوقف عنده» وعند تأكيد الاعتماد.'] },
     en: { news: ['«Review waiting»: what you do not decide on counts as agreed when its LPO is approved; this is written under «Worth a stop» and when you confirm the approval.'] } },

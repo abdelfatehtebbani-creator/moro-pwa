@@ -91,7 +91,7 @@ var LpoReview = {
     // the approved orders of the period not received in full: {item_id: [[lpo_no, still to come (stock units)]]}
     var coming = {};
     all.forEach(function (l) {
-      if (l.status !== 'approved' || l.closed_at || String(l.date) < since) return;
+      if (l.status !== 'approved' || l.closed_at || LpoTrack.ended(l) || String(l.date) < since) return;
       var open = false;
       (linesOf[l.lpo_id] || []).forEach(function (x) {
         if (!x.item_id) return;
