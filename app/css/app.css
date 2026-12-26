@@ -543,7 +543,7 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 }
 /* the summary of the LPOs awaiting approval: one quiet page */
 .card.rv { max-width: 1080px; margin: 14px auto 0; padding: 22px 26px; }
-.rv h3 { margin: 24px 0 2px; font-size: 16px; }
+.rv h3 { margin: 24px 0 2px; font-size: 16px; } .rv-silent { margin: 0 0 6px; }
 .rv-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 36px; }
 .rv-top p { margin: 0 0 4px; font-size: 15.5px; line-height: 1.7; }
 .rv-big { font-size: 40px; font-weight: 700; line-height: 1.2; }
