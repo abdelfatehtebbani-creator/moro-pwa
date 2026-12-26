@@ -520,7 +520,9 @@ export async function render(root, name) {
    */
   function purchasesCard(shopId, list) {
     const mayReceive = Data.can('orders.receive') && (!approveMode ? shopId === shop : standIn);
-    const temp = mayReceive ? trackFilled(h('input.input.num.arrival-temp', { type: 'number', step: '0.1', inputmode: 'decimal' })) : null;
+    // packaging, cleaning and equipment need no temperature: the box only when something else is on the card
+    const noTemp = (o) => ['PACK', 'CLEAN', 'EQUIP'].includes(Data.storeOf(Data.items.get(o.lines[0].item_id) || {}));
+    const temp = mayReceive && list.some((o) => !noTemp(o)) ? trackFilled(h('input.input.num.arrival-temp', { type: 'number', step: '0.1', inputmode: 'decimal' })) : null;
     const rows = list.map((o) => {
       const l = o.lines[0];
       const it = Data.items.get(l.item_id) || { name: l.item_id, unit: l.unit };
@@ -533,12 +535,13 @@ export async function render(root, name) {
         const extra = h('span.recv-short', { hidden: true }, why);
         q.addEventListener('input', () => { extra.hidden = !(lineBase(l, q.value, l.handed_qty) < l.handed_qty); });
         const btn = h('button.btn.small', { type: 'button', onclick: async () => {
-          if (temp.value === '' || !isFinite(Number(temp.value))) { flash(temp); toast(t('err.temp_invalid'), 'err'); return; }
+          const needT = !noTemp(o);
+          if (needT && (temp.value === '' || !isFinite(Number(temp.value)))) { flash(temp); toast(t('err.temp_invalid'), 'err'); return; }
           const v = q.value === '' ? -1 : lineBase(l, q.value, l.handed_qty);
           if (v < 0 || v > l.handed_qty) return flash(q);
           if (v < l.handed_qty && !why.value) return flash(why);
           btn.disabled = true;
-          try { await act('orders.receive', { order_id: o.order_id, temp: Number(temp.value), lines: [{ line_no: l.line_no, qty: v, reason: why.value, note: '' }] }); toast(t('order_received'), 'ok'); }
+          try { await act('orders.receive', { order_id: o.order_id, temp: needT ? Number(temp.value) : '', lines: [{ line_no: l.line_no, qty: v, reason: why.value, note: '' }] }); toast(t('order_received'), 'ok'); }
           catch (ex) { toast(errText(ex), 'err'); btn.disabled = false; }
         } }, t('pb_receive'));
         cell = h('div.pb-recv', q, h('span', su.u), btn, extra);
@@ -551,7 +554,7 @@ export async function render(root, name) {
     return h('div.req-card',
       h('div.card-head', h('b', h('bdi', shopName(shopId))), h('span.pill.soon', t('pb_title')), h('span.muted', t('pb_items', { n: list.length }))),
       h('small.muted', t('pb_help')),
-      mayReceive ? h('label.arrival', t('arrival_temp'), ' ', temp) : '',
+      temp ? h('label.arrival', t('arrival_temp'), ' ', temp, h('small.muted', ' ' + t('pb_temp_help'))) : '',
       ...rows);
   }
 
