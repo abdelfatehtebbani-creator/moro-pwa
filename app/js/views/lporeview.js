@@ -20,7 +20,7 @@ const daysText = (n) => {
 };
 const TOP = 5;       // rows of the items and the suppliers before «N others»
 // what is worth a stop, and the flags of server/LpoReview.gs it stands for
-const KINDS = { twice: ['twice'], price: ['price'], cheaper: ['cheaper'], stock: ['stock', 'idle'], newname: ['unlinked'], nocmp: ['first', 'unit'] };
+const KINDS = { urgent: ['urgent'], twice: ['twice'], price: ['price'], cheaper: ['cheaper'], stock: ['stock', 'idle'], newname: ['unlinked'], nocmp: ['first', 'unit'] };
 const ar = () => document.documentElement.lang === 'ar';
 const txt0 = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const num0 = (n) => h('bdi.num', txt0(n));
@@ -112,7 +112,7 @@ export async function renderReview(root, { preview }) {
   const bar = (v, max) => h('div.rv-meter', h('i', { style: 'width:' + Math.max(2, (v / (max || 1)) * 100).toFixed(1) + '%' }));
 
   /** The few words said about a line under a kind. */
-  const wordsOf = (kind, o, x) => (kind === 'twice' ? twiceWords(o, x)
+  const wordsOf = (kind, o, x) => (kind === 'urgent' ? (x.free > 0 ? t('rv_w_stock', { d: daysText(x.cover) }) : t('rv_w_out')) : kind === 'twice' ? twiceWords(o, x)
     : kind === 'price' ? t('rv_w_price', { a: money(x.price), b: money(x.last.price), v: money(x.extra) + ' QR' })
     : kind === 'cheaper' ? t('rv_w_cheaper', { s: partyName(x.best.party_id), a: money(x.best.price), b: money(x.price) })
     : kind === 'stock' ? (x.flags.includes('idle') ? t('rv_w_idle', { d: d.use_days, v: stockOf(x) }) : t('rv_w_stock', { d: daysText(x.cover) }))
@@ -125,7 +125,7 @@ export async function renderReview(root, { preview }) {
     const by = new Map();
     let amount = 0;
     d.orders.forEach((o) => o.lines.forEach((x) => {
-      if (kind === 'rest' ? x.flags.some((f) => f !== 'urgent' && f !== 'noprice') : !KINDS[kind].some((f) => x.flags.includes(f))) return;
+      if (kind === 'rest' ? x.flags.some((f) => f !== 'noprice') : !KINDS[kind].some((f) => x.flags.includes(f))) return;
       if (!x.rejected) amount += x.total;
       const words = wordsOf(kind, o, x);
       const key = [itemKey(x), words, x.rejected, x.asked_qty || '', isAsked(o, x)].join('|');
@@ -152,7 +152,7 @@ export async function renderReview(root, { preview }) {
   function stops() {
     const rows = Object.keys(KINDS).map((k) => [k, points(k)]).filter(([, p]) => p.list.length).map(([k, p]) => {
       const all = more.has(k) || p.list.length <= 3;
-      return h('tr', { class: k === 'newname' ? 'rv-new' : '', 'data-fold': k }, h('td.rv-kind', t('rv_k_' + k), k === 'newname' ? h('small', t('rv_new_help')) : null),
+      return h('tr', { class: k === 'newname' ? 'rv-new' : '', 'data-fold': k }, h('td', { class: 'rv-kind' + (k === 'urgent' ? ' bad' : '') }, t('rv_k_' + k), k === 'newname' ? h('small', t('rv_new_help')) : k === 'urgent' ? h('small', t('rv_urgent_help')) : null),
         h('td', p.list.slice(0, all ? undefined : 2).map(stop),
           all ? null : link(t('rv_more_items', { n: p.list.length - 2 }), () => { more.add(k); draw(); })),
         h('td.rv-m', qr0(p.amount)));
@@ -204,7 +204,7 @@ export async function renderReview(root, { preview }) {
     const days = (n) => (n === undefined ? '' : daysText(n));
     return h('table.rv-t', h('thead', h('tr', h('th', t('rv_item')), h('th', t('qty')), h('th', t('rv_amount')), h('th.rv-wide', ''), h('th', t('rv_now')), h('th', t('rv_after')))),
       h('tbody', top('items', d.items, (x) => h('tr', h('td', lineName(x)), h('td', x.qty === '' ? '' : h('bdi.num', fmtNum(x.qty) + ' ' + x.unit)), h('td.rv-m', num0(x.total)),
-        h('td.rv-wide', bar(x.total, max)), h('td', { class: x.cover === undefined ? '' : x.cover > d.limits.cover ? 'warn' : x.cover <= d.urgent_days ? 'bad' : '' }, days(x.cover)), h('td', days(x.after))),
+        h('td.rv-wide', bar(x.total, max)), h('td', { class: x.cover === undefined ? '' : x.cover > d.limits.cover ? 'warn' : x.cover < d.urgent_days ? 'bad' : '' }, days(x.cover)), h('td', days(x.after))),
       (rest, more1) => h('tr', h('td', { colspan: 2 }, link(t('rv_other_items', { n: rest.length }), more1)), h('td.rv-m', num0(total(rest))), h('td.rv-wide', bar(total(rest), max)), h('td', ''), h('td', '')))));
   }
 
@@ -222,7 +222,7 @@ export async function renderReview(root, { preview }) {
     return h('tr.rv-supitems', { 'data-sup': id }, h('td', { colspan: 4 }, list.map(({ o, x }) => h('div.rv-stop',
       h('div', { class: 'rv-said' + (x.rejected ? ' rv-off' : '') }, lineName(x),
         h('div.rv-det', h('span', t('rv_sup_line', { q: fmtNum(x.qty) + ' ' + x.unit, p: money(x.price), n: 'LPO ' + o.lpo.lpo_no })), marks(o, x),
-          x.rejected ? null : kindsOf(x.flags).map((k) => h('div.rv-hint', h('b', t('rv_k_' + k)), k === 'newname' ? null : [': ', h('bdi', wordsOf(k, o, x))])))),
+          x.rejected ? null : kindsOf(x.flags).map((k) => h('div', { class: 'rv-hint' + (k === 'urgent' ? ' bad' : '') }, h('b', t('rv_k_' + k)), k === 'newname' ? null : [': ', h('bdi', wordsOf(k, o, x))])))),
       h('b', { class: 'rv-amt' + (x.rejected ? ' rv-off' : '') }, h('bdi.num', money(x.total))), act(x)))));
   }
 

@@ -557,7 +557,7 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .rv-stops td { vertical-align: top; }
 .rv-stops td:first-child { width: 170px; }
 .rv-stops .rv-m { text-align: end; }
-.rv-kind { font-weight: 600; color: var(--warn); } .rv-kind.ok { color: var(--ok); }
+.rv-kind { font-weight: 600; color: var(--warn); } .rv-kind.ok { color: var(--ok); } .rv-kind.bad, .rv-hint.bad { color: var(--danger); }
 /* one item of the summary and what was decided on it */
 .rv-kind small { display: block; font-weight: 400; color: var(--muted); }
 .rv-new td { background: #f6f0fc; } .rv-new .rv-kind { color: var(--final); }
