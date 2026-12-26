@@ -41,10 +41,13 @@ var LpoReview = {
   review: function (session) {
     var lim = LpoReview.limits(), today = Util.today();
     var since = LpoReview.back(lim.days), useFrom = LpoReview.back(LPO_USE_DAYS), month = today.slice(0, 7);
+    var before = new Date(month + '-01T00:00:00Z');
+    before.setUTCDate(0);
+    var lastMonth = before.toISOString().slice(0, 7), months = {};
     var linesOf = Repo.groupBy('LPOLines', 'lpo_id');
     var all = Repo.all('LPOs');
     var waiting = all.filter(function (l) { return l.status === 'submitted'; });
-    var out = { limits: lim, use_days: LPO_USE_DAYS, urgent_days: LPO_URGENT_DAYS, accounts_start: Accounts.start(), orders: [], suppliers: {} };
+    var out = { limits: lim, use_days: LPO_USE_DAYS, urgent_days: LPO_URGENT_DAYS, accounts_start: Accounts.start(), orders: [], suppliers: {}, items: [], normal: 0, month: 0, last_month: 0 };
     if (!waiting.length) return out;
 
     var wanted = {}, sup = {};
@@ -61,6 +64,7 @@ var LpoReview = {
       var dt = String(m.date).slice(0, 10), q = Number(m.qty) || 0;
       if (m.kind === 'RECEIPT') {
         var money = Accounts.money(m);
+        months[dt.slice(0, 7)] = (months[dt.slice(0, 7)] || 0) + money;
         if (sup[m.party_id] && dt.slice(0, 7) === month) sup[m.party_id].month += money;
         if (q <= 0) return;
         if (m.lpo_no) { var k = String(m.lpo_no) + '|' + m.item_id; named[k] = (named[k] || 0) + q; }
@@ -69,6 +73,7 @@ var LpoReview = {
         var by = paid[m.item_id] = paid[m.item_id] || {}, key = dt + '|' + String(m.movement_id);
         if (!by[m.party_id] || key > by[m.party_id].key) by[m.party_id] = { key: key, date: dt, price: money / q };
       } else if (m.kind === 'SUPPLIER_RETURN') {
+        months[dt.slice(0, 7)] = (months[dt.slice(0, 7)] || 0) - Accounts.money(m);
         if (sup[m.party_id] && dt.slice(0, 7) === month) sup[m.party_id].month -= Accounts.money(m);
       } else if ((m.kind === 'ISSUE' || m.kind === 'PROD_CONSUME') && q < 0 && wanted[m.item_id] && dt > useFrom && dt <= today) {
         used[m.item_id] = (used[m.item_id] || 0) - q;
@@ -121,12 +126,48 @@ var LpoReview = {
         // a question not answered yet by the writer, or an answer to read
         talk: !last ? '' : last.user_id === l.created_by ? 'answered' : 'asked' };
     });
+    // all the orders together: what came in from every supplier this month and the one before, the items, and what is normal
+    out.month = Util.round(months[month] || 0);
+    out.last_month = Util.round(months[lastMonth] || 0);
+    out.items = LpoReview.items(out.orders);
+    out.orders.forEach(function (o) {
+      o.lines.forEach(function (x) { if (!x.flags.some(function (k) { return k !== 'urgent'; })) out.normal = Util.round(out.normal + x.total); });
+    });
     var warn = function (o) { return o.talk || o.flags.some(function (k) { return k !== 'urgent'; }) ? 0 : 1; };
     out.orders.forEach(function (o) { o.attention = warn(o) === 0; });
     out.orders.sort(function (a, b) {
       return warn(a) - warn(b) || String(a.lpo.submitted_at).localeCompare(String(b.lpo.submitted_at)) || Number(a.lpo.lpo_no) - Number(b.lpo.lpo_no);
     });
     return out;
+  },
+
+  /**
+   * The same item of several orders as one: [{item_id, description, qty, unit, total, cover, after, lpos}], the dearest first.
+   * Asked in different units, the quantity is given in the stock unit; unknown ('') when a unit cannot be converted.
+   */
+  items: function (orders) {
+    var by = {}, keys = [];
+    orders.forEach(function (o) {
+      o.lines.forEach(function (x) {
+        var k = x.item_id || '=' + Util.key(x.description), g = by[k];
+        if (!g) { g = by[k] = { item_id: x.item_id, description: x.description, total: 0, lines: [], lpos: [] }; keys.push(k); }
+        g.total = Util.round(g.total + x.total);
+        g.lines.push(x);
+        if (g.lpos.indexOf(String(o.lpo.lpo_no)) < 0) g.lpos.push(String(o.lpo.lpo_no));
+      });
+    });
+    var sum = function (ls, k) { return Util.round(ls.reduce(function (s, x) { return s + x[k]; }, 0)); };
+    return keys.map(function (k) {
+      var g = by[k], x = g.lines[0];
+      var same = g.lines.every(function (y) { return y.unit === x.unit; }), known = g.lines.every(function (y) { return y.base !== undefined; });
+      var r = { item_id: g.item_id, description: g.description, total: g.total, lpos: g.lpos,
+        qty: same ? sum(g.lines, 'qty') : known ? sum(g.lines, 'base') : '', unit: same ? x.unit : known ? x.stock_unit : '' };
+      if (x.cover !== undefined) {
+        r.cover = x.cover;
+        if (known) r.after = Math.floor((x.free + sum(g.lines, 'base')) / x.daily);
+      }
+      return r;
+    }).sort(function (a, b) { return b.total - a.total; });
   },
 
   /**
@@ -145,6 +186,8 @@ var LpoReview = {
     var free = Math.max(0, Shop.available(it.item_id, d.reserved) - (d.expired[it.item_id] ? Number(d.expired[it.item_id].qty) || 0 : 0));
     var daily = (d.used[it.item_id] || 0) / LPO_USE_DAYS, f = Packs.factor(it, x.unit);
     r.free = Util.round(free); r.stock_unit = it.unit;
+    r.daily = daily;
+    if (f) r.base = Util.round(r.qty * f);
     if (daily > 0) {
       r.cover = Math.floor(free / daily);
       if (f) r.after = Math.floor((free + r.qty * f) / daily);
