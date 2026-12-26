@@ -88,7 +88,7 @@ export async function renderReview(root, { preview }) {
     }
     const ids = new Set(d.orders.map((o) => o.lpo.lpo_id));
     [...picked].forEach((id) => { if (!ids.has(id)) picked.delete(id); });
-    if (first) d.orders.filter((o) => !o.attention).forEach((o) => picked.add(o.lpo.lpo_id));
+    if (first) ids.forEach((id) => picked.add(id));      // all of them, until the manager unticks one
     draw();
   }
 
@@ -96,6 +96,11 @@ export async function renderReview(root, { preview }) {
   const stockOf = (x) => fmtNum(Math.round(x.free * 100) / 100) + ' ' + (x.stock_unit || '');
   const kindsOf = (flags) => Object.keys(KINDS).filter((k) => KINDS[k].some((f) => flags.includes(f)));
   const link = (text, fn, attrs) => h('button.link', { type: 'button', ...attrs, onclick: fn }, text);
+  const arrow = (on) => (on ? '▾ ' : ar() ? '◂ ' : '▸ ');
+  /** A press that opens or folds a part of the page. */
+  const folder = (key, text, attrs) => link(text, () => { more.has(key) ? more.delete(key) : more.add(key); draw(); }, { 'aria-expanded': String(more.has(key)), ...attrs });
+  /** A folded part: its title, a few words on what is in it, and the body once opened. */
+  const section = (key, title, hint, body) => [h('h3.rv-sec', folder('sec-' + key, [arrow(more.has('sec-' + key)), t(title)], { class: 'rv-fold' }), ' ', h('small.muted', hint)), more.has('sec-' + key) ? body() : null];
   const bar = (v, max) => h('div.rv-meter', h('i', { style: 'width:' + Math.max(2, (v / (max || 1)) * 100).toFixed(1) + '%' }));
 
   // ---------- what is worth a stop: one row per kind, the items under it with a few words each
@@ -141,9 +146,8 @@ export async function renderReview(root, { preview }) {
         h('td.rv-m', qr0(p.amount)));
     });
     // the rest stays folded; opened, its items are decided on like the others
-    const rest = points('rest'), on = more.has('rest');
-    const fold = (text, attrs) => link(text, () => { on ? more.delete('rest') : more.add('rest'); draw(); }, { 'aria-expanded': String(on), ...attrs });
-    return h('table.rv-t.rv-stops', h('tbody', rows, rest.list.length ? h('tr', h('td.rv-kind.ok', fold([on ? '▾ ' : ar() ? '◂ ' : '▸ ', t(rows.length ? 'rv_rest' : 'rv_all_normal')], { class: 'link rv-fold' })),
+    const rest = points('rest'), on = more.has('rest'), fold = (text, attrs) => folder('rest', text, attrs);
+    return h('table.rv-t.rv-stops', h('tbody', rows, rest.list.length ? h('tr', h('td.rv-kind.ok', fold([arrow(on), t(rows.length ? 'rv_rest' : 'rv_all_normal')], { class: 'link rv-fold' })),
       h('td', h('div.muted', t('rv_rest_help')), on ? rest.list.map(stop) : null, fold(on ? t('rv_hide') : t('rv_show_items', { n: rest.list.length }))),
       h('td.rv-m', qr0(rest.amount))) : null));
   }
@@ -226,7 +230,7 @@ export async function renderReview(root, { preview }) {
   const foot = h('div.rv-foot');
   function drawFoot() {
     const sel = d.orders.filter((o) => picked.has(o.lpo.lpo_id));
-    foot.replaceChildren(h('span', sel.length ? t('rv_selected', { n: sel.length, total: money(sum(sel)) + ' QR' }) : t('rv_pick')),
+    foot.replaceChildren(h('span', sel.length ? t('rv_selected', { n: sel.length, of: d.orders.length, total: money(sum(sel)) + ' QR' }) : t('rv_pick')),
       h('button.btn', { type: 'button', disabled: !sel.length, onclick: (e) => many(sel, true, e.target) }, t('rv_sign_many')),
       h('button.btn.secondary', { type: 'button', disabled: !sel.length, onclick: (e) => many(sel, false, e.target) }, t('rv_ok_many')));
   }
@@ -242,9 +246,9 @@ export async function renderReview(root, { preview }) {
         t('rv_head', { n: d.orders.length, s: new Set(d.orders.map((o) => o.lpo.party_id)).size }), oldest > 0 ? ' ' + t('rv_oldest', { d: daysText(oldest) }) : '', h('br'),
         h('span.muted', t('rv_month_then', { v: txt0(then) + ' QR' }), pct === null ? '.' : t(pct > 0 ? 'rv_month_up' : pct < 0 ? 'rv_month_down' : 'rv_month_same', { p: Math.abs(pct), v: txt0(d.last_month) })))),
       h('h3', t('rv_stops')), stops(),
-      h('h3', t('rv_what')), itemsTable(),
-      h('h3', t('rv_whom')), suppliersTable(),
-      h('h3', t('rv_decide')), h('table.rv-t.rv-dec', h('tbody', d.orders.map(order))), foot,
+      section('items', 'rv_what', t('rv_n_items', { n: d.items.length }), itemsTable),
+      section('suppliers', 'rv_whom', t('rv_n_sup', { n: new Set(d.orders.map((o) => o.lpo.party_id)).size }), suppliersTable),
+      section('orders', 'rv_decide', t('rv_n_orders', { n: d.orders.length }), () => h('table.rv-t.rv-dec', h('tbody', d.orders.map(order)))), foot,
       h('details.rv-how', h('summary', t('rv_how')), h('p.muted', t('rv_help', { u: d.use_days, p: d.limits.price, d: d.limits.days, c: d.limits.cover }),
         d.accounts_start ? ' ' + t('rv_help_owed', { d: fmtDate(d.accounts_start) }) : ''))));
     drawFoot();
@@ -282,15 +286,20 @@ export async function renderReview(root, { preview }) {
       const qty = trackFilled(h('input.input.num', { type: 'number', min: 0, step: 'any', inputmode: 'decimal', value: x.qty, disabled: x.rejected, 'aria-label': t('qty') }));
       const no = h('input', { type: 'checkbox', checked: x.rejected });
       const note = trackFilled(h('input.input', { maxlength: 500, placeholder: t('rv_item_note'), 'aria-label': t('rv_item_note') }));
-      const total = h('b');
-      const show = () => { total.replaceChildren(no.checked ? t('rv_refused') : qr((Number(qty.value) || 0) * x.price)); qty.disabled = no.checked; };
+      const total = h('b'), best = x.flags.includes('cheaper') ? h('div.rv-best') : null;
+      const show = () => {
+        const save = best ? (x.price - x.best.price) * (Number(qty.value) || 0) : 0;
+        if (best) best.replaceChildren(h('b.warn', t('rv_k_cheaper') + ': '), h('b', h('bdi', partyName(x.best.party_id))), ' ', t('rv_best_at', { a: money(x.best.price), b: money(x.price) }),
+          h('div.muted', t('rv_best_date', { d: fmtDate(x.best.date) }), save > 0 ? ' · ' + t('rv_best_save', { v: money(save) + ' QR' }) : ''));
+        total.replaceChildren(no.checked ? t('rv_refused') : qr((Number(qty.value) || 0) * x.price)); qty.disabled = no.checked;
+      };
       qty.addEventListener('input', show);
       no.addEventListener('change', show);
       show();
       return { o, x, qty, no, note, el: h('div.rv-item',
         h('div', h('b', h('bdi', 'LPO ' + o.lpo.lpo_no)), ' · ', h('bdi', partyName(o.lpo.party_id)), marks(o, x)),
         h('div.rv-item-qty', h('label', t('qty'), qty), h('bdi', x.unit), h('span.muted', '× ', h('bdi.num', money(x.price))), total),
-        h('label.rv-refuse', no, ' ' + t('rv_refuse_item')), note) };
+        best, h('label.rv-refuse', no, ' ' + t('rv_refuse_item')), note) };
     }));
     let cid = '';
     const done = await dialog((close) => {
@@ -309,7 +318,10 @@ export async function renderReview(root, { preview }) {
         save.disabled = true;
         const body = JSON.stringify(changes);
         if (!cid || cid.body !== body) cid = { id: Date.now() + '-' + Math.random().toString(16).slice(2), body };      // the same one when a lost answer is sent again
-        try { await call('lpo.amend', { changes, client_id: cid.id }); close(true); } catch (e) {
+        try { await call('lpo.amend', { changes, client_id: cid.id });
+          changes.forEach((c) => { if (c.note && c.rejected === undefined && c.qty === undefined) picked.delete(c.lpo_id); });      // a question waits for its answer
+          close(true);
+        } catch (e) {
           toast(errText(e), 'err');
           save.disabled = false;
           if (e.code === 'lpo_changed' || e.code === 'lpo_not_submitted') close(true);

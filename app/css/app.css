@@ -564,7 +564,9 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .rv-stop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .rv-stop + .rv-stop { margin-top: 6px; }
 .rv-stops .muted + .rv-stop { margin-top: 6px; }
-.rv-act { flex: none; } .rv-fold { color: inherit; font-weight: inherit; }
+.rv-act { flex: none; } .rv-fold { color: inherit; font: inherit; }
+.rv h3.rv-sec { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); } .rv-sec small { font-weight: 400; margin-inline-start: 8px; }
+.rv-best { background: var(--warn-soft); border-radius: 8px; padding: 6px 10px; } .rv-best .warn { color: var(--warn); }
 .rv-off, .rv-off td { color: var(--muted); } .rv-off b, .rv-off bdi { text-decoration: line-through; }
 .rv-item { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .rv-item-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
