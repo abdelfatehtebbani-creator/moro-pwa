@@ -3,6 +3,8 @@
  * then they are printed in the company's LPO layout.
  *
  * Status: draft → submitted → approved | rejected (a rejected or draft LPO can be edited and sent again).
+ * A submitted LPO with a question from the manager is back with its writer (LpoReview.questions): it cannot be approved until
+ * the writer corrects it, answers and sends it again.
  * The number is proposed (the highest + 1) and may be changed, but must stay unique.
  * The terms printed at the bottom are one text in Settings (lpo_terms), one term per line.
  */
@@ -23,6 +25,12 @@ var Lpo = {
     return max ? max + 1 : Number(Settings.get('lpo_start', 320)) || 320;
   },
 
+  nextId: function () {
+    var n = 0;
+    Repo.column('LPOs', 'lpo_id').forEach(function (v) { n = Math.max(n, Number(String(v).slice(1)) || 0); });
+    return 'L' + Util.pad(n + 1, 5);
+  },
+
   list: function (session, p) {
     var all = Repo.all('LPOs');
     // the purchasing officer sees their own; whoever approves sees all; a reader only (the accountant) every one sent
@@ -30,7 +38,7 @@ var Lpo = {
     if (p && p.status) all = all.filter(function (l) { return l.status === p.status; });
     all.sort(function (a, b) { return (Number(b.lpo_no) || 0) - (Number(a.lpo_no) || 0); });
     all = all.slice(0, 500);
-    return { lpos: all, talk: LpoReview.talkOf(all), limits: LpoReview.limits(), next_no: Lpo.nextNo(), pending: Repo.all('LPOs').filter(function (l) { return l.status === 'submitted'; }).length };
+    return { lpos: all, talk: LpoReview.talkOf(all), limits: LpoReview.limits(), next_no: Lpo.nextNo(), pending: LpoReview.pending() };
   },
 
   /** Its writer sees an order; someone who only reads orders (no writing: the accountant) sees every order once sent. */
@@ -46,25 +54,32 @@ var Lpo = {
     var lines = Repo.all('LPOLines').filter(function (x) { return x.lpo_id === l.lpo_id; })
       .sort(function (a, b) { return Number(a.line) - Number(b.line); });
     var party = Repo.find('Parties', 'party_id', l.party_id) || {};
-    return { lpo: l, lines: lines, notes: LpoReview.notesBy()[l.lpo_id] || [], party_name: party.name || l.party_id };
+    var notes = LpoReview.notesBy()[l.lpo_id] || [];
+    return { lpo: l, lines: lines, notes: notes, questions: LpoReview.questions(l, notes), party_name: party.name || l.party_id };
   },
 
   /**
    * p: {lpo_id?, lpo_no, date, delivery_date, party_id, requisitioner, tender, non_tender_reason, pr_no, note,
-   *     lines: [{item_id, item_text, description, qty, unit, price}], submit}
+   *     lines: [{item_id, item_text, description, qty, unit, price, from}], submit}
+   * An LPO back with its writer (a question on it) is sent again with p.answer, from: the number each line had, and
+   * submitted_at, updated_at, last_note as the writer read them.
    */
   save: function (session, p) {
-    return withLock(function () {
-      var cur = p.lpo_id ? Repo.find('LPOs', 'lpo_id', p.lpo_id) : null;
+    var told = null;
+    var res = withLock(function () {
+      var back = false, cur = p.lpo_id ? Repo.find('LPOs', 'lpo_id', p.lpo_id) : null;
       if (p.lpo_id) {
         Util.require(cur, 'not_found');
         Util.require(cur.created_by === session.user_id || Perm.has(session, 'lpo.decide'), 'forbidden');
-        Util.require(cur.status === 'draft' || cur.status === 'rejected', 'lpo_locked');
+        var said = LpoReview.notesBy()[cur.lpo_id] || [], asked = LpoReview.questions(cur, said);
+        back = cur.status === 'submitted' && asked.length > 0;
+        Util.require(cur.status === 'draft' || cur.status === 'rejected' || (back && cur.created_by === session.user_id && p.submit === true), 'lpo_locked');
+        if (back) Util.require(LpoReview.same(cur, p) && String(p.last_note) === String(said[said.length - 1].note_id), 'lpo_changed');
       }
       var party = Repo.find('Parties', 'party_id', p.party_id);
       Util.require(party && party.kind === 'supplier', 'party_not_supplier');
       Util.require(Util.isDate(String(p.date || '')), 'date_invalid');
-      var no = Number(p.lpo_no) || Lpo.nextNo();
+      var no = back ? Number(cur.lpo_no) : Number(p.lpo_no) || Lpo.nextNo();
       Util.require(no > 0, 'lpo_no_invalid');
       var taken = Repo.all('LPOs').some(function (l) { return Number(l.lpo_no) === no && (!cur || l.lpo_id !== cur.lpo_id); });
       Util.require(!taken, 'lpo_no_taken', no);
@@ -89,21 +104,24 @@ var Lpo = {
       var id;
       if (cur) {
         id = cur.lpo_id;
+        // what the manager reads when it comes back: the changes and the answer (a rejected one sent again: no question left open)
+        if (back) told = LpoReview.sentBack(session, cur, asked, lines, p, party, now);
+        else if (p.submit && asked.length) LpoReview.write(id, session.user_id, now, 'resent-' + id, [{ kind: 'resent' }]);
         Repo.update('LPOs', 'lpo_id', id, row);
         var keep = Repo.all('LPOLines').filter(function (x) { return x.lpo_id !== id; });
         Repo.replaceAll('LPOLines', keep.concat(lines.map(function (x) { x.lpo_id = id; return x; })));
       } else {
-        var n = 0;
-        Repo.column('LPOs', 'lpo_id').forEach(function (v) { n = Math.max(n, Number(String(v).slice(1)) || 0); });
-        id = 'L' + Util.pad(n + 1, 5);
+        id = Lpo.nextId();
         row.lpo_id = id; row.created_by = session.user_id; row.created_at = now;
         Repo.append('LPOs', [row]);
         Repo.append('LPOLines', lines.map(function (x) { x.lpo_id = id; return x; }));
       }
       Audit.log(session.user_id, p.submit ? 'lpo_submit' : 'lpo_save', 'LPOs', id, cur, { lpo_no: no, total: total, lines: lines.length });
-      if (p.submit) Notify.lpoSubmitted(id, no, party.name, total, session);
+      if (p.submit && !back) Notify.lpoSubmitted(id, no, party.name, total, session);
       return { lpo_id: id, lpo_no: no, status: row.status, version: Version.bump() };
     });
+    if (told) LpoReview.tellBack(told, session);
+    return res;
   },
 
   /** The admin: approve or reject (with a reason) a submitted LPO. */
@@ -116,7 +134,10 @@ var Lpo = {
       if (p.submitted_at !== undefined) Util.require(LpoReview.same(l, p), 'lpo_changed');
       var ok = p.approve === true;
       if (!ok) Util.require(Util.clean(p.note), 'reason_required');
-      else Util.require(!LpoReview.allRejected(l.lpo_id), 'lpo_all_refused');
+      else {
+        Util.require(!LpoReview.questions(l, LpoReview.notesBy()[l.lpo_id]).length, 'lpo_question_open');
+        Util.require(!LpoReview.allRejected(l.lpo_id), 'lpo_all_refused');
+      }
       // sign: approved with «إعتماد» (the approver's signature prints), not «موافق»
       var res = Repo.update('LPOs', 'lpo_id', l.lpo_id, { status: ok ? 'approved' : 'rejected', decided_by: session.user_id,
         decided_at: Util.nowIso(), decision_note: Util.clean(p.note), signed: ok && p.sign === true, updated_at: Util.nowIso() });
@@ -127,15 +148,18 @@ var Lpo = {
     });
   },
 
-  /** A draft (or rejected) LPO is removed by its writer. */
+  /** A draft (or rejected) LPO is removed by its writer; also one back with a question on it (whoever asked is told). */
   remove: function (session, p) {
     return withLock(function () {
       var l = Repo.find('LPOs', 'lpo_id', p.lpo_id);
       Util.require(l, 'not_found');
       Util.require(l.created_by === session.user_id || Perm.has(session, 'lpo.decide'), 'forbidden');
-      Util.require(l.status === 'draft' || l.status === 'rejected', 'lpo_locked');
+      var asked = l.status === 'submitted' && l.created_by === session.user_id ? LpoReview.questions(l, LpoReview.notesBy()[l.lpo_id]) : [];
+      Util.require(l.status === 'draft' || l.status === 'rejected' || asked.length, 'lpo_locked');
       Repo.update('LPOs', 'lpo_id', l.lpo_id, { status: 'cancelled', updated_at: Util.nowIso() });
       Audit.log(session.user_id, 'lpo_cancel', 'LPOs', l.lpo_id, l, null);
+      if (asked.length) Push.toUsers(asked.map(function (q) { return q.user_id; }).filter(function (u, i, a) { return a.indexOf(u) === i; }), {
+        ar: { title: 'حُذف LPO ' + l.lpo_no, body: session.display_name + ' · بعد سؤالك عنه' }, en: { title: 'LPO ' + l.lpo_no + ' deleted', body: session.display_name + ' · after your question' }, page: 'lpo', badge: 0 });
       return { version: Version.bump() };
     });
   },
@@ -183,7 +207,7 @@ var Lpo = {
  */
 var Notify = {
   lpoSubmitted: function (id, no, supplier, total, session) {
-    var pending = Repo.all('LPOs').filter(function (l) { return l.status === 'submitted'; }).length;
+    var pending = LpoReview.pending();
     var body = supplier + ' · ' + Number(total).toFixed(2) + ' QR · ' + session.display_name;
     Push.toUsers(Push.usersWith('lpo.decide').filter(function (u) { return u !== session.user_id; }), {
       ar: { title: 'LPO ' + no + ' بانتظار اعتمادك', body: body }, en: { title: 'LPO ' + no + ' awaits your approval', body: body },
