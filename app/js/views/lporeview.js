@@ -28,6 +28,12 @@ const qr0 = (n) => h('bdi.num', txt0(n) + ' QR');
 // written but not sent yet, kept while the screen is drawn again: {lpo_id: text}
 const drafts = {};
 
+/** An item MORO does not have, as purchasing wrote it: the item box, then the description when it says something else. */
+export function writtenName(x) {
+  const a = String(x.item_text || '').trim(), b = String(x.description || '').trim();
+  return a && a.toLowerCase() !== b.toLowerCase() ? [h('bdi', a), ' · ', h('bdi', b)] : [h('bdi', b)];
+}
+
 /** A comment, or what the manager did to an item of the order (refused, quantity changed) with the reason given. */
 function noteWords(n) {
   if (!n.item) return h('bdi', n.note);
@@ -86,7 +92,7 @@ export async function renderReview(root, { preview }) {
     draw();
   }
 
-  const lineName = (x) => { const it = Data.items.get(x.item_id); return h('bdi', it ? Data.nameOf(it) : x.description); };
+  const lineName = (x) => { const it = Data.items.get(x.item_id); return it ? h('bdi', Data.nameOf(it)) : h('span', writtenName(x)); };
   const stockOf = (x) => fmtNum(Math.round(x.free * 100) / 100) + ' ' + (x.stock_unit || '');
   const kindsOf = (flags) => Object.keys(KINDS).filter((k) => KINDS[k].some((f) => flags.includes(f)));
   const link = (text, fn, attrs) => h('button.link', { type: 'button', ...attrs, onclick: fn }, text);
@@ -113,7 +119,7 @@ export async function renderReview(root, { preview }) {
     }));
     return { amount, list: [...by.values()].sort((a, b) => b.total - a.total) };
   }
-  const itemKey = (x) => x.item_id || '=' + x.description.trim().toLowerCase();
+  const itemKey = (x) => x.item_id || '=' + (x.item_text + '|' + x.description).trim().toLowerCase();
   const isAsked = (o, x) => o.notes.some((n) => n.item && !n.kind && n.line === x.line);
   /** What was already decided on a line: refused, another quantity, a question sent. */
   const marks = (o, x) => [x.rejected ? h('span.pill.low', t('rv_refused')) : x.asked_qty ? h('span.pill.soon', t('rv_changed', { a: fmtNum(x.asked_qty), b: fmtNum(x.qty) })) : null,

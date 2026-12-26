@@ -158,8 +158,8 @@ var LpoReview = {
     orders.forEach(function (o) {
       o.lines.forEach(function (x) {
         if (x.rejected) return;
-        var k = x.item_id || '=' + Util.key(x.description), g = by[k];
-        if (!g) { g = by[k] = { item_id: x.item_id, description: x.description, total: 0, lines: [], lpos: [] }; keys.push(k); }
+        var k = x.item_id || '=' + Util.key(LpoReview.nameOf(x)), g = by[k];
+        if (!g) { g = by[k] = { item_id: x.item_id, item_text: x.item_text, description: x.description, total: 0, lines: [], lpos: [] }; keys.push(k); }
         g.total = Util.round(g.total + x.total);
         g.lines.push(x);
         if (g.lpos.indexOf(String(o.lpo.lpo_no)) < 0) g.lpos.push(String(o.lpo.lpo_no));
@@ -169,7 +169,7 @@ var LpoReview = {
     return keys.map(function (k) {
       var g = by[k], x = g.lines[0];
       var same = g.lines.every(function (y) { return y.unit === x.unit; }), known = g.lines.every(function (y) { return y.base !== undefined; });
-      var r = { item_id: g.item_id, description: g.description, total: g.total, lpos: g.lpos,
+      var r = { item_id: g.item_id, item_text: g.item_text, description: g.description, total: g.total, lpos: g.lpos,
         qty: same ? sum(g.lines, 'qty') : known ? sum(g.lines, 'base') : '', unit: same ? x.unit : known ? x.stock_unit : '' };
       if (x.cover !== undefined) {
         r.cover = x.cover;
@@ -179,13 +179,19 @@ var LpoReview = {
     }).sort(function (a, b) { return b.total - a.total; });
   },
 
+  /** An item as written on the order; one MORO does not have: what was typed in the item box and the description. */
+  nameOf: function (x) {
+    var a = x.item_id ? '' : String(x.item_text || ''), b = String(x.description || '');
+    return a && Util.key(a) !== Util.key(b) ? a + ' · ' + b : b;
+  },
+
   /**
    * One line compared; prices are given per the line's own unit. flags: price (dearer than the last), cheaper (another supplier),
    * stock (lasts long already), idle (in stock and not used), twice (on another order), unlinked / first / unit (nothing to
    * compare with), urgent (nearly finished).
    */
   line: function (l, x, d) {
-    var r = { item_id: x.item_id || '', description: x.description, qty: Number(x.qty), unit: x.unit, price: Number(x.price), total: Number(x.total), flags: [] };
+    var r = { item_id: x.item_id || '', item_text: x.item_text || '', description: x.description, qty: Number(x.qty), unit: x.unit, price: Number(x.price), total: Number(x.total), flags: [] };
     var it = x.item_id ? Repo.find('Items', 'item_id', x.item_id) : null;
     if (!it) { r.flags.push('unlinked'); return r; }
     var others = (d.coming[it.item_id] || []).map(function (c) { return { lpo_no: c[0], approved: true }; })
@@ -355,7 +361,7 @@ var LpoReview = {
         var add = function (kind, over) {
           n++;
           mine.push(Object.assign({ note_id: 'LN' + Util.pad(n, 6), lpo_id: id, user_id: session.user_id, note: '', created_at: now, client_id: cid + '/' + n,
-            kind: kind, line: x.line, item: x.description, unit: x.unit }, over));
+            kind: kind, line: x.line, item: LpoReview.nameOf(x), unit: x.unit }, over));
         };
         if (was && !c.rejected) add('restore');
         if (c.qty !== Number(x.qty)) add('qty', { qty_was: Number(x.qty), qty_now: c.qty });
