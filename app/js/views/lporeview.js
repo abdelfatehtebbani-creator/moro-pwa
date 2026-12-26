@@ -82,6 +82,7 @@ export async function renderReview(root, { preview }) {
   if (!root.childNodes.length) root.replaceChildren(h('p.muted', '…'));
   let d;
   const open = new Set(), picked = new Set(), more = new Set(), held = new Set();
+  let one = '';      // the supplier whose items are shown (one at a time)
 
   async function load(first) {
     try { d = await call('lpo.review'); } catch (e) {
@@ -110,6 +111,14 @@ export async function renderReview(root, { preview }) {
   const section = (key, title, hint, body) => h('div', { 'data-fold': 'sec-' + key }, h('h3.rv-sec', folder('sec-' + key, [arrow(more.has('sec-' + key)), t(title)], { class: 'rv-fold' }), ' ', h('small.muted', hint)), more.has('sec-' + key) ? body() : null);
   const bar = (v, max) => h('div.rv-meter', h('i', { style: 'width:' + Math.max(2, (v / (max || 1)) * 100).toFixed(1) + '%' }));
 
+  /** The few words said about a line under a kind. */
+  const wordsOf = (kind, o, x) => (kind === 'twice' ? twiceWords(o, x)
+    : kind === 'price' ? t('rv_w_price', { a: money(x.price), b: money(x.last.price), v: money(x.extra) + ' QR' })
+    : kind === 'cheaper' ? t('rv_w_cheaper', { s: partyName(x.best.party_id), a: money(x.best.price), b: money(x.price) })
+    : kind === 'stock' ? (x.flags.includes('idle') ? t('rv_w_idle', { d: d.use_days, v: stockOf(x) }) : t('rv_w_stock', { d: daysText(x.cover) }))
+    : kind === 'newname' || kind === 'rest' ? t('rv_w_newname', { q: fmtNum(x.qty) + ' ' + x.unit, p: money(x.price), s: partyName(o.lpo.party_id) })
+    : t('rv_w_' + KINDS.nocmp.find((f) => x.flags.includes(f))));
+
   // ---------- what is worth a stop: one row per kind, the items under it with a few words each
   /** [[item, words]] of a kind ('rest': nothing to notice), the dearest first; an item said once though it is on several orders. */
   function points(kind) {
@@ -118,12 +127,7 @@ export async function renderReview(root, { preview }) {
     d.orders.forEach((o) => o.lines.forEach((x) => {
       if (kind === 'rest' ? x.flags.some((f) => f !== 'urgent' && f !== 'noprice') : !KINDS[kind].some((f) => x.flags.includes(f))) return;
       if (!x.rejected) amount += x.total;
-      const words = kind === 'twice' ? twiceWords(o, x)
-        : kind === 'price' ? t('rv_w_price', { a: money(x.price), b: money(x.last.price), v: money(x.extra) + ' QR' })
-        : kind === 'cheaper' ? t('rv_w_cheaper', { s: partyName(x.best.party_id), a: money(x.best.price), b: money(x.price) })
-        : kind === 'stock' ? (x.flags.includes('idle') ? t('rv_w_idle', { d: d.use_days, v: stockOf(x) }) : t('rv_w_stock', { d: daysText(x.cover) }))
-        : kind === 'newname' || kind === 'rest' ? t('rv_w_newname', { q: fmtNum(x.qty) + ' ' + x.unit, p: money(x.price), s: partyName(o.lpo.party_id) })
-        : t('rv_w_' + KINDS.nocmp.find((f) => x.flags.includes(f)));
+      const words = wordsOf(kind, o, x);
       const key = [itemKey(x), words, x.rejected, x.asked_qty || '', isAsked(o, x)].join('|');
       const g = by.get(key) || { o, x, words, total: 0 };
       g.total += x.total;
@@ -204,12 +208,32 @@ export async function renderReview(root, { preview }) {
       (rest, more1) => h('tr', h('td', { colspan: 2 }, link(t('rv_other_items', { n: rest.length }), more1)), h('td.rv-m', num0(total(rest))), h('td.rv-wide', bar(total(rest), max)), h('td', ''), h('td', '')))));
   }
 
+  /** Shows the items asked from a supplier, folding the one shown before; the supplier pressed stays where it was. */
+  function showSupplier(id, row) {
+    const was = row.getBoundingClientRect().top;
+    one = one === id ? '' : id;
+    draw();
+    const now = [...root.querySelectorAll('tr[data-sup]')].find((r) => r.dataset.sup === id);
+    if (now) { window.scrollBy(0, now.getBoundingClientRect().top - was); now.querySelector('button').focus({ preventScroll: true }); }
+  }
+  /** The items asked from a supplier on the waiting orders, the dearest first: what was noticed about each, and its decision. */
+  function supplierItems(id) {
+    const list = d.orders.filter((o) => o.lpo.party_id === id).flatMap((o) => o.lines.map((x) => ({ o, x }))).sort((a, b) => b.x.total - a.x.total);
+    return h('tr.rv-supitems', { 'data-sup': id }, h('td', { colspan: 4 }, list.map(({ o, x }) => h('div.rv-stop',
+      h('div', { class: 'rv-said' + (x.rejected ? ' rv-off' : '') }, lineName(x),
+        h('div.rv-det', h('span', t('rv_sup_line', { q: fmtNum(x.qty) + ' ' + x.unit, p: money(x.price), n: 'LPO ' + o.lpo.lpo_no })), marks(o, x),
+          x.rejected ? null : kindsOf(x.flags).map((k) => h('div.rv-hint', h('b', t('rv_k_' + k)), k === 'newname' ? null : [': ', h('bdi', wordsOf(k, o, x))])))),
+      h('b', { class: 'rv-amt' + (x.rejected ? ' rv-off' : '') }, h('bdi.num', money(x.total))), act(x)))));
+  }
+
   function suppliersTable() {
     const by = {};
     d.orders.forEach((o) => { by[o.lpo.party_id] = (by[o.lpo.party_id] || 0) + Number(o.lpo.total || 0); });
     const rows = Object.keys(by).map((id) => ({ id, total: by[id], owed: (d.suppliers[id] || {}).owed || 0 })).sort((a, b) => b.total - a.total);
     return h('table.rv-t', h('thead', h('tr', h('th', t('supplier')), h('th', t('rv_these')), h('th.rv-wide', ''), h('th', t('rv_owed_now')))),
-      h('tbody', top('suppliers', rows, (x) => h('tr', h('td', h('bdi', partyName(x.id))), h('td.rv-m', num0(x.total)), h('td.rv-wide', bar(x.total, rows[0].total)), h('td', num0(x.owed))),
+      h('tbody', top('suppliers', rows, (x) => [h('tr', { class: 'rv-sup' + (one === x.id ? ' rv-on' : ''), 'data-sup': x.id, onclick: (e) => showSupplier(x.id, e.currentTarget) },
+        h('td', h('button.link.rv-fold', { type: 'button', 'aria-expanded': String(one === x.id) }, arrow(one === x.id), h('bdi', partyName(x.id)))), h('td.rv-m', num0(x.total)), h('td.rv-wide', bar(x.total, rows[0].total)), h('td', num0(x.owed))),
+      one === x.id ? supplierItems(x.id) : null],
         (rest, more1) => h('tr', h('td', link(t('rv_other_sup', { n: rest.length }), more1)), h('td.rv-m', num0(total(rest))), h('td.rv-wide', bar(total(rest), rows[0].total)), h('td', num0(rest.reduce((s, x) => s + x.owed, 0)))))));
   }
 
@@ -422,11 +446,13 @@ export async function renderReview(root, { preview }) {
     if (!d || root.hidden || !(e.target instanceof Element) || e.target.closest('.dialog-back, .rv-act, .rv-foot, .toast')) return;
     const part = e.target.closest('[data-fold]'), here = part && root.contains(part) ? part.dataset.fold : '';
     const shut = [...root.querySelectorAll('[data-fold]')].map((x) => x.dataset.fold).filter((k) => k !== here && more.has(k));
-    if (!shut.length) return;
+    const leave = !!one && !e.target.closest('[data-sup]');
+    if (!shut.length && !leave) return;
     const top = here ? part.getBoundingClientRect().top : 0;
     setTimeout(() => {
       if (!root.isConnected) return;
       shut.forEach((k) => more.delete(k));
+      if (leave) one = '';
       draw();
       // what was pressed stays under the finger though a part above it closed
       const now = here && root.querySelector('[data-fold="' + here + '"]');
