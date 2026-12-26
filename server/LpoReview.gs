@@ -15,7 +15,7 @@
 var LPO_LIMITS = { price: [5, 0, 1000], days: [90, 1, 730], cover: [30, 1, 730] };   // [default, least, most]
 var LPO_ALL_REFUSED = 'رُفضت كل أصنافه – all its items were refused';
 var LPO_USE_DAYS = 30;      // the consumption is the average of these days
-var LPO_URGENT_DAYS = 3;    // a stock that ends within these days is urgent
+var LPO_URGENT_DAYS = 2;    // a stock that lasts less than these days is urgent
 
 var LpoReview = {
   limits: function () {
@@ -185,8 +185,8 @@ var LpoReview = {
     }).sort(function (a, b) { return b.total - a.total; });
   },
 
-  /** Is a flag worth a stop? Nearly finished, or no earlier price, is only told on the line. */
-  worth: function (flag) { return flag !== 'urgent' && flag !== 'noprice'; },
+  /** Is a flag worth a stop? That there is no earlier price is only told on the line. */
+  worth: function (flag) { return flag !== 'noprice'; },
 
   /** An item as written on the order; one MORO does not have: what was typed in the item box and the description. */
   nameOf: function (x) {
@@ -216,7 +216,7 @@ var LpoReview = {
       r.cover = Math.floor(free / daily);
       if (f) r.after = Math.floor((free + r.qty * f) / daily);
       if (free / daily > d.lim.cover) r.flags.push('stock');
-      if (free / daily <= LPO_URGENT_DAYS) r.flags.push('urgent');
+      if (free / daily < LPO_URGENT_DAYS) r.flags.push('urgent');
     } else if (free > 0) r.flags.push('idle');
 
     var by = d.paid[it.item_id];

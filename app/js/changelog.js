@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.461', date: '2026-12-26',
+    ar: { news: ['«مراجعة المنتظرة»: الصنف الذي يكفي رصيده أقل من يومين يظهر أولًا تحت «يستحق أن تتوقف عنده» بعنوان «مستعجل»، ولم يعد ضمن «الباقي طبيعي».'] },
+    en: { news: ['«Review waiting»: an item whose stock lasts less than two days comes first under «Worth a stop», as «Urgent», and is no longer among the normal ones.'] } },
   { v: '0.9.460', date: '2026-12-26',
     ar: { news: ['«مراجعة المنتظرة»: في «لمن سندفع» اضغط على المورد لترى الأصناف المطلوبة منه: الكمية والسعر والمبلغ ورقم الأمر، وما يستحق الانتباه، وزر «قرار».'] },
     en: { news: ['«Review waiting»: under «Whom we will pay», press a supplier to see the items asked from it: quantity, price, amount and LPO number, what is worth noticing, and the «Decide» button.'] } },

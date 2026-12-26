@@ -86,12 +86,22 @@ test('review: a purchase without a price is compared with nothing; the older one
 test('review: nothing to compare with, not used, nearly finished', () => {
   const { g, send, review } = env();
   g.seed('Movements', [receipt('P001', 'I0002', 10, 100, 5), issue('I0002', 30, 3), receipt('P001', 'I0004', 10, 100, 60)]);
-  g.seed('Balances', [{ item_id: 'I0002', qty: 2, unit: 'PC' }, { item_id: 'I0004', qty: 7, unit: 'PC' }]);
+  g.seed('Balances', [{ item_id: 'I0002', qty: 1.9, unit: 'PC' }, { item_id: 'I0004', qty: 7, unit: 'PC' }]);
   send([{ description: 'Gloves', qty: 1, unit: 'PC', price: 4 }, line('I0003', 1, 5), line('I0004', 1, 10), line('I0002', 1, 10), line('I0002', 1, 10, 'SACK')]);
   const o = review().orders[0];
   assert.deepEqual(o.lines.map((x) => x.flags), [['unlinked'], ['first'], ['idle'], ['urgent'], ['urgent', 'unit']]);
-  // urgent alone does not hold an order back
-  send([line('I0002', 1, 10)], { party_id: 'P002' });
+});
+
+test('review: a stock of under two days is worth a stop by itself, exactly two days is not', () => {
+  const { g, send, review } = env();
+  g.seed('Movements', [receipt('P001', 'I0002', 10, 100, 5), issue('I0002', 30, 3), receipt('P002', 'I0004', 10, 100, 5), issue('I0004', 30, 3)]);
+  g.seed('Balances', [{ item_id: 'I0002', qty: 1.9, unit: 'PC' }, { item_id: 'I0004', qty: 2, unit: 'PC' }]);
+  send([line('I0004', 1, 10)], { party_id: 'P002' });
+  const a = send([line('I0002', 1, 10)]);
+  const d = review();
+  assert.deepEqual(d.orders.map((o) => [o.lines[0].flags, o.attention, o.lines[0].cover]), [[['urgent'], true, 1], [[], false, 2]]);
+  assert.equal(d.orders[0].lpo.lpo_id, a.lpo_id);      // first in the list, though sent last
+  assert.equal(d.normal, 10);
 });
 
 test('review: the same item on another waiting order or on an approved one not received; what came in without naming the order counts', () => {
