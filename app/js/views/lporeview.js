@@ -38,9 +38,9 @@ export function writtenName(x) {
 /** A comment, or what was done to an order or an item of it: by the manager (refused, quantity changed) or by purchasing correcting it. */
 export function noteWords(n) {
   if (!n.item) return n.kind ? h('div', h('b', t('rv_n_' + n.kind)), n.note ? [' ', h('bdi', 'LPO ' + n.note)] : null) : h('bdi', n.note);
-  if (n.kind === 'moved') return h('div', h('b', t('rv_n_moved') + ' '), h('bdi', 'LPO ' + n.note), ': ', h('bdi', n.item));
-  if (n.kind === 'edited' || n.kind === 'supplier') return h('div', h('b', t('rv_n_' + n.kind) + ' '), h('bdi', n.item), ' ', t('rv_n_was') + ' ', h('bdi', n.note));
-  return h('div', n.kind ? h('b', t('rv_n_' + n.kind) + ' ') : null, h('bdi', n.item),
+  if (n.kind === 'moved') return h('div', h('b', t('rv_n_moved') + ' '), h('bdi', 'LPO ' + n.note), ': ', h('bdi.rv-nm', n.item));
+  if (n.kind === 'edited' || n.kind === 'supplier') return h('div', h('b', t('rv_n_' + n.kind) + ' '), h('bdi.rv-nm', n.item), ' ', t('rv_n_was') + ' ', h('bdi', n.note));
+  return h('div', n.kind ? h('b', t('rv_n_' + n.kind) + ' ') : null, h('bdi.rv-nm', n.item),
     n.kind === 'qty' || n.kind === 'price' ? ': ' + t('rv_n_fromto', { a: fmtNum(n.qty_was), b: fmtNum(n.qty_now) }) : n.kind === 'added' ? [': ', h('bdi', fmtNum(n.qty_now) + ' ' + n.unit)] : '', n.note ? [n.kind === 'qty' ? ' · ' : ': ', h('bdi', n.note)] : null);
 }
 
@@ -99,7 +99,7 @@ export async function renderReview(root, { preview }) {
     draw();
   }
 
-  const lineName = (x) => { const it = Data.items.get(x.item_id); return it ? h('bdi', Data.nameOf(it)) : h('span', writtenName(x)); };
+  const lineName = (x) => { const it = Data.items.get(x.item_id); return h('span.rv-nm', h('bdi', it ? Data.nameOf(it) : writtenName(x))); };
   const stockOf = (x) => fmtNum(Math.round(x.free * 100) / 100) + ' ' + (x.stock_unit || '');
   const kindsOf = (flags) => Object.keys(KINDS).filter((k) => KINDS[k].some((f) => flags.includes(f)));
   const link = (text, fn, attrs) => h('button.link', { type: 'button', ...attrs, onclick: fn }, text);
@@ -144,7 +144,7 @@ export async function renderReview(root, { preview }) {
     const okd = [...new Set((x.others || []).filter((o) => o.approved).map((o) => o.lpo_no))];
     return [wait.length > 1 ? t('rv_w_twice', { n: 'LPO ' + wait.join(', ') }) : '', okd.length ? t('rv_w_twice_ok', { n: 'LPO ' + okd.join(', ') }) : ''].filter(Boolean).join(' · ');
   }
-  const stop = (g) => h('div.rv-stop', h('div', { class: g.x.rejected ? 'rv-off' : '' }, h('b', lineName(g.x)), ': ', h('bdi', g.words), marks(g.o, g.x)), act(g.x));
+  const stop = (g) => h('div.rv-stop', h('div', { class: 'rv-said' + (g.x.rejected ? ' rv-off' : '') }, lineName(g.x), h('span.rv-det', h('bdi', g.words), marks(g.o, g.x))), act(g.x));
   function stops() {
     const rows = Object.keys(KINDS).map((k) => [k, points(k)]).filter(([, p]) => p.list.length).map(([k, p]) => {
       const all = more.has(k) || p.list.length <= 3;
