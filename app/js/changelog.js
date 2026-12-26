@@ -2,7 +2,7 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
-  { v: '0.9.444', date: '2026-12-26',
+  { v: '0.9.445', date: '2026-12-26',
     ar: { news: ['أوامر الشراء LPO: شاشة «مراجعة المنتظرة» لمن يعتمد. تقارن كل مادة بآخر سعر شراء وبأرخص مورد آخر، وتبيّن كم يومًا يكفي الرصيد، وتضع ما يحتاج انتباهك أولًا. ما بلا ملاحظات يُعتمد دفعة واحدة بزر «إعتماد المحدد» أو «موافق على المحدد».', 'يمكن للمدير وم.المشتريات تبادل التعليقات على الأمر وهو بانتظار الاعتماد، ويصل إشعار بكل تعليق.'],
       admin: 'حدود التنبيه (زيادة السعر 5%، وأسعار 90 يومًا، ورصيد يكفي 30 يومًا) تتغير من «إعدادات LPO».' },
     en: { news: ['LPO: a «Review waiting» screen for whoever approves. It compares each item with the last price paid and the cheapest other supplier, shows how long the stock lasts, and puts what needs attention first. LPOs with nothing to notice are approved together.', 'The manager and purchasing can exchange comments on an LPO while it waits; each comment sends a notification.'],

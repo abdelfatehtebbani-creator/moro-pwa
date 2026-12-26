@@ -1,7 +1,7 @@
 // Arabic / English texts. Server error codes are translated here (err.<code>).
 const DICT = {
   ar: {
-    // the LPOs awaiting approval, compared and approved together (0.9.444)
+    // the LPOs awaiting approval, compared and approved together (0.9.445)
     rv_tab: 'مراجعة المنتظرة', rv_none: 'لا توجد أوامر شراء بانتظار الاعتماد', rv_waiting: 'في الانتظار', rv_oldest: 'أقدمها منذ {d}', rv_today: 'كلها من اليوم', rv_total: 'إجمالي المبلغ', rv_attention: 'تحتاج انتباهك', rv_clean: 'بلا ملاحظات',
     rv_f_price: 'السعر أعلى من آخر شراء {p}%', rv_f_cheaper: 'مورد آخر أرخص', rv_f_stock: 'الرصيد يكفي {d}', rv_f_idle: 'مادة لم تُستهلك منذ {d} يومًا ولها رصيد', rv_f_twice: 'المادة في أمر آخر', rv_f_unlinked: 'سطر غير مربوط بمادة', rv_f_first: 'مادة تُشترى لأول مرة', rv_f_unit: 'وحدة لا يمكن مقارنتها', rv_f_urgent: 'مستعجل: مادة تنفد خلال {d} أيام', rv_f_ok: 'السعر والكمية طبيعيان',
     rv_talk_asked: 'بانتظار رد م.المشتريات', rv_talk_answered: 'وصل رد', rv_item: 'المادة', rv_price: 'السعر', rv_last: 'آخر سعر شراء', rv_best: 'أرخص مورد آخر', rv_cover: 'الرصيد يكفي', rv_after: 'بعد الشراء', rv_no_use: 'لا استهلاك', rv_no_best: 'لا يوجد',
