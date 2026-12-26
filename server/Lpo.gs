@@ -272,8 +272,8 @@ Lpo.openForReceipt = function () {
     got[k] = (got[k] || 0) + (Number(m.qty) || 0);
   });
   var lines = Repo.groupBy('LPOLines', 'lpo_id');
-  // an LPO whose rest the storekeeper closed (an item refused, or not coming) is not offered any more
-  return Repo.all('LPOs').filter(function (l) { return l.status === 'approved' && !l.closed_at; }).map(function (l) {
+  // an LPO whose rest the storekeeper closed (an item refused, or not coming), or that purchasing ended by hand, is not offered any more
+  return Repo.all('LPOs').filter(function (l) { return l.status === 'approved' && !l.closed_at && !LpoTrack.ended(l); }).map(function (l) {
     var open = false;
     var ls = (lines[l.lpo_id] || []).map(function (x) {
       if (!x.item_id) { open = true; return null; }

@@ -605,6 +605,9 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 .rv-note small { color: var(--muted); display: block; }
 .rv-write { display: flex; gap: 8px; }
 .rv-write .input { flex: 1; min-width: 0; }
+.lt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; } .lt-top .input { flex: 1; min-width: 200px; max-width: 340px; }
+.lt-sub { display: block; } .lt .rv-t td { vertical-align: top; } .lt .rv-foot { position: sticky; bottom: 0; z-index: 3; background: var(--surface); border-top: 1px solid var(--line); padding: 10px 0; margin-top: 0; } .lt .rv-foot[hidden] { display: none; }
+.lt-facts { display: grid; gap: 2px; font-size: 13.5px; padding-top: 6px; } .lt-lines { width: 100%; } .lt-ok { color: var(--ok); font-weight: 700; } .lt .rv-off small bdi { text-decoration: none; }
 .rv-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
 @media (max-width: 700px) {
   .card.rv { padding: 16px 12px; }
@@ -616,6 +619,8 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
   .rv-detail > td { padding: 4px 8px 12px; }
   .rv-foot > span { flex-basis: 100%; } .rv-foot .btn { flex: 1; padding-inline: 8px; }
   .rv-limits { grid-template-columns: 1fr; }
+  .lt .rv-foot { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); } .lt .lt-top .input { max-width: none; flex-basis: 100%; } .lt .rv-no .lt-sub { white-space: nowrap; }
+  .lt-lines tr { grid-template-columns: 1.3fr 1fr 1fr !important; }
   /* the lines of an opened order: the name, then its figures two by two */
   .rv-lines table, .rv-lines tbody { display: block; }
   .rv-lines thead { display: none; }
