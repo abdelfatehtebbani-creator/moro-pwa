@@ -66,6 +66,23 @@ test('review: a rise of exactly the limit is not flagged; the limits are changed
   assert.deepEqual(review().orders[0].flags, ['stock', 'price']);
 });
 
+test('review: a purchase without a price is compared with nothing; the older one with a price is', () => {
+  const { g, send, review } = env();
+  const none = (party_id, item_id, back, v) => receipt(party_id, item_id, 10, 0, back, { price: v, amount: v, final_amount: v });
+  g.seed('Movements', [receipt('P001', 'I0002', 10, 100, 9), none('P002', 'I0002', 3, ''), none('P002', 'I0002', 2, 0), none('P001', 'I0003', 4, ''), none('P001', 'I0003', 3, 0),
+    issue('I0002', 30, 3), issue('I0003', 30, 3)]);
+  g.seed('Balances', [{ item_id: 'I0002', qty: 5, unit: 'PC' }, { item_id: 'I0003', qty: 5, unit: 'PC' }]);
+  send([line('I0002', 5, 10), line('I0003', 2, 7), line('I0002', 1, 0)]);
+  const d = review(), [a, b, c] = d.orders[0].lines;
+  assert.deepEqual([a.last.price, a.last.party_id, a.best, a.flags.includes('cheaper')], [10, 'P001', undefined, false]);
+  // bought before, never with a price: said on the line, not something to stop at
+  assert.deepEqual([b.flags.includes('noprice'), b.flags.includes('first'), b.last], [true, false, undefined]);
+  assert.equal(d.orders[0].attention, false);
+  assert.equal(d.normal, 64);
+  // the order's own line without a price
+  assert.deepEqual([c.last.price, c.pct, c.extra], [10, undefined, undefined]);
+});
+
 test('review: nothing to compare with, not used, nearly finished', () => {
   const { g, send, review } = env();
   g.seed('Movements', [receipt('P001', 'I0002', 10, 100, 5), issue('I0002', 30, 3), receipt('P001', 'I0004', 10, 100, 60)]);

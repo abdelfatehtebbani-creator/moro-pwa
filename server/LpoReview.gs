@@ -64,7 +64,7 @@ var LpoReview = {
 
     // one pass over the movements: the last price paid to each supplier per item (per stock unit, net of discounts),
     // what was used, what came in against each approved order, and each supplier's purchases of the month
-    var paid = {}, used = {}, named = {}, loose = {};
+    var paid = {}, bought = {}, used = {}, named = {}, loose = {};
     var pass = function (m) {
       if (m.status === 'deleted' || m.status === 'cancelled') return;
       var dt = String(m.date).slice(0, 10), q = Number(m.qty) || 0;
@@ -75,7 +75,9 @@ var LpoReview = {
         if (q <= 0) return;
         if (m.lpo_no) { var k = String(m.lpo_no) + '|' + m.item_id; named[k] = (named[k] || 0) + q; }
         else { var k2 = m.party_id + '|' + m.item_id; (loose[k2] = loose[k2] || []).push([dt, q]); }
-        if (!wanted[m.item_id] || !(money > 0)) return;
+        if (!wanted[m.item_id]) return;
+        bought[m.item_id] = true;
+        if (!(money > 0)) return;      // received without a price: never compared with
         var by = paid[m.item_id] = paid[m.item_id] || {}, key = dt + '|' + String(m.movement_id);
         if (!by[m.party_id] || key > by[m.party_id].key) by[m.party_id] = { key: key, date: dt, price: money / q };
       } else if (m.kind === 'SUPPLIER_RETURN') {
@@ -122,7 +124,7 @@ var LpoReview = {
     out.orders = waiting.map(function (l) {
       var flags = {};
       var lines = (linesOf[l.lpo_id] || []).slice().sort(function (a, b) { return Number(a.line) - Number(b.line); }).map(function (x) {
-        var r = LpoReview.line(l, x, { lim: lim, since: since, paid: paid, used: used, coming: coming, asked: asked, reserved: reserved, expired: expired });
+        var r = LpoReview.line(l, x, { lim: lim, since: since, paid: paid, bought: bought, used: used, coming: coming, asked: asked, reserved: reserved, expired: expired });
         r.line = Number(x.line);
         r.rejected = x.rejected === true;
         // the quantity purchasing asked for, when the manager changed it since the order was sent
@@ -143,9 +145,9 @@ var LpoReview = {
     out.last_month = Util.round(months[lastMonth] || 0);
     out.items = LpoReview.items(out.orders);
     out.orders.forEach(function (o) {
-      o.lines.forEach(function (x) { if (!x.rejected && !x.flags.some(function (k) { return k !== 'urgent'; })) out.normal = Util.round(out.normal + x.total); });
+      o.lines.forEach(function (x) { if (!x.rejected && !x.flags.some(LpoReview.worth)) out.normal = Util.round(out.normal + x.total); });
     });
-    var warn = function (o) { return o.talk || o.lines.every(function (x) { return x.rejected; }) || o.flags.some(function (k) { return k !== 'urgent'; }) ? 0 : 1; };
+    var warn = function (o) { return o.talk || o.lines.every(function (x) { return x.rejected; }) || o.flags.some(LpoReview.worth) ? 0 : 1; };
     out.orders.forEach(function (o) { o.attention = warn(o) === 0; });
     out.orders.sort(function (a, b) {
       return warn(a) - warn(b) || String(a.lpo.submitted_at).localeCompare(String(b.lpo.submitted_at)) || Number(a.lpo.lpo_no) - Number(b.lpo.lpo_no);
@@ -183,6 +185,9 @@ var LpoReview = {
     }).sort(function (a, b) { return b.total - a.total; });
   },
 
+  /** Is a flag worth a stop? Nearly finished, or no earlier price, is only told on the line. */
+  worth: function (flag) { return flag !== 'urgent' && flag !== 'noprice'; },
+
   /** An item as written on the order; one MORO does not have: what was typed in the item box and the description. */
   nameOf: function (x) {
     var a = x.item_id ? '' : String(x.item_text || ''), b = String(x.description || '');
@@ -192,7 +197,7 @@ var LpoReview = {
   /**
    * One line compared; prices are given per the line's own unit. flags: price (dearer than the last), cheaper (another supplier),
    * stock (lasts long already), idle (in stock and not used), twice (on another order), unlinked / first / unit (nothing to
-   * compare with), urgent (nearly finished).
+   * compare with), noprice (bought before, never with a price), urgent (nearly finished).
    */
   line: function (l, x, d) {
     var r = { item_id: x.item_id || '', item_text: x.item_text || '', description: x.description, qty: Number(x.qty), unit: x.unit, price: Number(x.price), total: Number(x.total), flags: [] };
@@ -215,7 +220,7 @@ var LpoReview = {
     } else if (free > 0) r.flags.push('idle');
 
     var by = d.paid[it.item_id];
-    if (!by) { r.flags.push('first'); return r; }
+    if (!by) { r.flags.push(d.bought[it.item_id] ? 'noprice' : 'first'); return r; }
     if (!f) { r.flags.push('unit'); return r; }
     var last = null, best = null;
     Object.keys(by).forEach(function (id) {
@@ -225,6 +230,7 @@ var LpoReview = {
     });
     var per = function (p) { return { party_id: p.party_id, date: p.date, price: Math.round(p.price * f * 100) / 100 }; };
     r.last = per(last);
+    if (!(r.price > 0)) return r;      // the order's own line has no price: nothing to compare
     var was = last.price * f;
     r.pct = Math.round((r.price / was - 1) * 1000) / 10;
     r.extra = Math.round((r.price - was) * r.qty * 100) / 100;

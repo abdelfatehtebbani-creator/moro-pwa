@@ -53,6 +53,9 @@ test('catalogue: last purchase price per item unit from the latest receipt', () 
   const box = link('link.catalog', {}).data.items.find((i) => i.item_id === 'I0002');
   assert.equal(box.last_purchase_price, 10);
   assert.equal(box.last_purchase_date, '2026-10-05');
+  // a later receipt without a price is passed over
+  assert.equal(rec('2026-10-06', 5, 0, 'BOX', 0).ok, true);
+  assert.equal(link('link.catalog', {}).data.items.find((i) => i.item_id === 'I0002').last_purchase_price, 10);
 });
 
 test('shop order: reserved at once, shortage for the rest, each storekeeper sees only their store, hand to distribution', () => {

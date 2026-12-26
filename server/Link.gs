@@ -50,7 +50,7 @@ var Link = {
       if (lastKey[m.item_id] && k <= lastKey[m.item_id]) return;
       var qty = Math.abs(Number(m.qty)) || 0, amount = Util.num(m.amount), price = Util.num(m.price);
       var unitPrice = amount !== null && qty > 0 ? Util.round(amount / qty) : price;
-      if (unitPrice === null) return;
+      if (!(unitPrice > 0)) return;      // received without a price
       lastKey[m.item_id] = k;
       lastBuy[m.item_id] = { price: Math.round(unitPrice * 100) / 100, date: String(m.date) };
     });

@@ -126,19 +126,20 @@ export async function render(root) {
       out.push(card(t('an_stock_value'), donut({ fmt: qr, center: t('an_today'), emptyText: t('an_empty'),
         parts: stores.map((s) => ({ label: t('store_' + s), value: val[s], color: STORE_COLOR[s] })) }), t('an_note_last_price')));
 
-      // 4. price of one item over time (net price per stock unit of each receipt)
-      const bought = [...new Set(movs.filter((m) => m.kind === 'RECEIPT').map((m) => m.item_id))]
+      // 4. price of one item over time (net price per stock unit of each receipt that has a price)
+      const priced = (m) => m.kind === 'RECEIPT' && Number(m.final_amount !== '' && m.final_amount !== undefined ? m.final_amount : m.amount) > 0;
+      const bought = [...new Set(movs.filter(priced).map((m) => m.item_id))]
         .map((id) => Data.items.get(id)).filter((i) => i && inStore(i.item_id)).sort((a, b) => a.name.localeCompare(b.name));
       // first shown: the item received most often in the period
       if (!state.item || !bought.some((i) => i.item_id === state.item)) {
         const times = new Map();
-        movs.forEach((m) => { if (m.kind === 'RECEIPT' && m.date >= p.from && m.date <= p.to && inStore(m.item_id)) times.set(m.item_id, (times.get(m.item_id) || 0) + 1); });
+        movs.forEach((m) => { if (priced(m) && m.date >= p.from && m.date <= p.to && inStore(m.item_id)) times.set(m.item_id, (times.get(m.item_id) || 0) + 1); });
         state.item = [...times].sort((a, b) => b[1] - a[1]).map(([id]) => id)[0] || (bought[0] ? bought[0].item_id : '');
       }
       const pick = h('select.input#an-item', bought.map((i) => h('option', { value: i.item_id, selected: i.item_id === state.item }, i.name)));
       pick.addEventListener('change', () => { state.item = pick.value; draw(); });
       const it = Data.items.get(state.item);
-      const pts = movs.filter((m) => m.kind === 'RECEIPT' && m.item_id === state.item && m.date >= p.from && m.date <= p.to && Number(m.qty) > 0)
+      const pts = movs.filter((m) => priced(m) && m.item_id === state.item && m.date >= p.from && m.date <= p.to && Number(m.qty) > 0)
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
         .map((m) => ({ label: fmtDate(m.date).slice(0, 6), value: (Number(m.final_amount !== '' && m.final_amount !== undefined ? m.final_amount : m.amount) || 0) / Number(m.qty) }))
         .filter((x) => x.value > 0);

@@ -35,11 +35,11 @@ function markSeen() {
   window.dispatchEvent(new CustomEvent('moro:badge'));
 }
 
-/** Receipts (not returns) grouped for the history panels. */
+/** Receipts (not returns) for the history panels; one without a price is not compared with. */
 async function receipts() {
   try {
     const { list } = await MovStore.all();
-    return list.filter((m) => m.kind === 'RECEIPT' && m.status !== 'deleted' && m.status !== 'cancelled' && m.price !== '' && m.price !== undefined)
+    return list.filter((m) => m.kind === 'RECEIPT' && m.status !== 'deleted' && m.status !== 'cancelled' && Number(m.price) > 0)
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   } catch { return []; }
 }

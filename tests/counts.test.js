@@ -104,3 +104,11 @@ test('a date cell Sheets turned into a Date reads back as the date text', () => 
   const r = b.rows.find((x) => x[b.columns.indexOf('item_id')] === 'I0001');
   assert.equal(r[b.columns.indexOf('last_expiry')], '2027-06-02');
 });
+
+test('a count values its differences by the last purchase that has a price', () => {
+  const { g, tok } = env();
+  g.seed('Movements', [[20, 1, 8], [21, 2, ''], [22, 3, 0]].map(([d, n, v]) => ({ movement_id: 'M00001' + n, date: '2026-09-' + d, kind: 'RECEIPT', party_id: 'P001', item_id: 'I0003',
+    qty: 4, unit: 'L', price: v, per: 'L', amount: v === '' ? '' : v * 4, final_amount: v === '' ? '' : v * 4, status: 'active', created_at: '2026-09-' + d + 'T10:00:00' })));
+  const id = g.api('counts.open', { store: 'CHILLED', date: '2026-09-30', period: 'monthly' }, tok.admin).data.count.count_id;
+  assert.equal(g.api('counts.get', { count_id: id }, tok.admin).data.lines.find((l) => l.item_id === 'I0003').price, 8);
+});
