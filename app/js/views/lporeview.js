@@ -315,11 +315,27 @@ export async function renderReview(root, { preview }) {
 
   /** One item, on every waiting order that has it: another quantity, refused (or taken back), a word to the writer. */
   async function decideItem(it) {
-    const key = itemKey(it);
+    const key = itemKey(it), save = h('button.btn', { type: 'button' });
+    // the question proposed about a cheaper supplier, unless one was asked already; plain text (no direction marks) to be changed
+    const askFor = (o, x) => (x.flags.includes('cheaper') && !x.rejected && !o.notes.some((n) => n.item && !n.kind && n.line === x.line)
+      ? t('rv_ask_cheaper', { s: partyName(x.best.party_id) }).replace(/[\u2066-\u2069]/g, '') : '');
+    const decided = (r) => r.no.checked !== r.x.rejected || (!r.no.checked && Number(r.qty.value) !== r.x.qty);
+    // refusing the item or changing a quantity, on any of its orders, takes the proposed questions out: they are not sent unmeant
+    const settle = () => {
+      const some = rows.some(decided);
+      rows.forEach((r) => {
+        if (!r.ask) return;
+        if (some && r.note.value === r.ask) { r.note.value = ''; r.out = true; } else if (!some && r.out && !r.note.value) { r.note.value = r.ask; r.out = false; }
+        r.note.classList.toggle('filled', !!r.note.value);
+      });
+      rows.forEach((r) => r.show());
+      save.textContent = t(!some && rows.some((r) => r.note.value.trim()) ? 'rv_send_question' : 'save');
+    };
     const rows = d.orders.flatMap((o) => o.lines.filter((x) => itemKey(x) === key).map((x) => {
       const qty = trackFilled(h('input.input.num', { type: 'number', min: 0, step: 'any', inputmode: 'decimal', value: x.qty, disabled: x.rejected, 'aria-label': t('qty') }));
       const no = h('input', { type: 'checkbox', checked: x.rejected });
-      const note = trackFilled(h('input.input', { maxlength: 500, placeholder: t('rv_item_note'), 'aria-label': t('rv_item_note') }));
+      const ask = askFor(o, x);
+      const note = trackFilled(h('input.input', { maxlength: 500, value: ask, placeholder: t('rv_item_note'), 'aria-label': t('rv_item_note') }));
       // a comment alone is a question: the whole order goes back with it, or this item only
       const rest = o.lines.some((y) => !y.rejected && y.line !== x.line);
       const way = (v, on) => h('label', h('input', { type: 'radio', name: 'way-' + o.lpo.lpo_id + '-' + x.line, value: v, checked: on }), h('span', h('b', t('rv_way_' + v)), ' ', h('small.muted', t('rv_way_' + v + '_help'))));
@@ -332,18 +348,17 @@ export async function renderReview(root, { preview }) {
         total.replaceChildren(no.checked ? t('rv_refused') : qr((Number(qty.value) || 0) * x.price)); qty.disabled = no.checked;
         ways.hidden = !note.value.trim() || no.checked !== x.rejected || (!no.checked && Number(qty.value) !== x.qty);
       };
-      qty.addEventListener('input', show);
-      no.addEventListener('change', show);
-      note.addEventListener('input', show);
-      show();
-      return { o, x, qty, no, note, pass: () => { const c = ways.querySelector('input:checked'); return !ways.hidden && !!c && c.value === 'pass'; }, el: h('div.rv-item',
+      qty.addEventListener('input', settle);
+      no.addEventListener('change', settle);
+      note.addEventListener('input', settle);
+      return { o, x, qty, no, note, ask, show, pass: () => { const c = ways.querySelector('input:checked'); return !ways.hidden && !!c && c.value === 'pass'; }, el: h('div.rv-item',
         h('div', h('b', h('bdi', 'LPO ' + o.lpo.lpo_no)), ' · ', h('bdi', partyName(o.lpo.party_id)), marks(o, x)),
         h('div.rv-item-qty', h('label', t('qty'), qty), h('bdi', x.unit), h('span.muted', '× ', h('bdi.num', money(x.price))), total),
         best, h('label.rv-refuse', no, ' ' + t('rv_refuse_item')), note, ways) };
     }));
+    settle();
     let cid = '';
     const done = await dialog((close) => {
-      const save = h('button.btn', { type: 'button' }, t('save'));
       save.addEventListener('click', async () => {
         const changes = [];
         for (const r of rows) {
