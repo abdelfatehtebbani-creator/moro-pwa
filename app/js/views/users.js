@@ -137,7 +137,7 @@ export async function render(root) {
   // the company's vehicles: chosen when a trip is prepared (the driver's last one first)
   function vehiclesBox() {
     const tb = h('tbody');
-    const plate = trackFilled(h('input.input#v-plate', { dir: 'ltr', placeholder: '931287' }));
+    const plate = trackFilled(h('input.input#v-plate', { dir: 'ltr', placeholder: '900101' }));
     const model = trackFilled(h('input.input#v-model', { dir: 'ltr', placeholder: 'HYUNDAI I-10' }));
     const send = async (p) => { try { await call('vehicles.save', p); toast(t('saved'), 'ok'); await Data.refresh(); draw(); } catch (e) { toast(errText(e), 'err'); } };
     const draw = () => tb.replaceChildren(...Data.vehicles.slice().sort((a, b) => a.plate.localeCompare(b.plate, undefined, { numeric: true })).map((v) => {

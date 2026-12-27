@@ -27,7 +27,7 @@ function env() {
     g.api('users.save', { username, display_name: username, role, pin: '5678' }, admin);
     const tok = g.api('auth.login', { username, pin: '5678' }).data.token;
     if (shop) g.api('orders.shift', { shop }, tok);
-    if (role === 'driver') g.api('fleet.add', { client_id: 'shift-' + username, kind: 'start', plate: '931287' }, tok);
+    if (role === 'driver') g.api('fleet.add', { client_id: 'shift-' + username, kind: 'start', plate: '900101' }, tok);
     return tok;
   };
   const salwa = user('salwa1', 'cashier', 'P001');
