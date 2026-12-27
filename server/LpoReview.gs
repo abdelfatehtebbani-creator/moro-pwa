@@ -138,9 +138,7 @@ var LpoReview = {
       return { lpo: l, lines: lines, flags: Object.keys(flags), notes: talk, questions: open,
         // with purchasing until the question is answered, or back from it: what was asked, answered and changed the last time
         talk: open.length ? 'asked' : last && (last.user_id === l.created_by || LpoReview.lastRound(l, talk).length) ? 'answered' : '',
-        round: open.length ? [] : LpoReview.lastRound(l, talk),
-        // what its writer changed since it was sent, without being asked
-        edited: open.length ? [] : talk.filter(function (n) { return n.late && String(n.created_at) >= String(l.submitted_at); }) };
+        round: open.length ? [] : LpoReview.lastRound(l, talk) };
     });
     // all the orders together: what came in from every supplier this month and the one before, the items, and what is normal
     out.month = Util.round(months[month] || 0);
@@ -149,7 +147,7 @@ var LpoReview = {
     out.orders.forEach(function (o) {
       o.lines.forEach(function (x) { if (!x.rejected && !x.flags.some(LpoReview.worth)) out.normal = Util.round(out.normal + x.total); });
     });
-    var warn = function (o) { return o.talk || o.edited.length || o.lines.every(function (x) { return x.rejected; }) || o.flags.some(LpoReview.worth) ? 0 : 1; };
+    var warn = function (o) { return o.talk || o.lines.every(function (x) { return x.rejected; }) || o.flags.some(LpoReview.worth) ? 0 : 1; };
     out.orders.forEach(function (o) { o.attention = warn(o) === 0; });
     out.orders.sort(function (a, b) {
       return warn(a) - warn(b) || String(a.lpo.submitted_at).localeCompare(String(b.lpo.submitted_at)) || Number(a.lpo.lpo_no) - Number(b.lpo.lpo_no);
@@ -250,11 +248,11 @@ var LpoReview = {
   notesBy: function () {
     var by = Repo.groupBy('LpoNotes', 'lpo_id'), out = {};
     Object.keys(by).forEach(function (id) {
-      out[id] = by[id].slice().sort(function (a, b) { return String(a.note_id).localeCompare(String(b.note_id)); })
+      // ('edit-': written by 0.9.463 when a writer changed a waiting order; not shown any more)
+      out[id] = by[id].filter(function (n) { return String(n.client_id).indexOf('edit-') !== 0; }).sort(function (a, b) { return String(a.note_id).localeCompare(String(b.note_id)); })
         .map(function (n) { 
           var r = { note_id: n.note_id, user_id: n.user_id, note: n.note, created_at: n.created_at };
           if (n.kind) r.kind = n.kind;
-          if (String(n.client_id).indexOf('edit-') === 0) r.late = true;      // changed by its writer while it waited
           if (n.item) { r.kind = n.kind || ''; r.line = n.line; r.item = n.item; r.qty_was = n.qty_was; r.qty_now = n.qty_now; r.unit = n.unit; }
           return r;
         });
@@ -383,30 +381,52 @@ var LpoReview = {
   },
 
   /**
-   * The writer changes an order that waits for the decision. A line keeps its number, so that what the manager wrote about it
-   * stays with it; a new one takes a number never used on the order. Refused items stay as they are. Returns how many changes
-   * were written (0: nothing differs, nothing is saved). row: the order's new head. Called inside the lock of Lpo.save.
+   * The lines of a waiting order the manager decided on since it was sent: refused, or given another quantity. Its writer
+   * cannot change them (nobody would tell the manager).
    */
-  lateEdit: function (session, cur, row, lines, p, party) {
-    var id = cur.lpo_id, old = Repo.groupBy('LPOLines', 'lpo_id')[id] || [], refused = old.filter(function (x) { return x.rejected === true; });
+  lockedLines: function (l) {
+    if (l.status !== 'submitted') return [];
+    var was = {};
+    (LpoReview.notesBy()[l.lpo_id] || []).forEach(function (n) {
+      if (n.kind === 'qty' && n.user_id !== l.created_by && String(n.created_at) >= String(l.submitted_at) && was[n.line] === undefined) was[n.line] = Number(n.qty_was);
+    });
+    return (Repo.groupBy('LPOLines', 'lpo_id')[l.lpo_id] || []).filter(function (x) {
+      return x.rejected === true || (was[x.line] !== undefined && was[x.line] !== Number(x.qty));
+    });
+  },
+
+  /**
+   * The writer changes an order that waits for the decision. A line keeps its number, so that what the manager wrote about it
+   * stays with it; a new one takes a number never used on the order. The lines the manager decided on stay as they are, and
+   * their items cannot be added again beside them. Returns the changes, for the audit log (none: nothing differs, nothing is
+   * saved); the manager is not told. row: the order's new head. Called inside the lock of Lpo.save.
+   */
+  lateEdit: function (cur, row, lines, p, party) {
+    var id = cur.lpo_id, old = Repo.groupBy('LPOLines', 'lpo_id')[id] || [], locked = LpoReview.lockedLines(cur);
+    var fixed = locked.map(function (x) { return Number(x.line); }), free = old.filter(function (x) { return fixed.indexOf(Number(x.line)) < 0; });
+    var same = function (x) { return x.item_id ? String(x.item_id) : '=' + Util.key(LpoReview.nameOf(x)); };
     var last = LpoReview.lastLine(id), used = {};
-    var from = (p.lines || []).map(function (x) {
-      var n = Number(x.from) || 0;
-      if (used[n] || !old.some(function (y) { return Number(y.line) === n && y.rejected !== true; })) return 0;
+    var from = (p.lines || []).map(function (x, i) {
+      var n = Number(x.from) || 0, was = used[n] ? null : free.filter(function (y) { return Number(y.line) === n; })[0];
+      if (!was || same(was) !== same(lines[i])) {
+        Util.require(!locked.some(function (y) { return same(y) === same(lines[i]); }), 'lpo_item_decided', LpoReview.nameOf(lines[i]));
+      }
+      if (!was) return 0;
       used[n] = true;
       return n;
     });
     lines.forEach(function (x, i) { x.line = from[i] || ++last; x.lpo_id = id; });
-    var rows = LpoReview.changes(cur, lines, from, party);
-    var head = ['date', 'delivery_date', 'requisitioner', 'tender', 'non_tender_reason', 'pr_no', 'note'];
-    if (head.some(function (k) { return String(cur[k] === undefined ? '' : cur[k]) !== String(row[k]); })) rows.push({ kind: 'head' });
-    if (!rows.length) return 0;
+    var rows = LpoReview.changes(cur, lines.concat(locked.map(function (x) { return Object.assign({}, x, { qty: Number(x.qty), price: Number(x.price) }); })), from.concat(fixed), party);
+    ['date', 'delivery_date', 'requisitioner', 'tender', 'non_tender_reason', 'pr_no', 'note'].forEach(function (k) {
+      var a = String(cur[k] === undefined ? '' : cur[k]);
+      if (a !== String(row[k])) rows.push({ kind: k, from: a, to: row[k] });
+    });
+    if (!rows.length) return rows;
     var set = { party_id: row.party_id, total: row.total, updated_at: LpoReview.stamp(cur) };
-    head.forEach(function (k) { set[k] = row[k]; });
-    LpoReview.write(id, session.user_id, Util.nowIso(), 'edit-' + id, rows);
+    ['date', 'delivery_date', 'requisitioner', 'tender', 'non_tender_reason', 'pr_no', 'note'].forEach(function (k) { set[k] = row[k]; });
     Repo.update('LPOs', 'lpo_id', id, set);
-    Repo.replaceAll('LPOLines', Repo.all('LPOLines').filter(function (x) { return x.lpo_id !== id; }).concat(refused, lines));
-    return rows.length;
+    Repo.replaceAll('LPOLines', Repo.all('LPOLines').filter(function (x) { return x.lpo_id !== id; }).concat(locked, lines));
+    return rows;
   },
 
   /** The highest line number ever used on an order (its notes name lines that may be gone). */
