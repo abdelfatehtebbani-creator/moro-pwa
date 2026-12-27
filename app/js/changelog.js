@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.463', date: '2026-12-27',
+    ar: { news: ['أوامر الشراء LPO: يمكن لكاتب الأمر تعديله أو حذفه بعد إرساله ما دام المدير لم يقرر فيه. يبقى الأمر برقمه وبانتظار الاعتماد.', '«مراجعة المنتظرة»: الأمر الذي عُدّل بعد إرساله يظهر في الأعلى مع ما تغيّر فيه، ولا يُعتمد بنسخته القديمة.'] },
+    en: { news: ['LPO: whoever wrote an LPO can change or delete it after sending, until the manager decides. It keeps its number and still waits for approval.', '«Review waiting»: an LPO changed after sending is shown at the top with what changed, and its old version cannot be approved.'] } },
   { v: '0.9.462', date: '2026-12-26',
     ar: { news: ['أوامر الشراء LPO: إذا مضت 3 أيام على اعتماد أمر ولم يُستلم كاملًا، يصل إشعار واحد عنه إلى م.المشتريات الذي كتبه وإلى المدير، صباحًا من الساعة 8.', '«متابعة الأوامر»: تبويب «متأخر» يجمع هذه الأوامر، وبجانب كل أمر كم يومًا مضى على اعتماده. يخرج الأمر منه عند استلامه كله أو تغيير حالته أو إغلاق باقيه.'] },
     en: { news: ['LPO: when 3 days pass after an LPO is approved and it is not received in full, one notification goes to the purchasing officer who wrote it and to the manager, from 8 in the morning.', '«Follow-up»: the «Late» tab gathers these LPOs, with the days since the approval beside each. An LPO leaves it when it is received in full, its state is changed or its rest is closed.'] } },

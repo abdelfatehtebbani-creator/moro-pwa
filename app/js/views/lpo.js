@@ -144,11 +144,13 @@ async function renderLpo(root) {
         if (!note) return;
       }
       // queued and sent in the background: the screen does not wait for the server
-      try { await Outbox.add('lpo.decide', { lpo_id: l.lpo_id, approve, note, sign: approve && sign === true }, 'LPO ' + l.lpo_no); toast(t(approve ? 'lpo_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
+      try { await Outbox.add('lpo.decide', { lpo_id: l.lpo_id, approve, note, sign: approve && sign === true, submitted_at: l.submitted_at, updated_at: l.updated_at }, 'LPO ' + l.lpo_no); toast(t(approve ? 'lpo_approved_msg' : 'lpo_rejected_msg'), 'ok'); }
       catch (e) { toast(errText(e), 'err'); return; }
       viewer(l, lines, notes, questions);
     };
     const going = Outbox.queued('lpo.decide').some((j) => j.payload.lpo_id === l.lpo_id);
+    // until it is decided its writer may still change it or delete it
+    const own = !going && canWrite && l.created_by === Data.user.user_id && l.status === 'submitted' && !questions.length;
     // the order as it will print, before the decision (approve or reject from there)
     const preview = async () => {
       const ask = !going && canDecide && free;
@@ -183,14 +185,22 @@ async function renderLpo(root) {
         !going && canDecide && free ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
         !going && canDecide && free ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
         !going && canDecide && l.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
+        own ? h('button.btn', { class: canDecide ? 'secondary' : '', type: 'button', title: t('lpo_late_help'), onclick: () => editor(l, lines, notes, [], true) }, t('lpo_late_edit')) : null,
+        own ? h('button.btn.danger', { type: 'button', onclick: () => removeLpo(l) }, t('delete')) : null,
         l.status === 'approved' ? h('button.btn', { type: 'button', onclick: () => printLpo(l, lines) }, t('lpo_print')) : null,
         l.status === 'approved' && canWrite ? h('button.btn', { type: 'button', onclick: () => sendLpo(l, lines) }, t('lpo_send_out')) : null,
         h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
     detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  // ---------- editor: new, draft or rejected
-  async function editor(l, lines, notes = [], questions = []) {
+  async function removeLpo(l) {
+    if (!(await confirmBox(l.status === 'submitted' ? t('lpo_late_delete', { n: l.lpo_no }) : t('lpo_delete_confirm')))) return;
+    try { await call('lpo.delete', { lpo_id: l.lpo_id }); toast(t('deleted'), 'ok'); detail.replaceChildren(); loadList(); }
+    catch (e) { toast(errText(e), 'err'); if (e.code === 'lpo_decided') loadList(l.lpo_id); }
+  }
+
+  // ---------- editor: new, draft or rejected; late: sent, and changed before the decision
+  async function editor(l, lines, notes = [], questions = [], late = false) {
     const back = questions.length > 0;
     const movs = await receipts();
     const suppliers = () => [...Data.parties.values()].filter((p) => p.kind === 'supplier' && p.active === true)
@@ -289,12 +299,12 @@ async function renderLpo(root) {
     }
 
     const answer = trackFilled(h('textarea.input#lpo-answer', { rows: 2, maxlength: 500 }));
-    if (back) no.disabled = true;
+    if (back || late) no.disabled = true;
     const payload = (submit) => ({
       lpo_id: l ? l.lpo_id : undefined, lpo_no: no.value, date: date.value, delivery_date: delivery.value, party_id: sup.value,
       pr_no: pr.value, requisitioner: req.value, tender: tender.value, non_tender_reason: nonTender.value, note: note.value, submit,
       lines: rows.map((r) => ({ item_id: r.it.value, item_text: r.it.value ? '' : r.it.input.value.trim(), description: r.desc.value, qty: r.qty.value, unit: r.unit.value, price: r.price.value, from: r.from })),
-      ...(back ? { answer: answer.value.trim(), submitted_at: l.submitted_at, updated_at: l.updated_at, last_note: notes[notes.length - 1].note_id } : {}),
+      ...(back ? { answer: answer.value.trim(), submitted_at: l.submitted_at, updated_at: l.updated_at, last_note: notes[notes.length - 1].note_id } : late ? { edit: true, submitted_at: l.submitted_at, updated_at: l.updated_at } : {}),
     });
     const complete = () => {
       if (!no.value) { flash(no); return false; }
@@ -305,19 +315,23 @@ async function renderLpo(root) {
         if (!(Number(r.qty.value) > 0)) { flash(r.qty); return false; }
         if (r.price.value === '') { flash(r.price); return false; }
       }
-      if (!rows.length) { toast(t(back ? 'rv_back_empty' : 'err.nothing_to_save'), 'err'); return false; }
+      if (!rows.length) { toast(t(back || late ? 'rv_back_empty' : 'err.nothing_to_save'), 'err'); return false; }
       // the answer may be left out only when every item asked about was removed
       if (back && !answer.value.trim() && questions.some((q) => !q.item || rows.some((r) => r.from === q.line))) { flash(answer); toast(t('err.lpo_answer_required'), 'err'); return false; }
       return true;
     };
     const save = async (submit, seen) => {
       if (!complete()) return;
-      if (submit && !seen && !(await confirmBox(t('lpo_send_confirm', { n: no.value, total: totalEl.textContent })))) return;
+      if (submit && !seen && !late && !(await confirmBox(t('lpo_send_confirm', { n: no.value, total: totalEl.textContent })))) return;
       try {
         const r = await call('lpo.save', payload(submit));
-        toast(t(submit ? 'lpo_sent_msg' : 'saved'), 'ok');
+        toast(t(late ? 'lpo_late_saved' : submit ? 'lpo_sent_msg' : 'saved'), 'ok');
         loadList(r.lpo_id);
-      } catch (e) { toast(errText(e), 'err'); }
+      } catch (e) {
+        // decided, or changed by the manager, meanwhile: nothing was saved, and the LPO opens again as it is now
+        toast(late && e.code === 'lpo_changed' ? t('lpo_late_changed') : errText(e), 'err');
+        if (late && (e.code === 'lpo_changed' || e.code === 'lpo_decided')) loadList(l.lpo_id);
+      }
     };
     // the LPO as it will print, before it is sent (marked as not approved yet); send from there
     const preview = async () => {
@@ -332,19 +346,16 @@ async function renderLpo(root) {
         h('div.lpo-preview-wrap', lpoSheet(draft, lines, true)),
         h('div.actions',
           h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('lpo_back_edit')),
-          h('button.btn', { type: 'button', onclick: () => close(true) }, t('lpo_send')))]);
+          h('button.btn', { type: 'button', onclick: () => close(true) }, t(late ? 'lpo_late_save' : 'lpo_send')))]);
       if (go) save(true, true);
-    };
-    const remove = async () => {
-      if (!(await confirmBox(t('lpo_delete_confirm')))) return;
-      try { await call('lpo.delete', { lpo_id: l.lpo_id }); toast(t('deleted'), 'ok'); detail.replaceChildren(); loadList(); }
-      catch (e) { toast(errText(e), 'err'); }
     };
 
     const units = h('datalist#lpo-units', Data.unitOptions().map((o) => h('option', { value: o.value })));
     detail.replaceChildren(h('div.card',
       h('h2', l ? 'LPO ' + l.lpo_no : t('lpo_new'), l ? [' ', statusPill(l, back)] : null),
       back ? h('div.rv-qbox', h('b', t('rv_back_title')), questions.map((q) => h('div', noteWords(q))), h('small.muted', t('rv_fix_help'))) : null,
+      late ? h('div.rv-qbox', h('b', t('lpo_late_title')), h('small.muted', t('lpo_late_help')),
+        lines.filter((x) => x.rejected === true).map((x) => h('div', h('b', t('rv_n_reject') + ' '), h('span.rv-nm', writtenName(x))))) : null,
       l && l.decision_note ? h('p.err-text', t('lpo_rejected_by') + ' ' + ((Data.userNames || {})[l.decided_by] || '') + ': ' + l.decision_note) : null,
       h('div.lpo-form',
         field(t('lpo_no'), no), field(t('date'), date), field(t('supplier'), sup, { wide: true }), field(t('lpo_delivery'), delivery),
@@ -358,12 +369,12 @@ async function renderLpo(root) {
       units, l ? notesBox(l, notes, false) : null,
       back ? field(t('rv_answer'), answer, { wide: true }) : null,
       h('div.form-actions',
-        back ? null : h('button.btn.secondary', { type: 'button', onclick: () => save(false) }, t('lpo_save_draft')),
+        back || late ? null : h('button.btn.secondary', { type: 'button', onclick: () => save(false) }, t('lpo_save_draft')),
         h('button.btn.secondary', { type: 'button', onclick: preview }, t('lpo_preview')),
-        h('button.btn', { type: 'button', onclick: () => save(true) }, t(back ? 'rv_send_back' : 'lpo_send')),
-        l ? h('button.btn.danger', { type: 'button', onclick: remove }, t('delete')) : null,
-        h('button.btn.secondary', { type: 'button', onclick: () => detail.replaceChildren() }, t('close')))));
-    if (l) { sup.set(l.party_id); (kept(lines).length ? kept(lines) : lines).forEach((x) => addLine(x)); } else addLine();
+        h('button.btn', { type: 'button', onclick: () => save(true) }, t(back ? 'rv_send_back' : late ? 'lpo_late_save' : 'lpo_send')),
+        l ? h('button.btn.danger', { type: 'button', onclick: () => removeLpo(l) }, t('delete')) : null,
+        h('button.btn.secondary', { type: 'button', onclick: () => (late ? viewer(l, lines, notes) : detail.replaceChildren()) }, t('close')))));
+    if (l) { sup.set(l.party_id); (kept(lines).length || late ? kept(lines) : lines).forEach((x) => addLine(x)); if (!rows.length) addLine(); } else addLine();
     supplierHistory();
     if (!l) sup.input.focus();
     detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
