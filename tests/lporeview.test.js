@@ -318,6 +318,63 @@ test('the rest passes: only the item asked about goes back to purchasing, on an 
   assert.deepEqual(by(c.lpo_no + 1).lines.map((x) => x.description), ['NEW']);
   // purchasing removes the item: the order made for it is deleted, not one that waits without a question
   assert.equal(g.api('lpo.delete', { lpo_id: by(c.lpo_no + 1).lpo.lpo_id }, tok.buyer).ok, true);
-  assert.equal(g.api('lpo.delete', { lpo_id: b.lpo_id }, tok.buyer).error.code, 'lpo_locked');
   assert.equal(by(c.lpo_no + 1), undefined);
+});
+
+test('its writer changes an order that waits: it keeps waiting, the manager reads what changed, and nobody approves the version they did not see', () => {
+  const { g, send, review, tok } = env();
+  g.api('users.save', { username: 'other', display_name: 'Other', role: 'purchasing', pin: '9876' }, tok.admin);
+  const other = g.api('auth.login', { username: 'other', pin: '9876' }).data.token;
+  const a = send([line('I0003', 10, 5), line('I0002', 4, 10), line('I0004', 1, 7)]), first = review().orders[0];
+  const get = () => g.api('lpo.get', { lpo_id: a.lpo_id }, tok.buyer).data;
+  const amend = (o, ln, over) => g.api('lpo.amend', { client_id: 'm' + ++seq, changes: [{ lpo_id: a.lpo_id, submitted_at: o.lpo.submitted_at, updated_at: o.lpo.updated_at, line: ln, ...over }] }, tok.admin);
+  // the manager refuses SUGAR and lowers NEW
+  assert.equal(amend(first, 2, { rejected: true }).ok, true);
+  assert.equal(amend(review().orders[0], 1, { qty: 8 }).ok, true);
+  const edit = (r, ls, over, t) => g.api('lpo.save', { lpo_id: a.lpo_id, lpo_no: 999, date: r.lpo.date, party_id: 'P001', submit: true, edit: true, submitted_at: r.lpo.submitted_at, updated_at: r.lpo.updated_at, lines: ls, ...over }, t || tok.buyer);
+  const of = (r) => r.lines.filter((x) => x.rejected !== true).map((x) => ({ ...x, from: x.line }));
+  // as the writer had it open before the manager's decisions; by someone else; without saying it is an edit
+  assert.equal(edit(first, of(get())).error.code, 'lpo_changed');
+  assert.equal(edit(get(), of(get()), {}, other).error.code, 'forbidden');
+  assert.equal(edit(get(), of(get()), { edit: undefined }).error.code, 'lpo_locked');
+  // nothing changed: nothing written
+  assert.equal(edit(get(), of(get())).ok, true);
+  assert.deepEqual(review().orders[0].edited, []);
+
+  const seen = review().orders[0], [x, z] = of(get());
+  const r = edit(get(), [{ ...x, price: 4 }, { description: 'Box', qty: 2, unit: 'PC', price: 1 }], { note: 'soon' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual([Number(r.data.lpo_no), r.data.status, z.line], [a.lpo_no, 'submitted', 3]);
+  const o = review().orders[0];
+  assert.deepEqual([o.lpo.submitted_at, o.lpo.total, o.attention, o.talk], [seen.lpo.submitted_at, 34, true, '']);
+  // the refusal and the lowered quantity are still there; the new line takes a number never used
+  assert.deepEqual(o.lines.map((y) => [y.line, y.description, y.qty, y.rejected, y.asked_qty]), [[1, 'NEW', 8, false, 10], [2, 'SUGAR', 4, true, undefined], [4, 'Box', 2, false, undefined]]);
+  assert.deepEqual(o.edited.map((n) => [n.kind, n.item || '']), [['price', 'NEW'], ['removed', 'IDLE'], ['added', 'Box'], ['head', '']]);
+  assert.equal(g.api('data.bootstrap', {}, tok.admin).data.lpo_pending, 1);
+
+  // the manager still looks at the old version
+  const old = { lpo_id: a.lpo_id, submitted_at: seen.lpo.submitted_at, updated_at: seen.lpo.updated_at };
+  assert.equal(g.api('lpo.decide', { ...old, approve: true }, tok.admin).error.code, 'lpo_changed');
+  assert.deepEqual(g.api('lpo.approveMany', { orders: [old] }, tok.admin).data.skipped.map(Number), [a.lpo_no]);
+  assert.equal(amend(seen, 1, { qty: 1 }).error.code, 'lpo_changed');
+  // a question: the writer answers it as before, not by a plain change; then the approval of what was seen
+  const open = get();
+  assert.equal(amend(review().orders[0], 4, { note: 'What box?' }).ok, true);
+  assert.equal(edit(open, of(open)).error.code, 'lpo_changed');
+  assert.equal(g.api('lpo.comment', { lpo_id: a.lpo_id, withdraw: true, client_id: 'w9' }, tok.admin).ok, true);
+  assert.equal(g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true, submitted_at: open.lpo.submitted_at, updated_at: open.lpo.updated_at }, tok.admin).ok, true);
+  assert.equal(edit(open, of(open)).error.code, 'lpo_decided');
+  assert.equal(g.api('lpo.delete', { lpo_id: a.lpo_id }, tok.buyer).error.code, 'lpo_decided');
+  assert.deepEqual(get().lines.map((y) => y.description), ['NEW', 'Box']);
+});
+
+test('its writer deletes an order that waits: the manager no longer sees it, nobody else may', () => {
+  const { g, send, review, tok } = env();
+  g.api('users.save', { username: 'other', display_name: 'Other', role: 'purchasing', pin: '9876' }, tok.admin);
+  const a = send([line('I0003', 1, 5)]), o = review().orders[0].lpo;
+  assert.equal(g.api('lpo.delete', { lpo_id: a.lpo_id }, g.api('auth.login', { username: 'other', pin: '9876' }).data.token).error.code, 'forbidden');
+  assert.equal(g.api('lpo.delete', { lpo_id: a.lpo_id }, tok.buyer).ok, true);
+  assert.deepEqual([review().orders.length, g.api('data.bootstrap', {}, tok.admin).data.lpo_pending], [0, 0]);
+  assert.equal(g.api('lpo.decide', { lpo_id: a.lpo_id, approve: true, submitted_at: o.submitted_at }, tok.admin).error.code, 'lpo_not_submitted');
+  assert.equal(g.rows('Audit').some((r) => r.action === 'lpo_cancel' && r.entity_id === a.lpo_id), true);
 });
