@@ -5,7 +5,7 @@
  * Status: draft → submitted → approved | rejected (a rejected or draft LPO can be edited and sent again).
  * A submitted LPO with a question from the manager is back with its writer (LpoReview.questions): it cannot be approved until
  * the writer corrects it, answers and sends it again.
- * Until it is decided its writer may still change it (p.edit: it stays submitted, the manager reads what changed) or delete it.
+ * Until it is decided its writer may still change it (p.edit: it stays submitted; what changed is in the audit log only) or delete it.
  * The number is proposed (the highest + 1) and may be changed, but must stay unique.
  * The terms printed at the bottom are one text in Settings (lpo_terms), one term per line.
  */
@@ -56,7 +56,7 @@ var Lpo = {
       .sort(function (a, b) { return Number(a.line) - Number(b.line); });
     var party = Repo.find('Parties', 'party_id', l.party_id) || {};
     var notes = LpoReview.notesBy()[l.lpo_id] || [];
-    return { lpo: l, lines: lines, notes: notes, questions: LpoReview.questions(l, notes), party_name: party.name || l.party_id };
+    return { lpo: l, lines: lines, notes: notes, questions: LpoReview.questions(l, notes), locked: LpoReview.lockedLines(l).map(function (x) { return Number(x.line); }), party_name: party.name || l.party_id };
   },
 
   /**
@@ -65,7 +65,7 @@ var Lpo = {
    * An LPO back with its writer (a question on it) is sent again with p.answer, from: the number each line had, and
    * submitted_at, updated_at, last_note as the writer read them.
    * p.edit: its writer changes an LPO that waits for the decision (submitted_at, updated_at as read). It keeps its number and its place;
-   * the items the manager refused are not in p.lines and stay as they are.
+   * the lines the manager decided on (lpo.get locked) are not in p.lines and stay as they are.
    */
   save: function (session, p) {
     var told = null;
@@ -103,8 +103,9 @@ var Lpo = {
                  unit: Util.clean(x.unit).toUpperCase() || (item ? item.unit : ''), price: Util.round(price), total: Util.round(qty * price),
                  item_text: item ? '' : Util.clean(x.item_text).slice(0, 200) };      // typed in the item box, no such item in MORO
       });
-      Util.require(lines.length > 0, 'nothing_to_save');
-      var total = Util.round(lines.reduce(function (s, x) { return s + x.total; }, 0));
+      var fixed = late ? LpoReview.lockedLines(cur).filter(function (x) { return x.rejected !== true; }) : [];
+      Util.require(lines.length + fixed.length > 0, 'nothing_to_save');
+      var total = Util.round(lines.concat(fixed).reduce(function (s, x) { return s + Number(x.total || 0); }, 0));
       var now = Util.nowIso();
       var row = { lpo_no: no, date: String(p.date), delivery_date: Util.isDate(String(p.delivery_date || '')) ? String(p.delivery_date) : '',
         party_id: party.party_id, requisitioner: Util.clean(p.requisitioner), tender: Util.clean(p.tender),
@@ -113,10 +114,9 @@ var Lpo = {
       var id;
       if (late) {
         id = cur.lpo_id;
-        var n = LpoReview.lateEdit(session, cur, row, lines, p, party);
-        if (!n) return { lpo_id: id, lpo_no: no, status: cur.status, version: Version.get() };      // nothing was changed
-        Audit.log(session.user_id, 'lpo_edit_sent', 'LPOs', id, cur, { lpo_no: no, total: row.total, lines: lines.length, changes: n });
-        Notify.lpoEdited(no, party.name, row.total, n, session);
+        var changes = LpoReview.lateEdit(cur, row, lines, p, party);
+        if (!changes.length) return { lpo_id: id, lpo_no: no, status: cur.status, version: Version.get() };      // nothing was changed
+        Audit.log(session.user_id, 'lpo_edit_sent', 'LPOs', id, cur, { lpo_no: no, total: row.total, lines: lines.length + fixed.length, changes: changes });
         return { lpo_id: id, lpo_no: no, status: cur.status, version: Version.bump() };
       }
       if (cur) {
@@ -232,13 +232,7 @@ var Notify = {
       ar: { title: 'LPO ' + no + ' بانتظار اعتمادك', body: body }, en: { title: 'LPO ' + no + ' awaits your approval', body: body },
       page: 'lpo', badge: pending });
   },
-  /** An LPO waiting for the decision was changed, or deleted, by its writer. */
-  lpoEdited: function (no, supplier, total, changes, session) {
-    var body = supplier + ' · ' + Number(total).toFixed(2) + ' QR · ' + session.display_name;
-    Push.toUsers(Push.usersWith('lpo.decide').filter(function (u) { return u !== session.user_id; }), {
-      ar: { title: 'عُدّل LPO ' + no + ' قبل اعتمادك', body: body + ' · التعديلات: ' + changes }, en: { title: 'LPO ' + no + ' changed before your approval', body: body + ' · changes: ' + changes },
-      page: 'lpo', badge: LpoReview.pending() });
-  },
+  /** An LPO waiting for the decision was deleted by its writer. */
   lpoDeleted: function (l, session) {
     var body = ((Repo.find('Parties', 'party_id', l.party_id) || {}).name || '') + ' · ' + session.display_name;
     Push.toUsers(Push.usersWith('lpo.decide').filter(function (u) { return u !== session.user_id; }), {

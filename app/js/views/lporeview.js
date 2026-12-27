@@ -162,13 +162,10 @@ export async function renderReview(root, { preview }) {
     // the orders purchasing corrected and sent back, then those still with it
     const back = lead('back', 'ok', d.orders.filter((o) => o.round.length && !isHeld(o)), (o) => h('div.rv-stop', h('div', name(o), o.round.map((n) => h('div', { class: n.user_id === o.lpo.created_by ? '' : 'muted' }, noteWords(n)))),
       h('button.btn.small.secondary.rv-act', { type: 'button', onclick: () => goTo(o) }, t('rv_open_one'))));
-    // changed by purchasing while they waited, without being asked
-    const edited = lead('late', 'warn', d.orders.filter((o) => o.edited.length && !o.round.length), (o) => h('div.rv-stop', h('div', name(o), o.edited.map((n) => h('div', noteWords(n)))),
-      h('button.btn.small.secondary.rv-act', { type: 'button', onclick: () => goTo(o) }, t('rv_open_one'))));
     const asked = lead('asked', 'muted', d.orders.filter(isHeld), (o) => h('div.rv-stop', h('div', name(o), o.questions.map((n) => h('div', noteWords(n)))), h('div.rv-held', heldButtons(o))));
     // the rest stays folded; opened, its items are decided on like the others
     const rest = points('rest'), on = more.has('rest'), fold = (text, attrs) => folder('rest', text, attrs);
-    return h('table.rv-t.rv-stops', h('tbody', back, edited, asked, rows, rest.list.length ? h('tr', { 'data-fold': 'rest' }, h('td.rv-kind.ok', fold([arrow(on), t(rows.length ? 'rv_rest' : 'rv_all_normal')], { class: 'link rv-fold' })),
+    return h('table.rv-t.rv-stops', h('tbody', back, asked, rows, rest.list.length ? h('tr', { 'data-fold': 'rest' }, h('td.rv-kind.ok', fold([arrow(on), t(rows.length ? 'rv_rest' : 'rv_all_normal')], { class: 'link rv-fold' })),
       h('td', h('div.muted', t('rv_rest_help')), on ? rest.list.map(stop) : null, fold(on ? t('rv_hide') : t('rv_show_items', { n: rest.list.length }))),
       h('td.rv-m', qr0(rest.amount))) : null));
   }
@@ -261,7 +258,7 @@ export async function renderReview(root, { preview }) {
     const l = o.lpo, id = l.lpo_id, isOpen = open.has(id);
     const kinds = kindsOf(o.flags).map((k) => t('rv_k_' + k)).join('، ');
     const off = o.lines.filter((x) => x.rejected).length;
-    const state = () => [o.talk ? h('div', '💬 ' + t('rv_talk_' + o.talk)) : null, o.edited.length ? h('div.warn', t('rv_k_late')) : null, off ? h('div.bad', noneLeft(o) ? t('rv_all_refused') : t('rv_some_refused', { n: off })) : null, noneLeft(o) ? null : kinds ? h('div.warn', ar() ? kinds : kinds.replaceAll('، ', ', ')) : o.talk ? null : h('span.muted', t('rv_normal'))];
+    const state = () => [o.talk ? h('div', '💬 ' + t('rv_talk_' + o.talk)) : null, off ? h('div.bad', noneLeft(o) ? t('rv_all_refused') : t('rv_some_refused', { n: off })) : null, noneLeft(o) ? null : kinds ? h('div.warn', ar() ? kinds : kinds.replaceAll('، ', ', ')) : o.talk ? null : h('span.muted', t('rv_normal'))];
     return [h('tr', { class: isOpen ? 'rv-on' : '' },
       h('td.rv-check', h('input', { type: 'checkbox', checked: picked.has(id), disabled: isHeld(o), title: isHeld(o) ? t('rv_talk_asked') : null, 'aria-label': 'LPO ' + l.lpo_no, onchange: (e) => { e.target.checked ? picked.add(id) : picked.delete(id); drawFoot(); } })),
       h('td.rv-no', h('b', h('bdi', 'LPO ' + l.lpo_no))),
