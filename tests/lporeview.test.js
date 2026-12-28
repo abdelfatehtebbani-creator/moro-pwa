@@ -157,6 +157,16 @@ test('notes: the manager asks, the writer answers, the order stays waiting; nobo
   assert.equal(note(tok.admin, 'late', 'c3').error.code, 'lpo_not_submitted');
 });
 
+test('review: the names of who wrote the orders and the notes, nobody else', () => {
+  const { g, tok, send, review } = env();
+  assert.deepEqual(review().user_names, {});
+  const l = send([line('I0002', 5, 10)]);
+  const id = (l.lpo || l).lpo_id;
+  assert.deepEqual(review().user_names, { U002: 'Buyer' });
+  assert.equal(g.api('lpo.comment', { lpo_id: id, note: 'why?', client_id: 'c1' }, tok.admin).ok, true);
+  assert.deepEqual(review().user_names, { U001: 'Admin', U002: 'Buyer' });
+});
+
 test('several approved at once: an order decided meanwhile or changed since is left alone', () => {
   const { g, send, review, tok } = env();
   const [a, b, c] = [1, 2, 3].map(() => send([line('I0003', 1, 5)]));
