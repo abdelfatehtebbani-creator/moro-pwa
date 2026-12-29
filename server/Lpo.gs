@@ -39,7 +39,9 @@ var Lpo = {
     if (p && p.status) all = all.filter(function (l) { return l.status === p.status; });
     all.sort(function (a, b) { return (Number(b.lpo_no) || 0) - (Number(a.lpo_no) || 0); });
     all = all.slice(0, 500);
-    return { lpos: all, talk: LpoReview.talkOf(all), limits: LpoReview.limits(), next_no: Lpo.nextNo(), pending: LpoReview.pending() };
+    var shown = {};
+    all.forEach(function (l) { shown[l.party_id] = true; });
+    return { lpos: all, party_names: LpoReview.partyNames(shown), talk: LpoReview.talkOf(all), limits: LpoReview.limits(), next_no: Lpo.nextNo(), pending: LpoReview.pending() };
   },
 
   /** Its writer sees an order; someone who only reads orders (no writing: the accountant) sees every order once sent. */
@@ -223,6 +225,7 @@ var Lpo = {
 /**
  * Notify – who is told about an LPO: the badge in the app, and a phone / computer notification (Push.gs).
  * A sent LPO goes to whoever approves; the decision goes back to its writer.
+ * The cash purchases open on the same page as the LPOs: topic tells them apart (MYFILES_NOTIFY_PAGES, runtime/link.cjs of moro-next).
  */
 var Notify = {
   lpoSubmitted: function (id, no, supplier, total, session) {
@@ -261,7 +264,7 @@ var Notify = {
     var body = Number(total).toFixed(2) + ' QR · ' + session.display_name;
     Push.toUsers(Push.usersWith('cash.decide').filter(function (u) { return u !== session.user_id; }), {
       ar: { title: 'مشتريات نقدية ' + date + ' بانتظار اعتمادك', body: body }, en: { title: 'Cash purchases ' + date + ' await your approval', body: body },
-      page: 'lpo', badge: pending });
+      page: 'lpo', topic: 'cash', badge: pending });
   },
   cashDecided: function (sheet, ok, note, session, refused) {
     if (sheet.created_by === session.user_id) { if (ok) Notify.cashToHandOver(sheet, session); return; }
@@ -271,7 +274,7 @@ var Notify = {
             body: amount + (ok ? (refused ? ' · رُفض ' + refused + ' سطر، افتحها لترى السبب' : '') : ' · ' + note) },
       en: { title: 'Cash purchases ' + sheet.date + (ok ? ' approved' : ' rejected'),
             body: amount + (ok ? (refused ? ' · ' + refused + ' line(s) refused, open it for the reason' : '') : ' · ' + note) },
-      page: 'lpo', badge: 1 });
+      page: 'lpo', topic: 'cash', badge: 1 });
     if (ok) Notify.cashToHandOver(sheet, session);
   },
   /** An approved sheet: whoever hands over the cash (the accountant) is told how much to give purchasing. */
@@ -282,7 +285,7 @@ var Notify = {
     Push.toUsers(Push.usersWith('cash.float').filter(function (u) { return u !== session.user_id; }), {
       ar: { title: 'اعتُمدت مشتريات نقدية ' + s.date + ': ' + amount, body: 'سلّم النقد لمسؤول المشتريات' + (buyer ? ' · ' + buyer : '') },
       en: { title: 'Cash purchases ' + s.date + ' approved: ' + amount, body: 'Hand the cash over to purchasing' + (buyer ? ' · ' + buyer : '') },
-      page: 'lpo', badge: 1 });
+      page: 'lpo', topic: 'cash', badge: 1 });
   },
   /** Cash handed over: whoever writes the cash sheets is told, with the new balance. */
   cashFloat: function (row, balance, session) {
@@ -290,7 +293,7 @@ var Notify = {
     Push.toUsers(Push.usersWith('cash.save').filter(function (u) { return u !== session.user_id; }), {
       ar: { title: (row.amount > 0 ? 'استلمت نقدًا: ' : 'استُرجع نقد: ') + amount, body: 'الرصيد النقدي الآن ' + bal + (row.note ? ' · ' + row.note : '') },
       en: { title: (row.amount > 0 ? 'Cash handed to you: ' : 'Cash taken back: ') + amount, body: 'Cash balance now ' + bal + (row.note ? ' · ' + row.note : '') },
-      page: 'lpo', badge: 1 });
+      page: 'lpo', topic: 'cash', badge: 1 });
   }
 };
 

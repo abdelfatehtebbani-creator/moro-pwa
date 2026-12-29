@@ -121,7 +121,8 @@ window.addEventListener('moro:signed-out', async () => {
 const step = (s) => { window.__moroStep = s + ' ' + APP_VERSION; };
 /** Opened from MyFiles (#sso=<ticket>): the linked account is signed in; another account on this device is signed out first. */
 async function fromMyFiles() {
-  const m = /[#&]sso=([A-Za-z0-9_-]{20,200})/.exec(location.hash);
+  // a token MyFiles signed (v1.….…), or the ticket of a shared database
+  const m = /[#&]sso=(v1\.[A-Za-z0-9_-]{1,1500}\.[A-Za-z0-9_-]{86}|[A-Za-z0-9_-]{20,200})/.exec(location.hash);
   if (!m) return;
   history.replaceState(null, '', location.pathname + location.search);       // the ticket leaves the address at once
   try {

@@ -53,7 +53,7 @@ var LpoReview = {
     var linesOf = Repo.groupBy('LPOLines', 'lpo_id');
     var all = Repo.all('LPOs');
     var waiting = all.filter(function (l) { return l.status === 'submitted'; });
-    var out = { limits: lim, use_days: LPO_USE_DAYS, urgent_days: LPO_URGENT_DAYS, accounts_start: Accounts.start(), orders: [], suppliers: {}, items: [], normal: 0, month: 0, last_month: 0 };
+    var out = { limits: lim, use_days: LPO_USE_DAYS, urgent_days: LPO_URGENT_DAYS, accounts_start: Accounts.start(), orders: [], suppliers: {}, items: [], user_names: {}, party_names: {}, normal: 0, month: 0, last_month: 0 };
     if (!waiting.length) return out;
 
     var wanted = {}, sup = {};
@@ -140,6 +140,17 @@ var LpoReview = {
         talk: open.length ? 'asked' : last && (last.user_id === l.created_by || LpoReview.lastRound(l, talk).length) ? 'answered' : '',
         round: open.length ? [] : LpoReview.lastRound(l, talk) };
     });
+    // the names of who wrote the orders and the notes (for MyFiles, which has no list of MORO's users)
+    var wrote = {};
+    out.orders.forEach(function (o) { wrote[o.lpo.created_by] = true; o.notes.forEach(function (n) { wrote[n.user_id] = true; }); });
+    Repo.all('Users').forEach(function (u) { if (wrote[u.user_id]) out.user_names[u.user_id] = u.display_name || u.username; });
+    // the names of the suppliers on these orders, compared prices included (whoever approves may have no right to the accounts)
+    var shown = {};
+    out.orders.forEach(function (o) {
+      shown[o.lpo.party_id] = true;
+      o.lines.forEach(function (x) { [x.last, x.best].forEach(function (p) { if (p) shown[p.party_id] = true; }); });
+    });
+    out.party_names = LpoReview.partyNames(shown);
     // all the orders together: what came in from every supplier this month and the one before, the items, and what is normal
     out.month = Util.round(months[month] || 0);
     out.last_month = Util.round(months[lastMonth] || 0);
@@ -152,6 +163,13 @@ var LpoReview = {
     out.orders.sort(function (a, b) {
       return warn(a) - warn(b) || String(a.lpo.submitted_at).localeCompare(String(b.lpo.submitted_at)) || Number(a.lpo.lpo_no) - Number(b.lpo.lpo_no);
     });
+    return out;
+  },
+
+  /** {party_id: name} of these parties only (ids: an object with their ids as keys). */
+  partyNames: function (ids) {
+    var out = {};
+    Repo.all('Parties').forEach(function (p) { if (ids[p.party_id] === true) out[p.party_id] = p.name; });
     return out;
   },
 
