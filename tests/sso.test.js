@@ -17,6 +17,13 @@ test('opened from MyFiles: the linked account signs in; the email is unique; no 
   assert.equal(r.user.user_id, sara);
   assert.equal(g.api('data.bootstrap', {}, r.token).ok, true, 'the token works');
   assert.throws(() => g.run("Auth.ssoLogin('nobody@example.com')"), /sso_no_user|AppError/);
+  // the MyFiles button: hidden until the server gives the address, then for the linked accounts only; the settings are never used
+  const button = (token) => g.api('data.bootstrap', {}, token).data.settings.myfiles_url;
+  g.run("Settings.set('myfiles_url', 'https://saved.example.com/')");
+  assert.deepEqual([button(r.token), button(admin)], ['', ''], 'the link is off');
+  g.run("MYFILES_BUTTON_URL = 'https://files.example.com'");
+  assert.deepEqual([button(r.token), button(admin)], ['https://files.example.com', ''], 'the linked account only');
+  assert.equal(g.api('settings.myfilesUrl', { url: 'https://other.example.com' }, admin).ok, false, 'not set from the app any more');
   g.api('users.save', { user_id: sara, active: false }, admin);
   assert.throws(() => g.run("Auth.ssoLogin('sara@example.com')"));
   // the Apps Script server never reads tickets

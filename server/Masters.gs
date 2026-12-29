@@ -470,6 +470,9 @@ var Masters = {
   /** Everything the app needs to work offline, except the movement history. */
   bootstrap: function (session) {
     var settings = Settings.all();
+    // the MyFiles button: the address comes from the server's own variables, only while the link works both ways, and only
+    // to an account linked to a MyFiles email. An address saved in the settings before is never used
+    settings.myfiles_url = (session.myfiles_email && typeof MYFILES_BUTTON_URL === 'string' && MYFILES_BUTTON_URL) || '';
     var batches = Batches.all();
     ['seq_movement', 'migrated_from', 'migrated_at'].forEach(function (k) { delete settings[k]; });
     // signatures are pictures: only the LPO / cash sheet screens ask for them (lpo.signatures)
@@ -720,18 +723,6 @@ Masters.saveIssueDirect = function (session, p) {
     Settings.set('issue_direct_list', mode === 'chosen' ? ids.join(',') : before.list);
     Audit.log(session.user_id, 'settings_issue_direct', 'Settings', 'issue_direct', before, { mode: mode, list: Settings.get('issue_direct_list', '') });
     return { mode: mode, version: Version.bump() };
-  });
-};
-
-/** The address of MyFiles (the admin staff's app): a button opens it for the admin and HR. '' = no button. */
-Masters.saveMyFilesUrl = function (session, p) {
-  var url = Util.clean(p.url);
-  Util.require(!url || /^https?:\/\/[^\s]+$/.test(url), 'url_invalid');
-  return withLock(function () {
-    var before = Settings.get('myfiles_url', '');
-    Settings.set('myfiles_url', url);
-    Audit.log(session.user_id, 'settings_myfiles_url', 'Settings', 'myfiles_url', before, url);
-    return { url: url, version: Version.bump() };
   });
 };
 

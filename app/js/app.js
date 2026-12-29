@@ -304,7 +304,7 @@ function buildShell() {
   updateBadges();
 }
 
-/** MyFiles (the admin staff's app), for whoever has a MyFiles account, when its address is set (Users, General settings). */
+/** MyFiles (the admin staff's app), for whoever has a MyFiles account. The server gives its address only while the link with MyFiles works. */
 function myFilesButton(tag) {
   const url = (Data.settings || {}).myfiles_url;
   // whoever has a MyFiles account (its email on their MORO account), as MyFiles shows MORO to whoever has a MORO account

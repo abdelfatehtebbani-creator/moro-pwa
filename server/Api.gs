@@ -218,7 +218,6 @@ var ROUTES = {
   'maint.setFaults':  function (s, p) { return Maint.setFaults(s, p); },
   'settings.hrLive':  function (s, p) { return Hr.setLive(s, p); },
   'settings.deptHandAuto': function (s, p) { return Shop.setAutoHand(s, p); },
-  'settings.myfilesUrl': function (s, p) { return Masters.saveMyFilesUrl(s, p); },
   'returns.create':   function (s, p) { return Returns.create(s, p); },
   'returns.decide':   function (s, p) { return Returns.decide(s, p); },
   'returns.receive':  function (s, p) { return Returns.receive(s, p); },
