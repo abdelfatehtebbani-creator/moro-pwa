@@ -303,6 +303,10 @@ function items(body, isAdmin) {
     // its own % of the price on the priced loading invoices (empty: the shop's %)
     const invPct = trackFilled(h('input.input.num#e-invpct', { type: 'number', min: 1, max: 1000, step: 'any', inputmode: 'decimal',
       value: it && it.inv_pct !== undefined && it.inv_pct !== null ? it.inv_pct : '', disabled: !canFinal }));
+    // its code on the shop invoices (the accounting system's); empty: the MORO id
+    const invCode = trackFilled(h('input.input.num#e-invcode', { type: 'text', dir: 'ltr', maxlength: 20, autocomplete: 'off',
+      value: it && it.inv_code ? it.inv_code : '', placeholder: it ? it.item_id : '', disabled: !canFinal }));
+    const invCodeField = h('div.field', h('label', { for: 'e-invcode' }, t('item_inv_code')), invCode, h('small.muted', t('item_inv_code_help')));
     const finalField = h('div', h('div.field', h('label', t('cost_fold')), costBox),
       h('div.field', h('label', { for: 'e-invpct' }, t('item_inv_pct')), invPct, h('small.muted', t('item_inv_pct_help'))),
       h('div.field', h('label', { for: 'e-shelf' }, t('shelf_days')), shelf, h('small.muted', t('shelf_days_help'))));
@@ -366,6 +370,9 @@ function items(body, isAdmin) {
       if (canFinal) {
         if (finalPrice.value !== '' && !(Number(finalPrice.value) >= 0)) return flash(finalPrice);
         p.final_price = finalPrice.value;
+        const ic = invCode.value.trim();
+        if (!/^[A-Za-z0-9._/-]{0,20}$/.test(ic)) return flash(invCode);
+        if (ic !== String((it && it.inv_code) || '')) p.inv_code = ic;
       }
       if (canFinal && cat.value === 'FINAL') {
         const sd = shelf.value.trim();
@@ -377,7 +384,7 @@ function items(body, isAdmin) {
       }
       save('items.save', p, close, err, typeof after === 'function' ? after : null);
     };
-    return [h('h3', it ? t('edit_item') : t('new_item')), field(t('name'), name), field(t('name_ar'), nameAr), field(t('store'), cat), deptField, priceField, finalField,
+    return [h('h3', it ? t('edit_item') : t('new_item')), field(t('name'), name), field(t('name_ar'), nameAr), field(t('store'), cat), deptField, priceField, invCodeField, finalField,
       h('fieldset.units-box', h('legend', t('units_of_item')),
         field(t('base_unit'), unit), toBaseBtn,
         h('div.field', h('label', { for: 'e-buyunit' }, t('big_unit')),
@@ -404,6 +411,30 @@ function items(body, isAdmin) {
       const names = rows.filter((r) => r[ci] && Data.items.has(r[ci].trim())).map((r) => ({ item_id: r[ci].trim(), name_ar: (r[ai] || '').trim() }));
       if (!names.length) { toast(t('names_ar_bad_file'), 'err'); return; }
       try { const r = await call('items.namesAr', { names }); toast(t('names_ar_saved', { n: r.changed }), 'ok'); refreshSoon(fill); }
+      catch (e) { toast(errText(e), 'err'); }
+    });
+    file.click();
+  };
+  // the items' codes on the shop invoices (CSV: item_id, …, inv_code) read from a file, saved once confirmed
+  const importCodes = () => {
+    const file = h('input', { type: 'file', accept: '.csv,text/csv' });
+    file.addEventListener('change', async () => {
+      const f = file.files[0];
+      if (!f) return;
+      const rows = csvRows(await fileText(f));
+      const head = (rows.shift() || []).map((x) => x.trim().toLowerCase());
+      const ci = head.indexOf('item_id'), ki = head.indexOf('inv_code');
+      const all = ci < 0 || ki < 0 ? [] : rows.map((r) => ({ item_id: (r[ci] || '').trim(), inv_code: (r[ki] || '').trim() })).filter((r) => r.item_id && r.inv_code);
+      if (!all.length) { toast(t('inv_codes_bad_file'), 'err'); return; }
+      const codes = all.filter((r) => Data.items.has(r.item_id));
+      const go = await dialog((close) => [h('h3', t('inv_codes_import')),
+        h('p', t('inv_codes_summary', { n: codes.length, x: all.length - codes.length })),
+        h('div.table-wrap.tall', h('table', h('thead', h('tr', h('th', 'ID'), h('th', t('item')), h('th', t('item_inv_code')))),
+          h('tbody', codes.map((r) => h('tr', h('td.num', r.item_id), h('td.wrap', h('bdi', Data.nameOf(Data.items.get(r.item_id)))), h('td.num', r.inv_code)))))),
+        h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
+          h('button.btn', { type: 'button', disabled: !codes.length, onclick: () => close(true) }, t('import_save')))]);
+      if (!go) return;
+      try { const r = await call('items.invCodes', { codes }); toast(t('inv_codes_saved', { n: r.changed }), 'ok'); refreshSoon(fill); }
       catch (e) { toast(errText(e), 'err'); }
     });
     file.click();
@@ -483,6 +514,7 @@ function items(body, isAdmin) {
   body.replaceChildren(h('div.search', search, deptFilter, famFilter), h('div.tool-row', Data.can('add_items') ? h('button.btn', { type: 'button', onclick: () => edit(null) }, '+ ' + t('new_item')) : null,
       Data.can('items.namesAr') ? h('button.btn.secondary', { type: 'button', onclick: importAr }, t('names_ar_import')) : null,
       Data.can('items.import') ? h('button.btn.secondary', { type: 'button', onclick: importItems }, t('import_items')) : null,
+      Data.can('items.invCodes') ? h('button.btn.secondary', { type: 'button', onclick: importCodes }, t('inv_codes_import')) : null,
       Data.can('items.importRaw') ? h('button.btn.secondary', { type: 'button', onclick: importRaw }, t('raw_import')) : null,
       showPrice ? h('button.btn.secondary', { type: 'button', onclick: choosePrint }, t('price_list_print')) : null),
     h('label.check', showInactive, ' ', t('show_inactive')), h('label.check', noPicOnly, ' ', t('no_pic_only')), counts,

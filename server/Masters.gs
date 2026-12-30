@@ -103,7 +103,8 @@ var Masters = {
                      name_ar: Util.clean(p.name_ar), dept: store === 'FINAL' ? Masters.deptOf(p.dept) : '',
                      shelf_days: p.shelf_days !== undefined && store === 'FINAL' && Perm.has(session, 'final_price') ? Masters.shelfDays(p.shelf_days) : '',
                      family_id: fam ? fam.family_id : '', family_factor: fam ? fam.factor : '',
-                     inv_pct: p.inv_pct !== undefined && store === 'FINAL' && Perm.has(session, 'final_price') ? Masters.invPct(p.inv_pct, true) : '' };
+                     inv_pct: p.inv_pct !== undefined && store === 'FINAL' && Perm.has(session, 'final_price') ? Masters.invPct(p.inv_pct, true) : '',
+                     inv_code: p.inv_code !== undefined && Perm.has(session, 'final_price') ? Masters.invCode(p.inv_code) : '' };
         Repo.append('Items', [item]);
         Audit.log(session.user_id, 'item_create', 'Items', item.item_id, null, item);
         return { item: item, version: Version.bump() };
@@ -168,6 +169,11 @@ var Masters = {
         Perm.require(session, 'final_price');
         ch.inv_pct = Masters.invPct(p.inv_pct, true);
       }
+      // its code on the shop invoices (empty: the MORO id is printed)
+      if (p.inv_code !== undefined && Masters.invCode(p.inv_code) !== String(cur.inv_code === undefined || cur.inv_code === null ? '' : cur.inv_code)) {
+        Perm.require(session, 'final_price');
+        ch.inv_code = Masters.invCode(p.inv_code);
+      }
       // a final product's shelf life in days: its expiry is worked out when it is produced (set with its price)
       if (p.shelf_days !== undefined && String(p.shelf_days) !== String(cur.shelf_days === undefined ? '' : cur.shelf_days)) {
         Perm.require(session, 'final_price');
@@ -221,6 +227,13 @@ var Masters = {
     var n = Util.num(v);
     Util.require(n !== null && n > 0 && n <= 1000, 'pct_invalid');
     return n === 100 && !item ? '' : Util.round(n);
+  },
+
+  /** An item's code on the shop invoices (the accounting system's), or none: letters, digits, - . / _, at most 20. */
+  invCode: function (v) {
+    var c = Util.clean(v);
+    Util.require(/^[A-Za-z0-9._\/-]{0,20}$/.test(c), 'inv_code_invalid', c);
+    return c;
   },
 
   saveParty: function (session, p) {
@@ -978,3 +991,23 @@ Masters.deptOf = function (id) {
 };
 
 function daysBetweenIso(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5); }
+
+/** The items' codes on the shop invoices, from a file: p.codes [{item_id, inv_code}]. An empty code changes nothing. */
+Masters.invCodes = function (session, p) {
+  Perm.require(session, 'final_price');
+  var rows = (p.codes || []).slice(0, 2000).filter(function (r) { return Util.clean(r.inv_code); });
+  Util.require(rows.length, 'nothing_to_save');
+  return withLock(function () {
+    var n = 0, unknown = [];
+    rows.forEach(function (r) {
+      var it = Repo.find('Items', 'item_id', String(r.item_id || ''));
+      if (!it) { unknown.push(String(r.item_id || '')); return; }
+      var code = Masters.invCode(r.inv_code), was = String(it.inv_code === undefined || it.inv_code === null ? '' : it.inv_code);
+      if (code === was) return;
+      Repo.update('Items', 'item_id', it.item_id, { inv_code: code });
+      Audit.log(session.user_id, 'item_inv_code', 'Items', it.item_id, { inv_code: was }, { inv_code: code });
+      n++;
+    });
+    return { changed: n, unknown: unknown, version: n ? Version.bump() : Version.get() };
+  });
+};

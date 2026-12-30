@@ -148,3 +148,23 @@ test('a batch record: every production gets a batch number; its materials come f
   assert.deepEqual(g.api('batches.get', { batch_no: r.batch_no }, tok.admin).data.checks.fefo, { ok: true, note: '' });
   assert.equal(g.api('batches.list', {}, tok.store).error.code, 'forbidden');
 });
+
+test('the invoice code of an item: whoever sets the prices, on its card or from a file', () => {
+  const { g, tok } = env();
+  const code = (id) => g.rows('Items').find((i) => i.item_id === id).inv_code;
+  const save = (inv_code, who) => g.api('items.save', { item_id: 'I0002', name: 'SUGAR', inv_code }, who || tok.admin);
+  assert.equal(save('11855', tok.store).error.code, 'forbidden');
+  assert.equal(save('11855').ok, true);
+  assert.equal(code('I0002'), '11855');
+  assert.equal(g.api('items.save', { item_id: 'I0002', name: 'SUGAR' }, tok.store).ok, true, 'an older app sends no code: it stays');
+  assert.equal(code('I0002'), '11855');
+  assert.equal(save('رمز').error.code, 'inv_code_invalid');
+  assert.equal(save('').ok, true);
+  assert.equal(code('I0002'), '');
+  const codes = [{ item_id: 'I0001', inv_code: '00031' }, { item_id: 'I0002', inv_code: '' }, { item_id: 'I9999', inv_code: '5' }];
+  assert.equal(g.api('items.invCodes', { codes }, tok.store).error.code, 'forbidden');
+  const r = g.api('items.invCodes', { codes }, tok.admin).data;
+  assert.deepEqual([r.changed, r.unknown], [1, ['I9999']]);
+  assert.equal(code('I0001'), '00031', 'the zeros at its start are kept');
+  assert.equal(g.api('items.invCodes', { codes }, tok.admin).data.changed, 0);
+});

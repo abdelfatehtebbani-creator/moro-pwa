@@ -109,6 +109,9 @@ function page(v, shop, rows, no, last) {
   return s;
 }
 
+/** The code printed for a line: the item's code of the accounting system (its card), else its MORO id. */
+export const itemCode = (x, it) => String((it && it.inv_code) || x.item_id || '');
+
 /** The pages of an invoice (server/Invoices.gs view), as drawings. */
 export function invoicePages(v) {
   const shop = (Data.parties.get(v.shop_party_id) || {}).name || '';
@@ -116,7 +119,7 @@ export function invoicePages(v) {
     const it = x.item_id ? Data.items.get(x.item_id) : null;
     // in the unit the storekeeper set for the item (BOX = 12 PC), as on the distribution invoice; the amount stays as issued
     const u = it && x.unit === it.unit ? Data.storeUnit(it) : { f: 1, u: x.unit };
-    return { code: x.item_id || '', desc: wrap(x.description || (it && it.name) || x.item_id, DESC_W, width9), unit: u.u,
+    return { code: itemCode(x, it), desc: wrap(x.description || (it && it.name) || x.item_id, DESC_W, width9), unit: u.u,
       qty: num(Number(x.qty) / u.f, 3), price: num(Number(x.price) * u.f, 4), total: num(x.amount) };
   });
   const pages = paginate(rows);

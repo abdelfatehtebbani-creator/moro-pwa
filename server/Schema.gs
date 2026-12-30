@@ -6,7 +6,7 @@
 var SCHEMA = {
   Items:        ['item_id', 'name', 'category', 'unit', 'min_stock', 'image', 'active', 'aliases', 'created_at', 'store',
                  'sale_price', 'shop_orderable', 'pack_units', 'report_unit', 'final_price', 'store_unit', 'name_ar', 'dept', 'shelf_days', 'family_id', 'family_factor',
-                 'online', 'online_req', 'online_photo', 'online_out', 'featured', 'inv_pct'],
+                 'online', 'online_req', 'online_photo', 'online_out', 'featured', 'inv_pct', 'inv_code'],
   Parties:      ['party_id', 'name', 'kind', 'active', 'ext_id', 'tel', 'fax', 'email', 'contact', 'contact_phone', 'producing', 'at_shop', 'inv_prices', 'inv_pct', 'inv_pct_store'],
   Locations:    ['location_id', 'name', 'category', 'active', 'store'],
   Units:        ['unit', 'active'],
@@ -120,4 +120,4 @@ var TEXT_COLUMNS = ['shortfall_id', 'buys', 'disposal_id', 'requested_at', 'edit
                     'updated_at', 'legacy_ref', 'line_id', 'order_id', 'order_item_id', 'ext_id', 'handed_at', 'decided_at',
                     'shop_party_id', 'theory_expiry', 'counted_expiry', 'counted_at', 'approved_at', 'count_id',
                     'expiry_reset', 'expiry_reset_on', 'tel', 'fax', 'contact_phone', 'lpo_id', 'delivery_date', 'submitted_at', 'track_at',
-                    'pr_no', 'device_id', 'seen_at', 'revoked_at', 'last_sent_at', 'sheet_id', 'entry_id', 'batch_id', 'green', 'bag_item'];
+                    'pr_no', 'inv_code', 'device_id', 'seen_at', 'revoked_at', 'last_sent_at', 'sheet_id', 'entry_id', 'batch_id', 'green', 'bag_item'];

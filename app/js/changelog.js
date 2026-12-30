@@ -2,6 +2,11 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.467', date: '2026-12-30',
+    ar: { news: ['بطاقة الصنف: خانة جديدة «رمز الفاتورة». الرمز المكتوب فيها يُطبع في فاتورة المحل، والصنف بلا رمز يُطبع برقمه في MORO.'],
+      admin: ['«المواد»: زر «استيراد رموز الفاتورة» يحفظ رموز أصناف كثيرة من ملف CSV (عمودا item_id و inv_code).'] },
+    en: { news: ['Item card: a new field, “Invoice code”. It is printed on the shop invoice; an item without one is printed with its MORO number.'],
+      admin: ['Items: “Import invoice codes” saves many codes from a CSV file (columns item_id and inv_code).'] } },
   { v: '0.9.466', date: '2026-12-30',
     ar: { news: ['فاتورة المحل: خانة Sales Person فيها اسم من أصدر الفاتورة.'] },
     en: { news: ['Shop invoice: Sales Person shows the name of who issued the invoice.'] } },

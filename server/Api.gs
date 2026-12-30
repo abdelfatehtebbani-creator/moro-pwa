@@ -30,6 +30,7 @@ var ROUTES = {
   'items.namesAr':    function (s, p) { return Masters.namesAr(s, p); },
   'items.import':     function (s, p) { return Masters.importItems(s, p); },
   'items.importRaw':  function (s, p) { return Masters.importRaw(s, p); },
+  'items.invCodes':   function (s, p) { return Masters.invCodes(s, p); },
   'items.menuApply':  function (s, p) { return Masters.menuApply(s, p); },
   'parties.save':     function (s, p) { return Masters.saveParty(s, p); },
   'locations.save':   function (s, p) { return Masters.saveLocation(s, p); },
