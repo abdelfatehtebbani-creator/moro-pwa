@@ -146,6 +146,7 @@ var Cash = {
       Util.require(s, 'not_found');
       Util.require(s.status === 'submitted', 'lpo_not_submitted');
       var ok = p.approve === true;
+      var signed = ok && Sign.own(session, p.sign);
       if (!ok) Util.require(Util.clean(p.note), 'reason_required');
       // approving, the admin may refuse single lines, each with its reason: they are not paid from the cash
       var refused = {};
@@ -166,7 +167,7 @@ var Cash = {
       }
       var approved = Util.round(kept.reduce(function (sum, x) { return sum + (Number(x.amount) || 0); }, 0));
       var res = Repo.update('CashSheets', 'sheet_id', s.sheet_id, { status: ok ? 'approved' : 'rejected', decided_by: session.user_id,
-        decided_at: Util.nowIso(), decision_note: Util.clean(p.note), approved_total: ok ? approved : '', signed: ok && p.sign === true, updated_at: Util.nowIso() });
+        decided_at: Util.nowIso(), decision_note: Util.clean(p.note), approved_total: ok ? approved : '', signed: signed, updated_at: Util.nowIso() });
       Audit.log(session.user_id, ok ? 'cash_approve' : 'cash_reject', 'CashSheets', s.sheet_id, res.before, res.after);
       return { sheet: s, ok: ok, status: res.after.status, version: Version.bump() };
     });

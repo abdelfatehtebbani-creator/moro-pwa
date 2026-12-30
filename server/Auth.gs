@@ -56,7 +56,7 @@ var Auth = {
     if (u.pin_changed_ms && Number(parts[1]) < Number(u.pin_changed_ms)) throw new AppError('auth_expired');
     return { user_id: u.user_id, username: u.username, display_name: u.display_name, role: u.role,
              caps: Perm.capsOf(u), perms: Perm.permsOf(u), stores: Stores.ofUser(u), store_ops: Stores.opsOf(u),
-             shop: String(u.shop || ''), depts: Auth.deptsOf(u), branches: Branches.ofUser(u), myfiles_email: String(u.myfiles_email || '') };
+             shop: String(u.shop || ''), depts: Auth.deptsOf(u), branches: Branches.ofUser(u), myfiles_email: String(u.myfiles_email || ''), ho_sign: Sign.covered(u.user_id) };
   },
 
   /** Departments of a user row (sections whose shop-order lines they prepare). */
@@ -65,7 +65,7 @@ var Auth = {
   publicUser: function (u) {
     return { user_id: u.user_id, username: u.username, display_name: u.display_name, role: u.role, caps: Perm.capsOf(u),
              custom_caps: !!String(u.caps || '').trim(), stores: Stores.ofUser(u), store_ops: Stores.opsOf(u),
-             shop: String(u.shop || ''), depts: Auth.deptsOf(u), branches: Branches.ofUser(u), developer: u.developer === true, vehicle: String(u.vehicle || ''), myfiles_email: String(u.myfiles_email || '') };
+             shop: String(u.shop || ''), depts: Auth.deptsOf(u), branches: Branches.ofUser(u), developer: u.developer === true, vehicle: String(u.vehicle || ''), myfiles_email: String(u.myfiles_email || ''), ho_sign: Sign.covered(u.user_id) };
   },
 
   /** First run only: creates the admin account when the Users sheet is empty. */

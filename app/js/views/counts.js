@@ -160,7 +160,7 @@ export async function render(root) {
         // «موافق»: approve without signature; «إعتماد»: with the approver's signature on the count sheet
         h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
           h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => close('ok') }, t('lpo_ok_nosign')),
-          h('button.btn.danger', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => close('sign') }, t('lpo_approve_sign')))]);
+          Data.user.ho_sign ? null : h('button.btn.danger', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => close('sign') }, t('lpo_approve_sign')))]);
       if (!go) return;
       try { const r = await call('counts.approve', { count_id: c.count_id, sign: go === 'sign' }); await Data.refresh(); toast(t('count_approved', { n: r.adjustments }) + (r.expiries ? ' · ' + t('count_expiries', { n: r.expiries }) : ''), 'ok'); loadList(c.count_id); }
       catch (e) { toast(errText(e), 'err'); }

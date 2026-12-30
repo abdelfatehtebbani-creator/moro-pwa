@@ -652,26 +652,36 @@ var LpoReview = {
    * p: {orders: [{lpo_id, submitted_at, updated_at}], sign}. An order decided or changed since the screen was read is left
    * alone and named in `skipped`. Refused items leave their order; an order with every item refused is rejected (`refused`);
    * one with a question not answered stays with purchasing (`asked`).
+   * From Head Office each order has its record's number, sign_ref (Sign.gs). results: each order by its id, {lpo_id, result, sign_ref?, digest?}.
    */
   approveMany: function (session, p) {
     var asked = p.orders || [];
     Util.require(asked.length > 0 && asked.length <= 200, 'nothing_to_save');
     var res = withLock(function () {
+      var refs = asked.some(function (o) { return o.sign_ref; }) ? asked.map(function (o) { return Sign.ref(session, o); }) : null;
+      Util.require(!refs || refs.every(function (r, i) { return refs.indexOf(r) === i; }), 'sign_proof');
+      var signed = refs ? false : Sign.own(session, p.sign), results = [];
+      var tell = function (o, result, ref) { var r = { lpo_id: o.lpo_id, result: result }; if (ref) r.sign_ref = ref; results.push(r); };
       var done = [], skipped = [], refused = [], waiting = [], notes = LpoReview.notesBy(), seen = {}, now = Util.nowIso();
-      asked.forEach(function (o) {
+      asked.forEach(function (o, i) {
+        var ref = refs ? refs[i] : '';
         if (seen[o.lpo_id]) return;
         seen[o.lpo_id] = true;
         var l = Repo.find('LPOs', 'lpo_id', o.lpo_id);
-        if (!l || l.status !== 'submitted' || !LpoReview.same(l, o)) { skipped.push(l ? l.lpo_no : o.lpo_id); return; }
-        if (LpoReview.questions(l, notes[l.lpo_id]).length) { waiting.push(l.lpo_no); return; }
+        if (ref && l && l.status === 'approved' && l.sign_ref === ref) { tell(o, 'approved', ref); return; }       // the same request again
+        if (!l || l.status !== 'submitted' || !LpoReview.same(l, o)) { skipped.push(l ? l.lpo_no : o.lpo_id); tell(o, 'skipped'); return; }
+        if (LpoReview.questions(l, notes[l.lpo_id]).length) { waiting.push(l.lpo_no); tell(o, 'asked'); return; }
         var none = LpoReview.allRejected(l.lpo_id);
         var r = Repo.update('LPOs', 'lpo_id', l.lpo_id, { status: none ? 'rejected' : 'approved', decided_by: session.user_id, decided_at: now,
-          decision_note: none ? LPO_ALL_REFUSED : '', signed: !none && p.sign === true, updated_at: now });
+          decision_note: none ? LPO_ALL_REFUSED : '', signed: !none && signed, sign_ref: none ? '' : ref, updated_at: now });
         Audit.log(session.user_id, none ? 'lpo_reject' : 'lpo_approve', 'LPOs', l.lpo_id, r.before, r.after);
         (none ? refused : done).push({ lpo_id: l.lpo_id, lpo_no: l.lpo_no, created_by: l.created_by, party_id: l.party_id });
+        tell(o, none ? 'refused' : 'approved', none ? '' : ref);
       });
       var gone = LpoReview.dropRejected(done.map(function (l) { return l.lpo_id; }));
-      return { done: done, skipped: skipped, asked: waiting, refused: refused, gone: gone, version: done.length || refused.length ? Version.bump() : Version.get() };
+      // what was approved, once the refused items are off
+      results.forEach(function (r) { if (r.sign_ref) r.digest = Sign.digest(Repo.find('LPOs', 'lpo_id', r.lpo_id)); });
+      return { done: done, skipped: skipped, asked: waiting, refused: refused, results: results, gone: gone, version: done.length || refused.length ? Version.bump() : Version.get() };
     });
     res.refused.forEach(function (l) { Notify.lpoDecided(l, false, LPO_ALL_REFUSED, session); });
     // each writer is told once
@@ -685,6 +695,6 @@ var LpoReview = {
         en: { title: by[u].length + ' LPOs approved', body: 'LPO ' + nos + ' · you can print them now' }, page: 'lpo', badge: by[u].length });
     });
     return { done: res.done.map(function (l) { return l.lpo_no; }), skipped: res.skipped, asked: res.asked,
-      refused: res.refused.map(function (l) { return l.lpo_no; }), version: res.version };
+      refused: res.refused.map(function (l) { return l.lpo_no; }), results: res.results, version: res.version };
   }
 };

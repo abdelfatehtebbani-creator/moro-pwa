@@ -165,9 +165,9 @@ var CAPS = (function () {
     'requests.fulfil':   ['nav.requests', 'requests.fulfil', 'requests.cancel', 'requests.all', 'requests.reject'],
     'reports.view':      ['nav.reports'],
     'reports.charts':    ['nav.reports', 'charts.view'],
-    'lpo.view':          ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.signatures'],
-    'lpo.create':        ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.save', 'lpo.delete', 'lpo.comment', 'lpo.signatures'],
-    'lpo.approve':       ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.decide', 'lpo.review', 'lpo.comment', 'lpo.amend', 'lpo.pass', 'lpo.approveMany', 'lpo.signatures'],
+    'lpo.view':          ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.signatures', 'lpo.sheetSigs'],
+    'lpo.create':        ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.save', 'lpo.delete', 'lpo.comment', 'lpo.signatures', 'lpo.sheetSigs'],
+    'lpo.approve':       ['nav.lpo', 'lpo.list', 'lpo.get', 'lpo.decide', 'lpo.review', 'lpo.comment', 'lpo.amend', 'lpo.pass', 'lpo.approveMany', 'lpo.signatures', 'lpo.sheetSigs'],
     'lpo.terms':         ['lpo.settings', 'lpo.signatures'],
     // «متابعة الأوامر»: what came of each order; and its state put by hand (the stock never changes)
     'lpo.track':         ['nav.lpo', 'lpo.track'],

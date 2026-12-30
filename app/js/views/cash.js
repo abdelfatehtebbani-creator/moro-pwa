@@ -187,7 +187,7 @@ export async function render(root) {
       h('div.form-actions',
         going ? h('span.pill.soon', t('sending')) : null,
         !going && canDecide && s.status === 'submitted' ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
-        !going && canDecide && s.status === 'submitted' ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
+        !going && canDecide && s.status === 'submitted' && !Data.user.ho_sign ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
         !going && canDecide && s.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
         s.status === 'approved' && canWrite ? h('button.btn', { type: 'button', onclick: () => settler(s, lines) }, t('cash_settle')) : null,
         s.status === 'approved' || s.status === 'settled' ? h('button.btn' + (s.status === 'approved' && canWrite ? '.secondary' : ''), { type: 'button', onclick: () => printSheet(s, lines) }, t('cash_print')) : null,

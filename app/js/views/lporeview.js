@@ -79,6 +79,7 @@ export function notesBox(l, notes, canWrite, onSent) {
 }
 
 export async function renderReview(root, { preview }) {
+  const hoSign = !!(Data.user && Data.user.ho_sign);      // signs in Head Office only: «موافق» alone here
   if (!root.childNodes.length) root.replaceChildren(h('p.muted', '…'));
   let d;
   const open = new Set(), picked = new Set(), more = new Set(), held = new Set();
@@ -278,8 +279,9 @@ export async function renderReview(root, { preview }) {
         h('span', t('rv_owed') + ': ', h('b', qr(s.owed)), d.accounts_start ? h('small', ' (' + t('rv_owed_since', { d: fmtDate(d.accounts_start) }) + ')') : null),
         h('span', t('rv_month') + ': ', h('b', qr(s.month))), h('span', t('rv_open') + ': ', h('b.num', String(s.open || 0)))),
       notesBox(l, o.notes, true, () => load()), isHeld(o) ? h('p.muted', t('rv_held_note')) : null,
+      !none && hoSign ? h('p.muted', t('ho_sign_hint')) : null,
       h('div.rv-acts', isHeld(o) ? heldButtons(o) : null,
-        none ? null : h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: (e) => decide(o, true, true, e.target) }, t('lpo_approve_sign')),
+        none || hoSign ? null : h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: (e) => decide(o, true, true, e.target) }, t('lpo_approve_sign')),
         none ? null : h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: (e) => decide(o, true, false, e.target) }, t('lpo_ok_nosign')),
         h('button.btn.danger', { type: 'button', onclick: (e) => decide(o, false, false, e.target) }, t('lpo_reject')),
         h('button.btn.secondary', { type: 'button', onclick: () => preview(l, o.lines) }, t('lpo_preview')))];
@@ -289,7 +291,7 @@ export async function renderReview(root, { preview }) {
   function drawFoot() {
     const sel = d.orders.filter((o) => picked.has(o.lpo.lpo_id) && !isHeld(o));
     foot.replaceChildren(h('span', sel.length ? t('rv_selected', { n: sel.length, of: d.orders.length, total: money(sum(sel)) + ' QR' }) : t('rv_pick'), d.orders.some(isHeld) ? h('small.muted', ' · ' + t('rv_n_held', { n: d.orders.filter(isHeld).length })) : null),
-      h('button.btn', { type: 'button', disabled: !sel.length, onclick: (e) => many(sel, true, e.target) }, t('rv_sign_many')),
+      ...(hoSign ? [] : [h('button.btn', { type: 'button', disabled: !sel.length, onclick: (e) => many(sel, true, e.target) }, t('rv_sign_many'))]),
       h('button.btn.secondary', { type: 'button', disabled: !sel.length, onclick: (e) => many(sel, false, e.target) }, t('rv_ok_many')));
   }
   const sum = (os) => os.reduce((s, o) => s + Number(o.lpo.total || 0), 0);

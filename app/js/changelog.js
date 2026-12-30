@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.468', date: '2026-12-30',
+    ar: { news: ['أوامر الشراء LPO: الأمر المعتمد من Head Office يُطبع بتوقيع المعتمد المحفوظ هناك. ما اعتُمد قبل ذلك يُطبع كما كان.'] },
+    en: { news: ['LPO: an LPO approved in Head Office prints with the approver’s signature saved there. Those approved before print as they did.'] } },
   { v: '0.9.467', date: '2026-12-30',
     ar: { news: ['بطاقة الصنف: خانة جديدة «رمز الفاتورة». الرمز المكتوب فيها يُطبع في فاتورة المحل، والصنف بلا رمز يُطبع برقمه في MORO.'],
       admin: ['«المواد»: زر «استيراد رموز الفاتورة» يحفظ رموز أصناف كثيرة من ملف CSV (عمودا item_id و inv_code).'] },

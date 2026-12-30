@@ -161,6 +161,7 @@ var Counts = {
     var c = Repo.find('Counts', 'count_id', p.count_id);
     Util.require(c, 'not_found');
     Util.require(c.status === 'open', 'count_closed');
+    var signed = Sign.own(session, p.sign);           // before anything is posted
     var lines = Repo.all('CountLines').filter(function (l) { return l.count_id === c.count_id; });
     var th = Counts.theory(String(c.date), lines.map(function (l) { return l.item_id; }));
     var pr = Counts.prices(lines.map(function (l) { return l.item_id; }));
@@ -203,7 +204,7 @@ var Counts = {
         fixed++;
       });
       // sign: approved with «إعتماد» (the approver's signature prints on the count sheet), not «موافق»
-      Repo.update('Counts', 'count_id', c.count_id, { status: 'approved', approved_by: session.user_id, approved_at: Util.nowIso(), signed: p.sign === true });
+      Repo.update('Counts', 'count_id', c.count_id, { status: 'approved', approved_by: session.user_id, approved_at: Util.nowIso(), signed: signed });
       Audit.log(session.user_id, 'count_approve', 'Counts', c.count_id, null, { adjustments: saved.length, expiries: fixed });
       return { adjustments: saved.length, expiries: fixed, version: Version.bump() };
     });

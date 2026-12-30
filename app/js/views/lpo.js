@@ -11,7 +11,7 @@ import { combo, field } from '../components.js';
 import * as cash from './cash.js';
 import { writtenName, noteWords, renderReview, notesBox } from './lporeview.js';
 import { renderTrack } from './lpotrack.js';
-import { loadSigs, signBlock, imagesReady } from '../sigs.js';
+import { loadSigs, signBlock, headOfficeSig, imagesReady } from '../sigs.js';
 
 const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
 const PILL = { draft: 'out', submitted: 'soon', approved: 'in', rejected: 'low', cancelled: 'out' };
@@ -164,7 +164,7 @@ async function renderLpo(root) {
           h('button.btn.secondary', { type: 'button', onclick: () => close('') }, t('close')),
           ask ? h('button.btn.danger', { type: 'button', onclick: () => close('reject') }, t('lpo_reject')) : null,
           ask ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => close('ok') }, t('lpo_ok_nosign')) : null,
-          ask ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => close('sign') }, t('lpo_approve_sign')) : null)]);
+          ask && !hoSign() ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => close('sign') }, t('lpo_approve_sign')) : null)]);
       if (pick) decide(pick !== 'reject', pick === 'sign');
     };
     detail.replaceChildren(h('div.card',
@@ -179,11 +179,12 @@ async function renderLpo(root) {
         l.decision_note ? fact(t('lpo_reject_why'), h('b.err-text', l.decision_note)) : null),
       linesTable(lines),
       notesBox(l, notes, l.status === 'submitted' && !going && (canDecide || l.created_by === Data.user.user_id)),
+      !going && canDecide && free && hoSign() ? h('small.muted', t('ho_sign_hint')) : null,
       h('div.form-actions',
         going ? h('span.pill.soon', t('sending')) : null,
         l.status !== 'approved' ? h('button.btn.secondary', { type: 'button', onclick: preview }, t('lpo_preview')) : null,
         !going && canDecide && free ? h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: () => decide(true, false) }, t('lpo_ok_nosign')) : null,
-        !going && canDecide && free ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
+        !going && canDecide && free && !hoSign() ? h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: () => decide(true, true) }, t('lpo_approve_sign')) : null,
         !going && canDecide && l.status === 'submitted' ? h('button.btn.danger', { type: 'button', onclick: () => decide(false) }, t('lpo_reject')) : null,
         own ? h('button.btn', { class: canDecide ? 'secondary' : '', type: 'button', title: t('lpo_late_help'), onclick: () => editor(l, lines, notes, [], locked) }, t('lpo_late_edit')) : null,
         own ? h('button.btn.danger', { type: 'button', onclick: () => removeLpo(l) }, t('delete')) : null,
@@ -492,6 +493,9 @@ function fact(label, value) {
 /** The status; a waiting LPO with a question on it is with purchasing. */
 const statusPill = (l, asked) => (asked && l.status === 'submitted' ? h('span.pill.low', t(l.created_by === Data.user.user_id ? 'rv_st_back' : 'rv_st_held')) : h('span', { class: 'pill ' + PILL[l.status] }, t('lpo_st_' + l.status)));
 
+/** Does this user sign in Head Office only? Then MORO offers them «موافق» alone (the server refuses «إعتماد» too). */
+const hoSign = () => !!(Data.user && Data.user.ho_sign);
+
 /** Without the items the manager refused. */
 const kept = (lines) => lines.filter((x) => x.rejected !== true);
 
@@ -518,8 +522,9 @@ async function sheetDialog(l, lines) {
 
 /** Prints the LPO on one A4 page. */
 async function printLpo(l, lines) {
-  await loadSigs();
-  const area = lpoSheet(l, lines, false);
+  const [ho] = await Promise.all([headOfficeSig(l), loadSigs()]);
+  if (ho === null) return;
+  const area = lpoSheet(l, lines, false, ho);
   area.id = 'print-area';
   document.body.append(area);
   const done = () => { area.remove(); window.removeEventListener('afterprint', done); };
@@ -574,9 +579,9 @@ function jpegPdf(jpeg, w, h) {
 }
 
 /** The approved LPO as a PDF file, drawn from the same sheet that prints. */
-async function lpoPdf(l, lines) {
+async function lpoPdf(l, lines, ho) {
   const [html2canvas] = await Promise.all([loadHtml2canvas(), loadSigs()]);
-  const sheet = lpoSheet(l, lines, false);
+  const sheet = lpoSheet(l, lines, false, ho);
   const box = h('div.lpo-pdf', sheet);
   document.body.append(box);
   try {
@@ -634,9 +639,11 @@ async function sendLpo(l, lines) {
       h('button.btn', { type: 'button', onclick: () => close('wa') }, t('lpo_send_wa')))]);
   if (!how) return;
   if (how === 'party') { (await import('./masters.js')).openParty(l.party_id); return; }
+  const ho = await headOfficeSig(l);
+  if (ho === null) return;
   toast(t('lpo_pdf_making'));
   let file;
-  try { file = await lpoPdf(l, lines); } catch (e) { toast(t('lpo_pdf_failed'), 'err'); return; }
+  try { file = await lpoPdf(l, lines, ho); } catch (e) { toast(t('lpo_pdf_failed'), 'err'); return; }
   if (how === 'pdf') { download(file); return; }
   // two ways, the user picks (making the PDF takes a moment, so each needs a fresh press):
   //  - open the supplier's chat / a new e-mail to them with the intro text, the PDF downloaded to drop in it
@@ -664,8 +671,8 @@ async function sendLpo(l, lines) {
       h('button.btn', { type: 'button', onclick: () => { open(); close(); } }, t(wa ? 'lpo_send_open_chat' : 'lpo_send_open_mail')))]);
 }
 
-/** The LPO laid out like the company's paper form (a preview carries a "not approved" mark). */
-function lpoSheet(l, lines, draft) {
+/** The LPO laid out like the company's paper form (a preview carries a "not approved" mark). ho: the signature Head Office gave for it. */
+function lpoSheet(l, lines, draft, ho) {
   lines = kept(lines);
   const p = Data.parties.get(l.party_id) || {};
   const b = Data.boot || {};
@@ -704,6 +711,6 @@ function lpoSheet(l, lines, draft) {
         h('tr', h('td.lp-b', 'Total (QR)'), h('td.lp-box', money(total)))))),
     h('ol.lp-terms', terms.map((x) => h('li', x.replace(/^\d+[.)]\s*/, '')))),
     // the writer's signature always (previews too); the approver's once approved with «إعتماد»
-    signBlock(true, l.created_by, l.decided_by, l.status === 'approved' && l.signed === true));
+    signBlock(true, l.created_by, l.decided_by, l.status === 'approved' && l.signed === true, '', l.sign_ref ? ho || '' : undefined));
 }
 

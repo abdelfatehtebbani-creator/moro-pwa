@@ -148,10 +148,14 @@ var Lpo = {
     return withLock(function () {
       var l = Repo.find('LPOs', 'lpo_id', p.lpo_id);
       Util.require(l, 'not_found');
+      var ok = p.approve === true;
+      // approved in Head Office: under its record (Sign.gs); the same request again gets the same answer
+      var ref = ok && p.sign_ref ? Sign.ref(session, p) : '';
+      if (ref && l.status === 'approved' && l.sign_ref === ref) return { status: l.status, sign_ref: ref, digest: Sign.digest(l), version: Version.get() };
+      var signed = ok && !ref ? Sign.own(session, p.sign) : false;
       Util.require(l.status === 'submitted', 'lpo_not_submitted');
       // from the review screen: not when it was taken back and sent again with changes since
       if (p.submitted_at !== undefined) Util.require(LpoReview.same(l, p), 'lpo_changed');
-      var ok = p.approve === true;
       if (!ok) Util.require(Util.clean(p.note), 'reason_required');
       else {
         Util.require(!LpoReview.questions(l, LpoReview.notesBy()[l.lpo_id]).length, 'lpo_question_open');
@@ -159,11 +163,13 @@ var Lpo = {
       }
       // sign: approved with «إعتماد» (the approver's signature prints), not «موافق»
       var res = Repo.update('LPOs', 'lpo_id', l.lpo_id, { status: ok ? 'approved' : 'rejected', decided_by: session.user_id,
-        decided_at: Util.nowIso(), decision_note: Util.clean(p.note), signed: ok && p.sign === true, updated_at: Util.nowIso() });
+        decided_at: Util.nowIso(), decision_note: Util.clean(p.note), signed: signed, sign_ref: ref, updated_at: Util.nowIso() });
       Audit.log(session.user_id, ok ? 'lpo_approve' : 'lpo_reject', 'LPOs', l.lpo_id, res.before, res.after);
       var gone = ok ? LpoReview.dropRejected([l.lpo_id])[l.lpo_id] || 0 : 0;
       Notify.lpoDecided(l, ok, Util.clean(p.note), session, gone);
-      return { status: res.after.status, version: Version.bump() };
+      var out = { status: res.after.status, version: Version.bump() };
+      if (ref) { out.sign_ref = ref; out.digest = Sign.digest(res.after); }
+      return out;
     });
   },
 
@@ -209,6 +215,7 @@ var Lpo = {
         var uid = String(p.signature && p.signature.user_id || '');
         var data = String(p.signature && p.signature.data || '');
         Util.require(Repo.find('Users', 'user_id', uid), 'not_found');
+        Util.require(!Sign.covered(uid), 'sign_locked');       // it prints on the orders approved before Head Office's
         Util.require(data === '' || (/^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+\/=]+$/.test(data) && data.length <= 45000), 'photo_invalid');
         var ids = Lpo.signatureUsers().filter(function (x) { return x !== uid; });
         if (data) ids.push(uid);
