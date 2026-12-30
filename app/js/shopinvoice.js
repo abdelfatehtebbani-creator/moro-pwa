@@ -9,7 +9,7 @@ const FONT = "MoroInvoice, 'DejaVu Sans', Verdana, sans-serif";
 const LINES = 24, FIRST = 353.51, STEP = 12;   // the lines of the table: how many, the first one's baseline, their height
 const DESC_W = 165;                             // a longer description goes on to a second line
 // fixed texts of the form
-const FORM = { city: 'قطر - الدوحه', fax: '+974 4411 3111', country: 'qatar', sales: 'Sales Person', days: 120,
+const FORM = { city: 'قطر - الدوحه', fax: '+974 4411 3111', country: 'qatar', days: 120,
   foot: ['Please quote Invoice no. when paying. All amounts stated in - QAR', 'Bank: Cash sales factory, Bank Account:'] };
 
 const num = (n, max) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: max || 2 });
@@ -82,7 +82,8 @@ function page(v, shop, rows, no, last) {
   band(249.89);
   [249.89, 267.89, 285.89].forEach((y) => line(40, y, 565, y));
   [40, 145, 250, 355, 460, 565].forEach((x) => line(x, 249.89, x, 285.89));
-  [["Customer's Reference", v.order_no], ['Sales Person', FORM.sales], ['Your VAT no.', ''], ['Date of Sale', dmy(v.date)], ['Due Date', dmy(addDays(v.date, FORM.days))]]
+  // the sales person: who issued the invoice
+  [["Customer's Reference", v.order_no], ['Sales Person', (Data.userNames || {})[v.created_by] || 'Sales Person'], ['Your VAT no.', ''], ['Date of Sale', dmy(v.date)], ['Due Date', dmy(addDays(v.date, FORM.days))]]
     .forEach(([head, val], i) => { text(92.5 + 105 * i, 262.51, head, { align: 'middle' }); text(92.5 + 105 * i, 280.51, val, { align: 'middle', max: 99 }); });
   text(48, 304.51, 'Payment Terms: Due in ' + FORM.days + ' Days');
 
