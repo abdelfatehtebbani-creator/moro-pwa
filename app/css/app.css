@@ -693,6 +693,14 @@ tr.count-diff td:first-child { border-inline-start: 4px solid #e67e22; font-weig
 @page wide { size: A4 landscape; margin: 10mm 8mm 14mm; }
 @media print { #print-area.pr-wide { page: wide; font-size: 7.5pt; } #print-area.pr-wide .pr-table { table-layout: auto; width: 100%; }
   #print-area.pr-wide .pr-table th, #print-area.pr-wide .pr-table td { padding: 2pt 3pt; font-size: 7.5pt; white-space: normal; overflow-wrap: anywhere; } }
+/* the shop invoice (js/shopinvoice.js): each page is one A4 drawing */
+@font-face { font-family: MoroInvoice; src: url(../fonts/DejaVuSans.woff2) format('woff2'); }
+@page shopinv { size: A4; margin: 0; @bottom-center { content: none; } @bottom-left { content: none; } }
+@media print {
+  #print-area.shop-invoice { page: shopinv; }
+  .shop-invoice .si-page { display: block; width: 210mm; height: 296.8mm; font-kerning: none; break-after: page; break-inside: avoid; }
+  .shop-invoice .si-page:last-child { break-after: auto; }
+}
 @page lpo { margin: 14mm 10mm 12mm; @bottom-center { content: none; } @bottom-left { content: none; } }
 .recent-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .recent-head h2 { margin: 0; }

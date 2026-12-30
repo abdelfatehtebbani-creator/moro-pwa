@@ -2,6 +2,9 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.465', date: '2026-12-30',
+    ar: { news: ['فواتير المحلات: الفاتورة المطبوعة بعد استلام الطلبية صارت بنموذج فاتورة الشركة نفسه: الشعار، ورقم الفاتورة وتاريخها، ومرجع العميل (رقم الطلبية)، وتاريخ الاستحقاق، وجدول الأصناف، والمجموع في الصفحة الأخيرة.'] },
+    en: { news: ['Shop invoices: the invoice printed once an order is received is now in the company\u2019s own invoice form: logo, invoice number and date, customer\u2019s reference (the order number), due date, the items, and the total on the last page.'] } },
   { v: '0.9.464', date: '2026-12-27',
     ar: { news: ['تعديل أمر شراء بعد إرساله: الصنف الذي رفضه المدير أو غيّر كميته يبقى كما قرّر، ولا يُعدَّل.'] },
     en: { news: ['Changing an LPO after sending: an item the manager refused, or set the quantity of, stays as decided and cannot be changed.'] } },
