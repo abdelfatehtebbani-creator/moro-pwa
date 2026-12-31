@@ -2,6 +2,15 @@
 // ("What's new"), with what they need to do. Newest first. Add an entry with every release.
 //   todo: for everyone; admin: only for users who manage users (the admin).
 export const CHANGELOG = [
+  { v: '0.9.469', date: '2026-12-31',
+    ar: { news: ['«مراجعة المنتظرة»: كل صنف يظهر مرة واحدة ومعه كل ملاحظاته، ولو كان في أكثر من أمر.',
+      'صندوق «قرارك على الأوامر» يبيّن ماذا سيحدث لكل أمر: يُعتمد كما هو، أو دون صنف، أو يُرفض كله. ولا يصل القرار إلى م.المشتريات إلا عند ضغط «إرسال»، أما السؤال فيصله فورًا.',
+      'يمكن للمدير رفض الأمر كله مع السبب، والتراجع عن أي قرار قبل الإرسال.',
+      'تبويب جديد «سجل الأوامر»: أين كل أمر شراء الآن، وكل ما تم عليه: متى، ومن، وماذا فعل، والحالة بعده.'] },
+    en: { news: ['“Review waiting”: each item shows once with everything noticed about it, even when it is on several LPOs.',
+      'The box “Your decision on the LPOs” says what will become of each one: approved as it is, without an item, or refused. Purchasing is told only when the decision is sent; a question goes at once.',
+      'The manager can refuse a whole LPO with a reason, and undo any decision before sending.',
+      'New tab “LPO log”: where each LPO is now, and everything done on it: when, who, what, and the state after it.'] } },
   { v: '0.9.467', date: '2026-12-30',
     ar: { news: ['بطاقة الصنف: خانة جديدة «رمز الفاتورة». الرمز المكتوب فيها يُطبع في فاتورة المحل، والصنف بلا رمز يُطبع برقمه في MORO.'],
       admin: ['«المواد»: زر «استيراد رموز الفاتورة» يحفظ رموز أصناف كثيرة من ملف CSV (عمودا item_id و inv_code).'] },

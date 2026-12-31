@@ -11,6 +11,7 @@ import { combo, field } from '../components.js';
 import * as cash from './cash.js';
 import { writtenName, noteWords, renderReview, notesBox } from './lporeview.js';
 import { renderTrack } from './lpotrack.js';
+import { renderHistory } from './lpohistory.js';
 import { loadSigs, signBlock, imagesReady } from '../sigs.js';
 
 const STATUSES = ['submitted', 'draft', 'approved', 'rejected'];
@@ -46,6 +47,7 @@ async function receipts() {
 
 // the screen's tabs: purchase orders, what became of them, and cash purchases (each shown to whoever may open it)
 let section = '';
+let logOf = '';        // the order whose log is asked for from another tab
 let sentHook = null;
 ['moro:sent', 'moro:rejected'].forEach((ev) => window.addEventListener(ev, (e) => { if (sentHook) sentHook(e); }));
 
@@ -53,16 +55,17 @@ let sentHook = null;
 export function dispose() { cash.dispose(); }
 
 export async function render(root) {
-  const parts = [Data.can('lpo.list') ? 'lpo' : null, Data.can('lpo.track') ? 'track' : null, Data.can('cash.list') ? 'cash' : null].filter(Boolean);
+  const parts = [Data.can('lpo.list') ? 'lpo' : null, Data.can('lpo.track') ? 'track' : null, Data.can('lpo.history') ? 'log' : null, Data.can('cash.list') ? 'cash' : null].filter(Boolean);
   if (!parts.includes(section)) section = parts[0] || 'lpo';
   const box = h('div');
   const bar = h('div.tabs.lpo-sections');
   const count = (p) => (p === 'cash' ? cash.badgeCount() : p === 'lpo' ? lpoCount() : 0);
   const draw = () => {
     bar.replaceChildren(...parts.map((p) => h('button', { type: 'button', class: section === p ? 'on' : '', onclick: () => { section = p; draw(); } },
-      t({ lpo: 'lpo_tab', track: 'lt_title', cash: 'cash_purchases' }[p]), h('span.badge', { hidden: !count(p) }, String(count(p))))));
+      t({ lpo: 'lpo_tab', track: 'lt_title', log: 'lh_title', cash: 'cash_purchases' }[p]), h('span.badge', { hidden: !count(p) }, String(count(p))))));
     if (section === 'track') renderTrack(box, () => section === 'track' && box.isConnected);
-    else (section === 'cash' ? cash.render : renderLpo)(box);
+    else if (section === 'log') { renderHistory(box, { isOpen: () => section === 'log' && box.isConnected, first: logOf }); logOf = ''; }
+    else (section === 'cash' ? cash.render : renderLpo)(box, (id) => { logOf = id; section = 'log'; draw(); });
   };
   root.replaceChildren(parts.length > 1 ? bar : '', box);
   draw();
@@ -74,7 +77,7 @@ function lpoCount() {
   return (Number(b.lpo_pending) || 0) + (Number(b.lpo_asked) || 0) + (b.lpo_decided || []).filter((x) => String(x[2] || '') > seen).length;
 }
 
-async function renderLpo(root) {
+async function renderLpo(root, openLog) {
   const canWrite = Data.can('lpo.save');
   const canDecide = Data.can('lpo.decide');
   const list = h('tbody', h('tr', h('td.empty', { colspan: 7 }, '…')));
@@ -96,7 +99,7 @@ async function renderLpo(root) {
     const at = filter;
     listCard.hidden = at === 'review';
     reviewBox.hidden = at !== 'review';
-    if (at === 'review') renderReview(reviewBox, { preview: (l, lines) => sheetDialog(l, lines) });
+    if (at === 'review') renderReview(reviewBox, { preview: (l, lines) => sheetDialog(l, lines), openLog: Data.can('lpo.history') ? openLog : null });
     let res;
     try { res = await call('lpo.list', at && at !== 'review' ? { status: at } : {}); } catch (e) { if (at !== 'review') toast(errText(e), 'err'); return; }
     nextNo = res.next_no;
@@ -644,7 +647,10 @@ async function sendLpo(l, lines) {
   //  - the device's share window with the PDF attached (pick WhatsApp / the mail app, then the supplier)
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
   const wa = how === 'wa';
+  // for «سجل الأوامر»: that it was opened to be sent; whether the message left is not known here
+  const note = (by) => { call('lpo.sent', { lpo_id: l.lpo_id, how: by }).catch(() => { /* the log misses it */ }); };
   const open = () => {
+    note(how);
     download(file);
     if (wa) window.open((phone ? 'https://wa.me/' + phone : 'https://wa.me/') + '?text=' + encodeURIComponent(text), '_blank');
     else location.href = 'mailto:' + String(p.email || '').trim() + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
@@ -658,7 +664,7 @@ async function sendLpo(l, lines) {
       h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('close')),
       canShare ? h('button.btn.secondary', { type: 'button', onclick: () => {
         if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
-        navigator.share({ files: [file], title: subject, text }).catch(() => {});
+        navigator.share({ files: [file], title: subject, text }).then(() => note('share')).catch(() => {});
         close();
       } }, t('lpo_send_share')) : null,
       h('button.btn', { type: 'button', onclick: () => { open(); close(); } }, t(wa ? 'lpo_send_open_chat' : 'lpo_send_open_mail')))]);

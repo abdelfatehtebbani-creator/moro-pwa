@@ -156,13 +156,15 @@ var Lpo = {
       else {
         Util.require(!LpoReview.questions(l, LpoReview.notesBy()[l.lpo_id]).length, 'lpo_question_open');
         Util.require(!LpoReview.allRejected(l.lpo_id), 'lpo_all_refused');
+        Util.require(!LpoReview.refusal(l, LpoReview.notesBy()[l.lpo_id]), 'lpo_refuse_open');
       }
+      var on = ok ? LpoReview.decidedOn(l) : [];
       // sign: approved with «إعتماد» (the approver's signature prints), not «موافق»
       var res = Repo.update('LPOs', 'lpo_id', l.lpo_id, { status: ok ? 'approved' : 'rejected', decided_by: session.user_id,
         decided_at: Util.nowIso(), decision_note: Util.clean(p.note), signed: ok && p.sign === true, updated_at: Util.nowIso() });
       Audit.log(session.user_id, ok ? 'lpo_approve' : 'lpo_reject', 'LPOs', l.lpo_id, res.before, res.after);
-      var gone = ok ? LpoReview.dropRejected([l.lpo_id])[l.lpo_id] || 0 : 0;
-      Notify.lpoDecided(l, ok, Util.clean(p.note), session, gone);
+      if (ok) LpoReview.dropRejected([l.lpo_id]);
+      Notify.lpoDecided(l, ok, Util.clean(p.note), session, on);
       return { status: res.after.status, version: Version.bump() };
     });
   },
@@ -182,6 +184,20 @@ var Lpo = {
         ar: { title: 'حُذف LPO ' + l.lpo_no, body: session.display_name + ' · بعد سؤالك عنه' }, en: { title: 'LPO ' + l.lpo_no + ' deleted', body: session.display_name + ' · after your question' }, page: 'lpo', badge: 0 });
       else if (sent) Notify.lpoDeleted(l, session);
       return { version: Version.bump() };
+    });
+  },
+
+  /** The approved order was sent to its supplier from the app (by WhatsApp, e-mail or the device's share window): written in its history only. p: {lpo_id, how} */
+  sent: function (session, p) {
+    var how = String(p.how || '');
+    Util.require(['wa', 'mail', 'share'].indexOf(how) >= 0, 'bad_request');
+    return withLock(function () {
+      var l = Repo.find('LPOs', 'lpo_id', p.lpo_id);
+      Util.require(l, 'not_found');
+      Util.require(l.created_by === session.user_id || Perm.has(session, 'lpo.decide'), 'forbidden');
+      Util.require(l.status === 'approved', 'lpo_not_approved', l.lpo_no);
+      Audit.log(session.user_id, 'lpo_sent', 'LPOs', l.lpo_id, null, { lpo_no: l.lpo_no, how: how });
+      return { version: Version.get() };
     });
   },
 
@@ -242,13 +258,14 @@ var Notify = {
       ar: { title: 'حُذف LPO ' + l.lpo_no + ' قبل اعتمادك', body: body }, en: { title: 'LPO ' + l.lpo_no + ' deleted before your approval', body: body },
       page: 'lpo', badge: LpoReview.pending() });
   },
-  /** gone: how many items the manager refused, taken off the approved order. */
-  lpoDecided: function (lpo, ok, note, session, gone) {
+  /** on: what the manager decided on the items of the approved order (LpoReview.decidedOn): told here, not before. */
+  lpoDecided: function (lpo, ok, note, session, on) {
     if (lpo.created_by === session.user_id) return;
+    on = on || [];
     var party = (Repo.find('Parties', 'party_id', lpo.party_id) || {}).name || '';
     Push.toUsers([lpo.created_by], {
-      ar: { title: 'LPO ' + lpo.lpo_no + (ok ? ' اعتُمد' : ' رُفض'), body: party + (ok ? (gone ? ' · دون الأصناف المرفوضة: ' + gone : '') + ' · يمكنك طباعته الآن' : ' · ' + note) },
-      en: { title: 'LPO ' + lpo.lpo_no + (ok ? ' approved' : ' rejected'), body: party + (ok ? (gone ? ' · without the refused items: ' + gone : '') + ' · you can print it now' : ' · ' + note) },
+      ar: { title: 'LPO ' + lpo.lpo_no + (ok ? ' اعتُمد' : ' رُفض'), body: party + (ok ? (on.length ? ' · ' + LpoReview.decidedWords(on, true) : '') + ' · يمكنك طباعته الآن' : ' · ' + note) },
+      en: { title: 'LPO ' + lpo.lpo_no + (ok ? ' approved' : ' rejected'), body: party + (ok ? (on.length ? ' · ' + LpoReview.decidedWords(on, false) : '') + ' · you can print it now' : ' · ' + note) },
       page: 'lpo', badge: 1 });
   },
   /** New items added while an LPO was received: whoever keeps the items list completes them (the other language's name, the picture). */
