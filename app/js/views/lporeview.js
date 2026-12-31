@@ -1,7 +1,9 @@
-// The LPOs awaiting approval as ONE summary (server/LpoReview.gs): how much in all, what is worth a stop, the items and
-// the suppliers of all the orders together; then one row per order to decide. An order's lines, the comments exchanged
-// with purchasing and its own buttons show only when it is opened (the user wanted no summary per order).
-// Any item is decided on its own («قرار»): refused, its quantity changed, or a question about it, on every order that has it.
+// The LPOs awaiting approval as ONE summary (server/LpoReview.gs): how much in all, then what is worth a stop, each item ONCE
+// with everything noticed about it (two remarks on one item must not read as two orders); the items and the suppliers of all
+// the orders together; and a box that says what will become of each order when the decision is sent. An order's lines and the
+// comments exchanged with purchasing show only when it is opened (the user wanted no summary per order).
+// Any item is decided on its own («قرار»): another quantity, taken off its order, or a question; and a whole order is refused
+// with a reason. Purchasing is told when the manager sends the decision, except of a question, which goes at once.
 import { call } from '../api.js';
 import { Data } from '../data.js';
 import { t, errText, fmtDateTime } from '../i18n.js';
@@ -19,6 +21,8 @@ export const daysText = (n) => {
   return n < 1 ? 'أقل من يوم' : n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : fmtNum(n) + (m >= 3 && m <= 10 ? ' أيام' : m >= 11 ? ' يومًا' : ' يوم');
 };
 const TOP = 5;       // rows of the items and the suppliers before «N others»
+const STOPS = 12;    // items worth a stop shown before «N others»
+const PLAIN = 6;     // orders approved as they are, before «N others»
 // what is worth a stop, and the flags of server/LpoReview.gs it stands for
 const KINDS = { urgent: ['urgent'], twice: ['twice'], price: ['price'], cheaper: ['cheaper'], stock: ['stock', 'idle'], newname: ['unlinked'], nocmp: ['first', 'unit'] };
 const ar = () => document.documentElement.lang === 'ar';
@@ -35,8 +39,16 @@ export function writtenName(x) {
   return a && a.toLowerCase() !== b.toLowerCase() ? [h('bdi', a), ' · ', h('bdi', b)] : [h('bdi', b)];
 }
 
+/** «أمر واحد», «أمران», «3 أوامر», «11 أمرًا» / «3 LPOs». */
+export const ordersText = (n) => {
+  if (!ar()) return fmtNum(n) + (n === 1 ? ' LPO' : ' LPOs');
+  const m = n % 100;
+  return n === 1 ? 'أمر واحد' : n === 2 ? 'أمران' : fmtNum(n) + (m >= 3 && m <= 10 ? ' أوامر' : m >= 11 ? ' أمرًا' : ' أمر');
+};
+
 /** A comment, or what was done to an order or an item of it: by the manager (refused, quantity changed) or by purchasing correcting it. */
 export function noteWords(n) {
+  if (n.kind === 'refuse' || n.kind === 'unrefuse') return h('div', h('b', t('rv_n_' + n.kind)), n.note ? [': ', h('bdi', n.note)] : null);
   if (!n.item) return n.kind ? h('div', h('b', t('rv_n_' + n.kind)), n.note ? [' ', h('bdi', 'LPO ' + n.note)] : null) : h('bdi', n.note);
   if (n.kind === 'moved') return h('div', h('b', t('rv_n_moved') + ' '), h('bdi', 'LPO ' + n.note), ': ', h('bdi.rv-nm', n.item));
   if (n.kind === 'edited' || n.kind === 'supplier') return h('div', h('b', t('rv_n_' + n.kind) + ' '), h('bdi.rv-nm', n.item), ' ', t('rv_n_was') + ' ', h('bdi', n.note));
@@ -78,12 +90,13 @@ export function notesBox(l, notes, canWrite, onSent) {
   return h('div.rv-notes', list, h('div.rv-write', input, btn));
 }
 
-export async function renderReview(root, { preview }) {
-  const hoSign = !!(Data.user && Data.user.ho_sign);      // signs in Head Office only: «موافق» alone here
+/** preview(lpo, lines) shows an order as printed; openLog(lpo_id or '') opens «سجل الأوامر» (none for whoever has no access to it). */
+export async function renderReview(root, { preview, openLog }) {
   if (!root.childNodes.length) root.replaceChildren(h('p.muted', '…'));
   let d;
   const open = new Set(), picked = new Set(), more = new Set(), held = new Set();
   let one = '';      // the supplier whose items are shown (one at a time)
+  let sent = null;   // what became of the decision just sent, until the next one is taken
 
   async function load(first) {
     try { d = await call('lpo.review'); } catch (e) {
@@ -96,15 +109,18 @@ export async function renderReview(root, { preview }) {
     // all of them are ticked, until the manager unticks one; not an order back with purchasing (ticked again once it returns)
     d.orders.forEach((o) => {
       const id = o.lpo.lpo_id;
-      if (o.questions.length) { picked.delete(id); held.add(id); } else if (first || held.delete(id)) picked.add(id);
+      if (isHeld(o)) { picked.delete(id); held.add(id); } else if (first || held.delete(id)) picked.add(id);
     });
     draw();
   }
 
   const lineName = (x) => { const it = Data.items.get(x.item_id); return h('span.rv-nm', h('bdi', it ? Data.nameOf(it) : writtenName(x))); };
+  const plainName = (x) => { const it = Data.items.get(x.item_id); return it ? Data.nameOf(it) : x.item_text || x.description; };
+  const lpoNo = (o) => h('bdi', 'LPO ' + o.lpo.lpo_no);
   const stockOf = (x) => fmtNum(Math.round(x.free * 100) / 100) + ' ' + (x.stock_unit || '');
   const kindsOf = (flags) => Object.keys(KINDS).filter((k) => KINDS[k].some((f) => flags.includes(f)));
   const link = (text, fn, attrs) => h('button.link', { type: 'button', ...attrs, onclick: fn }, text);
+  const btn = (key, fn, attrs) => h('button.btn.small.secondary.rv-act', { type: 'button', ...attrs, onclick: fn }, t(key));
   const arrow = (on) => (on ? '▾ ' : ar() ? '◂ ' : '▸ ');
   /** A press that opens or folds a part of the page. */
   const folder = (key, text, attrs) => link(text, () => { more.has(key) ? more.delete(key) : more.add(key); draw(); }, { 'aria-expanded': String(more.has(key)), ...attrs });
@@ -112,83 +128,80 @@ export async function renderReview(root, { preview }) {
   const section = (key, title, hint, body) => h('div', { 'data-fold': 'sec-' + key }, h('h3.rv-sec', folder('sec-' + key, [arrow(more.has('sec-' + key)), t(title)], { class: 'rv-fold' }), ' ', h('small.muted', hint)), more.has('sec-' + key) ? body() : null);
   const bar = (v, max) => h('div.rv-meter', h('i', { style: 'width:' + Math.max(2, (v / (max || 1)) * 100).toFixed(1) + '%' }));
 
+  // ---------- what the manager decided so far
+  const itemKey = (x) => x.item_id || '=' + (x.item_text + '|' + x.description).trim().toLowerCase();
+  const isAsked = (o, x) => o.questions.some((n) => n.item && n.line === x.line);
+  const isHeld = (o) => o.questions.length > 0 && !o.refusal;
+  const noneLeft = (o) => o.lines.every((x) => x.rejected);
+  /** What sending the decision makes of an order: held (with purchasing), no (refused), ok. */
+  const outcome = (o) => (isHeld(o) ? 'held' : o.refusal || noneLeft(o) ? 'no' : 'ok');
+  const askedQty = (x) => x.asked_qty || x.qty;
+  const askedTotal = (o) => o.lines.reduce((s, x) => s + (x.asked_qty ? x.asked_qty * x.price : x.total), 0);
+  /** What would be paid for an order as decided now. */
+  const payable = (o) => (o.refusal || noneLeft(o) ? 0 : Number(o.lpo.total || 0));
+  const sum = (os) => os.reduce((s, o) => s + payable(o), 0);
+  /** The reason given with what was decided on a line. */
+  const whyOf = (o, x) => (x.rejected || x.asked_qty ? o.notes.filter((n) => n.line === x.line && n.kind === (x.rejected ? 'reject' : 'qty') && n.created_at >= o.lpo.submitted_at).map((n) => n.note).pop() || '' : '');
+  /** What was already decided on a line, in a few words. */
+  const marks = (o, x) => [
+    o.refusal ? h('span.pill.low', t('rv_order_off', { n: 'LPO ' + o.lpo.lpo_no })) : x.rejected ? h('span.pill.low', t(noneLeft(o) ? 'rv_order_off' : 'rv_line_off', { n: 'LPO ' + o.lpo.lpo_no }))
+      : x.asked_qty ? h('span.pill.soon', t('rv_changed', { a: fmtNum(x.asked_qty), b: fmtNum(x.qty) })) : null,
+    isAsked(o, x) ? h('span.pill.soon', '💬 ' + t('rv_asked_pill')) : null].filter(Boolean);
+  const gone = (o, x) => x.rejected || !!o.refusal;
+  const act = (o, x) => (o.refusal ? null : btn('rv_act', () => decideItem(x)));
+
   /** The few words said about a line under a kind. */
   const wordsOf = (kind, o, x) => (kind === 'urgent' ? (x.free > 0 ? t('rv_w_stock', { d: daysText(x.cover) }) : t('rv_w_out')) : kind === 'twice' ? twiceWords(o, x)
     : kind === 'price' ? t('rv_w_price', { a: money(x.price), b: money(x.last.price), v: money(x.extra) + ' QR' })
     : kind === 'cheaper' ? t('rv_w_cheaper', { s: partyName(x.best.party_id), a: money(x.best.price), b: money(x.price) })
     : kind === 'stock' ? (x.flags.includes('idle') ? t('rv_w_idle', { d: d.use_days, v: stockOf(x) }) : t('rv_w_stock', { d: daysText(x.cover) }))
-    : kind === 'newname' || kind === 'rest' ? t('rv_w_newname', { q: fmtNum(x.qty) + ' ' + x.unit, p: money(x.price), s: partyName(o.lpo.party_id) })
+    : kind === 'newname' ? t('rv_new_help')
     : t('rv_w_' + KINDS.nocmp.find((f) => x.flags.includes(f))));
-
-  // ---------- what is worth a stop: one row per kind, the items under it with a few words each
-  /** [[item, words]] of a kind ('rest': nothing to notice), the dearest first; an item said once though it is on several orders. */
-  function points(kind) {
-    const by = new Map();
-    let amount = 0;
-    d.orders.forEach((o) => o.lines.forEach((x) => {
-      if (kind === 'rest' ? x.flags.some((f) => f !== 'noprice') : !KINDS[kind].some((f) => x.flags.includes(f))) return;
-      if (!x.rejected) amount += x.total;
-      const words = wordsOf(kind, o, x);
-      const key = [itemKey(x), words, x.rejected, x.asked_qty || '', isAsked(o, x)].join('|');
-      const g = by.get(key) || { o, x, words, total: 0 };
-      g.total += x.total;
-      by.set(key, g);
-    }));
-    return { amount, list: [...by.values()].sort((a, b) => b.total - a.total) };
-  }
-  const itemKey = (x) => x.item_id || '=' + (x.item_text + '|' + x.description).trim().toLowerCase();
-  const isAsked = (o, x) => o.questions.some((n) => n.item && n.line === x.line);
-  const isHeld = (o) => o.questions.length > 0;
-  /** What was already decided on a line: refused, another quantity, a question sent. */
-  const marks = (o, x) => [x.rejected ? h('span.pill.low', t('rv_refused')) : x.asked_qty ? h('span.pill.soon', t('rv_changed', { a: fmtNum(x.asked_qty), b: fmtNum(x.qty) })) : null,
-    isAsked(o, x) ? h('span', { title: t('rv_notes') }, '💬') : null].filter(Boolean).flatMap((m) => [' ', m]);
-  const act = (x) => h('button.btn.small.secondary.rv-act', { type: 'button', onclick: () => decideItem(x) }, t('rv_act'));
-
   function twiceWords(o, x) {
     const wait = [...new Set([String(o.lpo.lpo_no), ...(x.others || []).filter((y) => !y.approved).map((y) => y.lpo_no)])].sort((a, b) => a - b);
     const okd = [...new Set((x.others || []).filter((o) => o.approved).map((o) => o.lpo_no))];
     return [wait.length > 1 ? t('rv_w_twice', { n: 'LPO ' + wait.join(', ') }) : '', okd.length ? t('rv_w_twice_ok', { n: 'LPO ' + okd.join(', ') }) : ''].filter(Boolean).join(' · ');
   }
-  const stop = (g) => h('div.rv-stop', h('div', { class: 'rv-said' + (g.x.rejected ? ' rv-off' : '') }, lineName(g.x), h('span.rv-det', h('bdi', g.words), marks(g.o, g.x))), act(g.x));
-  function stops() {
-    const rows = Object.keys(KINDS).map((k) => [k, points(k)]).filter(([, p]) => p.list.length).map(([k, p]) => {
-      const all = more.has(k) || p.list.length <= 3;
-      return h('tr', { class: k === 'newname' ? 'rv-new' : '', 'data-fold': k }, h('td', { class: 'rv-kind' + (k === 'urgent' ? ' bad' : '') }, t('rv_k_' + k), k === 'newname' ? h('small', t('rv_new_help')) : k === 'urgent' ? h('small', t('rv_urgent_help')) : null),
-        h('td', p.list.slice(0, all ? undefined : 2).map(stop),
-          all ? null : link(t('rv_more_items', { n: p.list.length - 2 }), () => { more.add(k); draw(); })),
-        h('td.rv-m', qr0(p.amount)));
-    });
-    const lead = (kind, cls, os, row) => (os.length ? h('tr', { class: 'rv-lead' }, h('td', { class: 'rv-kind ' + cls }, t('rv_k_' + kind), h('small', t('rv_' + kind + '_help'))), h('td', os.map(row)), h('td.rv-m', qr0(sum(os)))) : null);
-    const name = (o) => h('div', h('b', h('bdi', 'LPO ' + o.lpo.lpo_no)), ' · ', h('bdi', partyName(o.lpo.party_id)));
-    // the orders purchasing corrected and sent back, then those still with it
-    const back = lead('back', 'ok', d.orders.filter((o) => o.round.length && !isHeld(o)), (o) => h('div.rv-stop', h('div', name(o), o.round.map((n) => h('div', { class: n.user_id === o.lpo.created_by ? '' : 'muted' }, noteWords(n)))),
-      h('button.btn.small.secondary.rv-act', { type: 'button', onclick: () => goTo(o) }, t('rv_open_one'))));
-    const asked = lead('asked', 'muted', d.orders.filter(isHeld), (o) => h('div.rv-stop', h('div', name(o), o.questions.map((n) => h('div', noteWords(n)))), h('div.rv-held', heldButtons(o))));
-    // the rest stays folded; opened, its items are decided on like the others
-    const rest = points('rest'), on = more.has('rest'), fold = (text, attrs) => folder('rest', text, attrs);
-    return h('table.rv-t.rv-stops', h('tbody', back, asked, rows, rest.list.length ? h('tr', { 'data-fold': 'rest' }, h('td.rv-kind.ok', fold([arrow(on), t(rows.length ? 'rv_rest' : 'rv_all_normal')], { class: 'link rv-fold' })),
-      h('td', h('div.muted', t('rv_rest_help')), on ? rest.list.map(stop) : null, fold(on ? t('rv_hide') : t('rv_show_items', { n: rest.list.length }))),
-      h('td.rv-m', qr0(rest.amount))) : null));
+
+  // ---------- the items, each one once: its orders under its name, everything noticed beside it, its amount, the decision
+  /** [{list: [{o, x}], kinds, total}], what is urgent first, then the dearest (as asked, so that nothing moves once decided on). */
+  function groups() {
+    const by = new Map();
+    d.orders.forEach((o) => o.lines.forEach((x) => {
+      const g = by.get(itemKey(x)) || { list: [], kinds: [], total: 0 };
+      g.list.push({ o, x });
+      g.total += askedQty(x) * x.price;
+      by.set(itemKey(x), g);
+    }));
+    by.forEach((g) => { g.kinds = kindsOf(g.list.flatMap(({ x }) => x.flags)); });
+    const hot = (g) => (g.kinds.includes('urgent') ? 0 : 1);
+    return [...by.values()].sort((a, b) => hot(a) - hot(b) || b.total - a.total);
+  }
+  function itemRow(g) {
+    const { list } = g, x0 = list[0].x, off = list.every(({ o, x }) => gone(o, x));
+    // one remark of several orders is said once; when it differs, with the order it is about
+    const words = (k) => {
+      const by = new Map();
+      list.filter(({ x }) => kindsOf(x.flags).includes(k)).forEach(({ o, x }) => { const w = wordsOf(k, o, x); if (w) by.set(w, (by.get(w) || []).concat(o.lpo.lpo_no)); });
+      return [...by].map(([w, nos], i) => [i ? ' · ' : '', h('bdi', w), by.size > 1 ? [' (', h('bdi', 'LPO ' + [...new Set(nos)].join(', ')), ')'] : null]);
+    };
+    const why = [...new Set(list.map(({ o, x }) => (o.refusal ? o.refusal.note : whyOf(o, x))).filter(Boolean))];
+    const back = list.filter(({ o, x }) => x.rejected && !o.refusal);
+    const pay = list.reduce((s, { o, x }) => s + (gone(o, x) ? 0 : x.total), 0);
+    return h('div', { class: 'rv-it' + (off ? ' rv-gone' : '') + (g.kinds.includes('newname') ? ' rv-new' : '') },
+      h('div.rv-it-nm', lineName(x0), list.slice(0, 4).map(({ o, x }) => h('small.muted', lpoNo(o), ' · ', h('bdi.num', fmtNum(x.qty) + ' ' + x.unit + ' × ' + money(x.price)))), list.length > 4 ? h('small.muted', t('rv_and_more', { n: list.length - 4 })) : null),
+      h('div.rv-it-why', g.kinds.map((k) => h('div', h('b', { class: 'rv-k-' + k }, t('rv_k_' + k) + ': '), words(k)))),
+      h('div.rv-m', qr0(off ? g.total : pay)),
+      h('div.rv-it-do', list.flatMap(({ o, x }) => marks(o, x)), why.map((w) => h('small.muted', '«', h('bdi', w), '»')),
+        off ? (back.length === list.length ? btn('rv_undo', (e) => restore(back, e.target)) : null) : btn('rv_act', () => decideItem(x0))));
   }
 
-  /** Opens an order in the list of decisions, and shows it. */
-  function goTo(o) {
-    more.add('sec-orders'); open.add(o.lpo.lpo_id); draw();
-    const el = root.querySelector('.rv-on');
-    if (el) el.scrollIntoView({ block: 'center' });
-  }
-  /** Can the items asked about go back alone, and the others be approved? */
-  const canPass = (o) => o.questions.every((n) => n.item) && o.lines.some((x) => !x.rejected && !isAsked(o, x));
-  const heldButtons = (o) => [
-    canPass(o) ? h('button.btn.small.secondary.rv-act', { type: 'button', title: t('rv_pass_help'), onclick: (e) => heldDo(e.target, 'lpo.pass', { lpo_id: o.lpo.lpo_id, submitted_at: o.lpo.submitted_at }) }, t('rv_pass')) : null,
-    h('button.btn.small.secondary.rv-act', { type: 'button', title: t('rv_withdraw_help'), onclick: (e) => heldDo(e.target, 'lpo.comment', { lpo_id: o.lpo.lpo_id, withdraw: true, client_id: Date.now() + '-' + Math.random().toString(16).slice(2) }) }, t('rv_withdraw'))];
-  async function heldDo(btn, action, p) {
-    btn.disabled = true;
-    try {
-      const r = await call(action, p);
-      toast(r.lpo_no ? t('rv_passed', { n: 'LPO ' + r.lpo_no }) : t('rv_withdrawn'), 'ok');
-    } catch (e) { toast(errText(e), 'err'); }
-    after();
+  /** The orders purchasing corrected and sent back: what was asked, answered and changed. */
+  function leads() {
+    const list = d.orders.filter((o) => o.round.length && outcome(o) !== 'held');
+    return list.length ? h('div.rv-back', h('b.rv-kind.ok', t('rv_k_back')), list.map((o) => h('div.rv-stop',
+      h('div', h('b', lpoNo(o)), ' · ', h('bdi', partyName(o.lpo.party_id)), o.round.map((n) => h('div', { class: n.user_id === o.lpo.created_by ? '' : 'muted' }, noteWords(n)))),
+      btn('rv_open_one', () => goTo(o))))) : null;
   }
 
   /** The first TOP rows, the rest summed in one line that opens them. */
@@ -221,15 +234,15 @@ export async function renderReview(root, { preview }) {
   function supplierItems(id) {
     const list = d.orders.filter((o) => o.lpo.party_id === id).flatMap((o) => o.lines.map((x) => ({ o, x }))).sort((a, b) => b.x.total - a.x.total);
     return h('tr.rv-supitems', { 'data-sup': id }, h('td', { colspan: 4 }, list.map(({ o, x }) => h('div.rv-stop',
-      h('div', { class: 'rv-said' + (x.rejected ? ' rv-off' : '') }, lineName(x),
-        h('div.rv-det', h('span', t('rv_sup_line', { q: fmtNum(x.qty) + ' ' + x.unit, p: money(x.price), n: 'LPO ' + o.lpo.lpo_no })), marks(o, x),
-          x.rejected ? null : kindsOf(x.flags).map((k) => h('div', { class: 'rv-hint' + (k === 'urgent' ? ' bad' : '') }, h('b', t('rv_k_' + k)), k === 'newname' ? null : [': ', h('bdi', wordsOf(k, o, x))])))),
-      h('b', { class: 'rv-amt' + (x.rejected ? ' rv-off' : '') }, h('bdi.num', money(x.total))), act(x)))));
+      h('div', { class: 'rv-said' + (gone(o, x) ? ' rv-off' : '') }, lineName(x),
+        h('div.rv-det', h('span', t('rv_sup_line', { q: fmtNum(x.qty) + ' ' + x.unit, p: money(x.price), n: 'LPO ' + o.lpo.lpo_no })), ' ', marks(o, x),
+          gone(o, x) ? null : kindsOf(x.flags).map((k) => h('div', { class: 'rv-hint' + (k === 'urgent' ? ' bad' : '') }, h('b', t('rv_k_' + k)), k === 'newname' ? null : [': ', h('bdi', wordsOf(k, o, x))])))),
+      h('b', { class: 'rv-amt' + (gone(o, x) ? ' rv-off' : '') }, h('bdi.num', money(x.total))), act(o, x)))));
   }
 
   function suppliersTable() {
     const by = {};
-    d.orders.forEach((o) => { by[o.lpo.party_id] = (by[o.lpo.party_id] || 0) + Number(o.lpo.total || 0); });
+    d.orders.forEach((o) => { by[o.lpo.party_id] = (by[o.lpo.party_id] || 0) + payable(o); });
     const rows = Object.keys(by).map((id) => ({ id, total: by[id], owed: (d.suppliers[id] || {}).owed || 0 })).sort((a, b) => b.total - a.total);
     return h('table.rv-t', h('thead', h('tr', h('th', t('supplier')), h('th', t('rv_these')), h('th.rv-wide', ''), h('th', t('rv_owed_now')))),
       h('tbody', top('suppliers', rows, (x) => [h('tr', { class: 'rv-sup' + (one === x.id ? ' rv-on' : ''), 'data-sup': x.id, onclick: (e) => showSupplier(x.id, e.currentTarget) },
@@ -238,214 +251,299 @@ export async function renderReview(root, { preview }) {
         (rest, more1) => h('tr', h('td', link(t('rv_other_sup', { n: rest.length }), more1)), h('td.rv-m', num0(total(rest))), h('td.rv-wide', bar(total(rest), rows[0].total)), h('td', num0(rest.reduce((s, x) => s + x.owed, 0)))))));
   }
 
-  // ---------- the decision: one row per order; its lines, the comments and its own buttons only when opened
+  /** A line of an opened order, compared. */
   function lineRow(o, x) {
     const has = (k) => x.flags.includes(k);
     const cell = (label, ...kids) => h('td', { 'data-l': label }, kids);
     const none = ['unlinked', 'first', 'unit', 'noprice'].find(has);
     const days = (n) => (n === undefined ? h('span.muted', t('rv_no_use')) : daysText(n));
-    return h('tr', { class: x.rejected ? 'rv-off' : '' },
-      h('td.rv-name', lineName(x), marks(o, x), has('twice') && !x.rejected ? h('small.warn', twiceWords(o, x)) : null, h('div', act(x))),
+    return h('tr', { class: gone(o, x) ? 'rv-off' : '' },
+      h('td.rv-name', lineName(x), ' ', marks(o, x), has('twice') && !gone(o, x) ? h('small.warn', twiceWords(o, x)) : null, h('div', act(o, x))),
       cell(t('qty'), h('bdi.num', fmtNum(x.qty) + ' ' + x.unit)),
       cell(t('rv_price'), h('bdi.num', money(x.price))),
-      cell(t('rv_last'), x.last ? [h('bdi', { class: 'num' + (has('price') ? ' bad' : '') }, money(x.last.price)), ' ', h('small', h('bdi', partyName(x.last.party_id)), ' · ', fmtDate(x.last.date)),
+      cell(t('rv_last'), x.last ? [h('bdi', { class: 'num' + (has('price') ? ' bad' : '') }, money(x.last.price)), ' ', h('small', h('bdi', partyName(x.last.party_id)), ' · ', h('bdi', fmtDate(x.last.date))),
         Math.abs(x.extra) >= 0.01 ? h('small', { class: has('price') ? 'bad' : '' }, t(x.extra > 0 ? 'rv_extra' : 'rv_less', { v: money(Math.abs(x.extra)) + ' QR' })) : null] : h('span.muted', none ? t('rv_w_' + none) : '')),
-      cell(t('rv_best'), !x.item_id ? '' : x.best ? [h('bdi', { class: 'num' + (has('cheaper') ? ' warn' : '') }, money(x.best.price)), h('small', h('bdi', partyName(x.best.party_id)), ' · ', fmtDate(x.best.date))] : h('span.muted', t('rv_no_best'))),
+      cell(t('rv_best'), !x.item_id ? '' : x.best ? [h('bdi', { class: 'num' + (has('cheaper') ? ' warn' : '') }, money(x.best.price)), h('small', h('bdi', partyName(x.best.party_id)), ' · ', h('bdi', fmtDate(x.best.date)))] : h('span.muted', t('rv_no_best'))),
       cell(t('rv_cover'), !x.item_id ? '' : [h('span', { class: has('urgent') ? 'bad' : has('stock') ? 'warn' : '' }, days(x.cover)), h('small', h('bdi.num', stockOf(x)))]),
       cell(t('rv_after'), !x.item_id ? '' : days(x.after)));
   }
 
-  function order(o) {
-    const l = o.lpo, id = l.lpo_id, isOpen = open.has(id);
-    const kinds = kindsOf(o.flags).map((k) => t('rv_k_' + k)).join('، ');
-    const off = o.lines.filter((x) => x.rejected).length;
-    const state = () => [o.talk ? h('div', '💬 ' + t('rv_talk_' + o.talk)) : null, off ? h('div.bad', noneLeft(o) ? t('rv_all_refused') : t('rv_some_refused', { n: off })) : null, noneLeft(o) ? null : kinds ? h('div.warn', ar() ? kinds : kinds.replaceAll('، ', ', ')) : o.talk ? null : h('span.muted', t('rv_normal'))];
-    return [h('tr', { class: isOpen ? 'rv-on' : '' },
-      h('td.rv-check', h('input', { type: 'checkbox', checked: picked.has(id), disabled: isHeld(o), title: isHeld(o) ? t('rv_talk_asked') : null, 'aria-label': 'LPO ' + l.lpo_no, onchange: (e) => { e.target.checked ? picked.add(id) : picked.delete(id); drawFoot(); } })),
-      h('td.rv-no', h('b', h('bdi', 'LPO ' + l.lpo_no))),
-      h('td', h('bdi', partyName(l.party_id)), h('div.rv-narrow', state())), h('td.rv-m', num0(l.total)), h('td.rv-wide', state()),
-      h('td', link(t(isOpen ? 'rv_hide' : 'rv_open_one'), () => { isOpen ? open.delete(id) : open.add(id); draw(); }, { 'aria-expanded': String(isOpen) }))),
-    isOpen ? h('tr.rv-detail', h('td', { colspan: 6 }, details(o))) : null];
+  // ---------- the box: what will become of each order, and the sending
+  /** Opens an order in the box, and shows it. */
+  function goTo(o) {
+    open.add(o.lpo.lpo_id); draw();
+    const el = root.querySelector('[data-lpo="' + o.lpo.lpo_id + '"]');
+    if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  /** Can the items asked about go back alone, and the others be approved? */
+  const canPass = (o) => o.questions.every((n) => n.item) && o.lines.some((x) => !x.rejected && !isAsked(o, x));
+  const heldButtons = (o) => [
+    canPass(o) ? btn('rv_pass', (e) => run(e.target, 'lpo.pass', { lpo_id: o.lpo.lpo_id, submitted_at: o.lpo.submitted_at }, (r) => t('rv_passed', { n: 'LPO ' + r.lpo_no })), { title: t('rv_pass_help') }) : null,
+    btn('rv_withdraw', (e) => run(e.target, 'lpo.comment', { lpo_id: o.lpo.lpo_id, withdraw: true, client_id: newId() }, () => t('rv_withdrawn')), { title: t('rv_withdraw_help') })];
+  const newId = () => Date.now() + '-' + Math.random().toString(16).slice(2);
+  const stampOf = (o) => ({ lpo_id: o.lpo.lpo_id, submitted_at: o.lpo.submitted_at, updated_at: o.lpo.updated_at });
+  async function run(b, action, p, words) {
+    b.disabled = true;
+    try { toast(words(await call(action, p)), 'ok'); } catch (e) {
+      toast(errText(e), 'err');
+      if (e.code === 'offline') { b.disabled = false; return; }
+    }
+    after();
+  }
+  /** Items taken off their orders are back on them. */
+  const restore = (list, b) => run(b, 'lpo.amend', { client_id: newId(), changes: list.map(({ o, x }) => ({ ...stampOf(o), line: x.line, rejected: false })) }, () => t('rv_undone'));
+  const undoOrder = (o, b) => (o.refusal ? run(b, 'lpo.refuse', { ...stampOf(o), undo: true }, () => t('rv_undone')) : restore(o.lines.filter((x) => x.rejected).map((x) => ({ o, x })), b));
+
+  /** Marks a whole order to be refused; the reason is needed. */
+  async function refuseOrder(o) {
+    const done = await dialog((close) => {
+      const why = trackFilled(h('textarea.input#lpo-why', { rows: 3, maxlength: 500 }));
+      const go = h('button.btn.danger', { type: 'button', onclick: async () => {
+        if (!why.value.trim()) { flash(why); return; }
+        go.disabled = true;
+        try { await call('lpo.refuse', { ...stampOf(o), note: why.value.trim() }); close(true); toast(t('rv_saved'), 'ok'); } catch (e) {
+          toast(errText(e), 'err'); go.disabled = false;
+          if (e.code === 'lpo_changed' || e.code === 'lpo_not_submitted') close(true);
+        }
+      } }, t('rv_refuse_all'));
+      return [h('h3', t('rv_refuse_all') + ': ', lpoNo(o)), h('p', h('bdi', partyName(o.lpo.party_id)), ' · ', qr(askedTotal(o))), field(t('lpo_reject_why'), why), h('p.muted', t('rv_not_told')),
+        h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')), go)];
+    });
+    if (done) after();
   }
 
-  const noneLeft = (o) => o.lines.every((x) => x.rejected);
+  /** What becomes of an order when the decision is sent, in words. */
+  function becomes(o) {
+    const id = o.lpo.lpo_id, what = outcome(o);
+    if (what === 'held') return [h('b.warn', t('rv_talk_asked')), o.questions.map((n) => h('small', noteWords(n))), h('div.rv-acts', heldButtons(o))];
+    if (!picked.has(id)) return h('span.muted', t('rv_stays'));
+    if (what === 'no') return [h('b.bad', t('rv_will_no')), h('small.muted', o.refusal ? ['«', h('bdi', o.refusal.note), '»'] : t(o.lines.length > 1 ? 'rv_none_left' : 'rv_only_off'))];
+    const off = o.lines.filter((x) => x.rejected), changed = o.lines.filter((x) => !x.rejected && x.asked_qty);
+    const names = (xs) => [xs.slice(0, 3).map((x, i) => [i ? '، ' : '', h('bdi', plainName(x))]), xs.length > 3 ? ' ' + t('rv_and_more', { n: xs.length - 3 }) : null];
+    return [h('b.okk', t('rv_will_ok')), off.length || changed.length ? null : ' ' + t('rv_as_is'),
+      off.length ? h('small', t('rv_without') + ' ', names(off)) : null, changed.length ? h('small', t('rv_new_qty') + ' ', names(changed)) : null];
+  }
+
+  function order(o) {
+    const l = o.lpo, id = l.lpo_id, isOpen = open.has(id), what = outcome(o), was = askedTotal(o), now = payable(o);
+    return h('div', { class: 'rv-o' + (isOpen ? ' open' : ''), 'data-lpo': id },
+      h('div.rv-o-row',
+        h('div.rv-o-nm', h('input', { type: 'checkbox', checked: picked.has(id), disabled: what === 'held', title: t(what === 'held' ? 'rv_talk_asked' : 'rv_tick_help'), 'aria-label': 'LPO ' + l.lpo_no,
+          onchange: (e) => { e.target.checked ? picked.add(id) : picked.delete(id); draw(); } }),
+        h('div', link([arrow(isOpen), h('b', lpoNo(o))], () => { isOpen ? open.delete(id) : open.add(id); draw(); }, { 'aria-expanded': String(isOpen), class: 'rv-fold', title: t('rv_open_one') }), h('small.muted', h('bdi', partyName(l.party_id))))),
+        h('div.rv-o-to', becomes(o)),
+        h('div.rv-m', qr0(now), Math.abs(was - now) >= 0.5 ? h('small.muted', t('rv_was', { v: txt0(was) })) : null),
+        h('div.rv-o-do', what === 'no' ? link(t('rv_undo'), (e) => undoOrder(o, e.target)) : link(t('rv_refuse_all'), () => refuseOrder(o), { class: 'rv-no-all' }))),
+      isOpen ? h('div.rv-o-in', details(o)) : null);
+  }
 
   function details(o) {
-    const none = noneLeft(o) || isHeld(o), l = o.lpo, s = d.suppliers[l.party_id] || {};
+    const l = o.lpo, s = d.suppliers[l.party_id] || {};
     return [
       h('p.muted', t('lpo_written_by') + ' ', h('bdi', userName(l.created_by)), ' · ', h('bdi', fmtDateTime(new Date(l.submitted_at + '+03:00'))), l.note ? [' · ' + t('note') + ': ', h('bdi', l.note)] : null),
       h('div.rv-lines', h('table', h('thead', h('tr', ['rv_item', 'qty', 'rv_price', 'rv_last', 'rv_best', 'rv_cover', 'rv_after'].map((k) => h('th', t(k))))), h('tbody', o.lines.map((x) => lineRow(o, x))))),
       h('div.rv-supfacts',
         h('span', t('rv_owed') + ': ', h('b', qr(s.owed)), d.accounts_start ? h('small', ' (' + t('rv_owed_since', { d: fmtDate(d.accounts_start) }) + ')') : null),
         h('span', t('rv_month') + ': ', h('b', qr(s.month))), h('span', t('rv_open') + ': ', h('b.num', String(s.open || 0)))),
-      notesBox(l, o.notes, true, () => load()), isHeld(o) ? h('p.muted', t('rv_held_note')) : null,
-      !none && hoSign ? h('p.muted', t('ho_sign_hint')) : null,
-      h('div.rv-acts', isHeld(o) ? heldButtons(o) : null,
-        none || hoSign ? null : h('button.btn', { type: 'button', title: t('lpo_approve_sign_help'), onclick: (e) => decide(o, true, true, e.target) }, t('lpo_approve_sign')),
-        none ? null : h('button.btn.secondary', { type: 'button', title: t('lpo_ok_nosign_help'), onclick: (e) => decide(o, true, false, e.target) }, t('lpo_ok_nosign')),
-        h('button.btn.danger', { type: 'button', onclick: (e) => decide(o, false, false, e.target) }, t('lpo_reject')),
-        h('button.btn.secondary', { type: 'button', onclick: () => preview(l, o.lines) }, t('lpo_preview')))];
+      notesBox(l, o.notes, true, () => { sent = null; load(); }), isHeld(o) ? h('p.muted', t('rv_held_note')) : null,
+      h('div.rv-acts', h('button.btn.secondary', { type: 'button', onclick: () => preview(l, o.lines) }, t('lpo_preview')),
+        openLog ? h('button.btn.secondary', { type: 'button', onclick: () => openLog(l.lpo_id) }, t('lh_of_order')) : null)];
   }
 
-  const foot = h('div.rv-foot');
-  function drawFoot() {
-    const sel = d.orders.filter((o) => picked.has(o.lpo.lpo_id) && !isHeld(o));
-    foot.replaceChildren(h('span', sel.length ? t('rv_selected', { n: sel.length, of: d.orders.length, total: money(sum(sel)) + ' QR' }) : t('rv_pick'), d.orders.some(isHeld) ? h('small.muted', ' · ' + t('rv_n_held', { n: d.orders.filter(isHeld).length })) : null),
-      ...(hoSign ? [] : [h('button.btn', { type: 'button', disabled: !sel.length, onclick: (e) => many(sel, true, e.target) }, t('rv_sign_many'))]),
-      h('button.btn.secondary', { type: 'button', disabled: !sel.length, onclick: (e) => many(sel, false, e.target) }, t('rv_ok_many')));
+  /** «يُعتمد 3 أوامر بمبلغ … ويُرفض أمر واحد». */
+  const summary = (ok, no) => [ok.length ? [t('rv_sum_ok', { n: ordersText(ok.length) }) + ' ', h('b', qr(sum(ok)))] : null, ok.length && no.length ? ' ' + t('rv_and') : null, no.length ? t('rv_sum_no', { n: ordersText(no.length) }) : null, '.'];
+
+  function box() {
+    const plain = d.orders.filter((o) => outcome(o) === 'ok' && !o.lines.some((x) => x.rejected || x.asked_qty) && !open.has(o.lpo.lpo_id) && picked.has(o.lpo.lpo_id));
+    const hide = more.has('plain') || plain.length <= PLAIN + 1 ? [] : plain.slice(PLAIN);
+    const sel = d.orders.filter((o) => picked.has(o.lpo.lpo_id) && !isHeld(o)), ok = sel.filter((o) => outcome(o) === 'ok'), no = sel.filter((o) => outcome(o) === 'no');
+    // Head Office signs for some: here they only agree
+    const hoSign = !!(Data.user && Data.user.ho_sign);
+    const go = (key, sign, cls) => h('button', { type: 'button', class: 'btn' + cls, disabled: !sel.length, onclick: (e) => send(ok, no, sign, e.target) }, t(key));
+    return h('div.rv-box',
+      h('div.rv-box-hd', h('b', t('rv_box')), h('span.pill.soon', t('rv_not_sent'))),
+      d.orders.filter((o) => !hide.includes(o)).map(order),
+      hide.length ? h('div.rv-o', link(t('rv_plain_more', { n: ordersText(hide.length), v: txt0(sum(hide)) + ' QR' }), () => { more.add('plain'); draw(); })) : null,
+      h('div.rv-foot', h('span', sel.length ? [t('rv_on_send') + ' ', summary(ok, no)] : t('rv_pick'), h('small.muted', t('rv_not_told')), hoSign && ok.length ? h('small.muted', t('ho_sign_hint')) : null),
+        !ok.length && no.length ? go('rv_send_no', false, ' danger') : [hoSign ? null : go('rv_sign_send', true, ''), go('rv_ok_send', false, hoSign ? '' : ' secondary')]));
   }
-  const sum = (os) => os.reduce((s, o) => s + Number(o.lpo.total || 0), 0);
+
+  function sentBox() {
+    if (!sent) return null;
+    const list = (ns) => h('bdi', 'LPO ' + ns.join(', '));
+    return h('div.rv-box.ok', h('div.rv-box-hd', h('b', '✓ ' + t('rv_sent')), h('small.muted', h('bdi', fmtDateTime(sent.at)))),
+      h('div.rv-foot', h('div',
+        sent.done.length ? h('div', t('rv_did_ok', { n: ordersText(sent.done.length) }) + ' ', list(sent.done), ' · ', h('b', qr(sent.total))) : null,
+        sent.refused.length ? h('div', t('rv_did_no', { n: ordersText(sent.refused.length) }) + ' ', list(sent.refused)) : null,
+        sent.asked.length ? h('div.warn', t('rv_many_asked', { n: 'LPO ' + sent.asked.join(', ') })) : null,
+        sent.skipped.length ? h('div.bad', t('rv_many_skipped', { n: 'LPO ' + sent.skipped.join(', ') })) : null),
+      openLog ? h('button.btn.secondary', { type: 'button', onclick: () => openLog('') }, t('lh_show')) : null));
+  }
 
   function draw() {
-    if (!d.orders.length) { root.replaceChildren(h('div.card', h('p.empty', t('rv_none')))); return; }
-    const all = sum(d.orders), then = d.month + all;
+    if (!d.orders.length) { root.replaceChildren(h('div.card.rv', sentBox(), h('p.empty', t('rv_none')))); return; }
+    const was = d.orders.reduce((s, o) => s + askedTotal(o), 0), pay = sum(d.orders), then = d.month + pay;
     const pct = d.last_month > 0 ? Math.round((then / d.last_month - 1) * 100) : null;
     const oldest = Math.max(...d.orders.map((o) => daysBetween(String(o.lpo.submitted_at).slice(0, 10), Data.todayIso())));
-    root.replaceChildren(h('div.card.rv',
-      h('div.rv-top', h('div.rv-big', qr0(all)), h('p',
+    const all = groups(), stops = all.filter((g) => g.kinds.length), rest = all.filter((g) => !g.kinds.length), shown = more.has('stops') || stops.length <= STOPS + 1 ? stops : stops.slice(0, STOPS);
+    root.replaceChildren(h('div.card.rv', sentBox(),
+      h('div.rv-top', h('div.rv-big', qr0(was)), h('p',
         t('rv_head', { n: d.orders.length, s: new Set(d.orders.map((o) => o.lpo.party_id)).size }), oldest > 0 ? ' ' + t('rv_oldest', { d: daysText(oldest) }) : '', h('br'),
-        h('span.muted', t('rv_month_then', { v: txt0(then) + ' QR' }), pct === null ? '.' : t(pct > 0 ? 'rv_month_up' : pct < 0 ? 'rv_month_down' : 'rv_month_same', { p: Math.abs(pct), v: txt0(d.last_month) })))),
-      h('h3', t('rv_stops')), h('p.muted.rv-silent', t('rv_silent')), stops(),
-      section('items', 'rv_what', t('rv_n_items', { n: d.items.length }), itemsTable),
-      section('suppliers', 'rv_whom', t('rv_n_sup', { n: new Set(d.orders.map((o) => o.lpo.party_id)).size }), suppliersTable),
-      section('orders', 'rv_decide', t('rv_n_orders', { n: d.orders.length }), () => h('table.rv-t.rv-dec', h('tbody', d.orders.map(order)))), foot,
+        Math.abs(was - pay) >= 0.5 ? [h('b.warn', t('rv_left_pay', { v: txt0(pay) + ' QR' })), h('br')] : null,
+        pay ? h('span.muted', t('rv_month_then', { v: txt0(then) + ' QR' }), pct === null ? '.' : t(pct > 0 ? 'rv_month_up' : pct < 0 ? 'rv_month_down' : 'rv_month_same', { p: Math.abs(pct), v: txt0(d.last_month) })) : null)),
+      leads(),
+      stops.length ? [h('h3', t('rv_stops')), h('p.muted.rv-silent', t('rv_silent')), h('div', shown.map(itemRow)),
+        shown.length < stops.length ? link(t('rv_more_items', { n: stops.length - shown.length }), () => { more.add('stops'); draw(); }) : null] : null,
+      rest.length ? section('rest', stops.length ? 'rv_rest' : 'rv_all_normal', t('rv_n_lines', { n: rest.length }) + ' · ' + t('rv_rest_help'), () => h('div', rest.map(itemRow))) : null,
+      pay ? section('items', 'rv_what', t('rv_n_items', { n: d.items.length }), itemsTable) : null,
+      pay ? section('suppliers', 'rv_whom', t('rv_n_sup', { n: new Set(d.orders.map((o) => o.lpo.party_id)).size }), suppliersTable) : null,
+      box(),
       h('details.rv-how', h('summary', t('rv_how')), h('p.muted', t('rv_help', { u: d.use_days, p: d.limits.price, d: d.limits.days, c: d.limits.cover }),
         d.accounts_start ? ' ' + t('rv_help_owed', { d: fmtDate(d.accounts_start) }) : ''))));
-    drawFoot();
   }
 
   // after a decision: the list again, and the counts in the menu
-  const after = async () => { await load(); Data.refresh().catch(() => { /* the badge follows at the next check */ }); };
+  const after = async (keep) => { if (keep !== true) sent = null; await load(); Data.refresh().catch(() => { /* the badge follows at the next check */ }); };
 
-  async function decide(o, approve, sign, btn) {
-    let note = '';
-    if (!approve) {
-      note = await dialog((close) => {
-        const why = trackFilled(h('textarea.input#lpo-why', { rows: 3 }));
-        return [h('h3', t('lpo_reject') + ' LPO ' + o.lpo.lpo_no), field(t('lpo_reject_why'), why),
-          h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close() }, t('cancel')),
-            h('button.btn.danger', { type: 'button', onclick: () => (why.value.trim() ? close(why.value.trim()) : flash(why)) }, t('lpo_reject')))];
-      });
-      if (!note) return;
-    }
-    btn.disabled = true;
-    try {
-      await call('lpo.decide', { lpo_id: o.lpo.lpo_id, approve, note, sign, submitted_at: o.lpo.submitted_at, updated_at: o.lpo.updated_at });
-      toast(t(approve ? 'lpo_approved_msg' : 'lpo_rejected_msg'), 'ok');
-    } catch (e) {
-      toast(errText(e), 'err');
-      if (e.code === 'offline') { btn.disabled = false; return; }
-    }
-    after();
-  }
-
-  /** One item, on every waiting order that has it: another quantity, refused (or taken back), a word to the writer. */
+  /**
+   * One item, on every waiting order that has it: another quantity, off the order, or a question to purchasing. Nothing chosen =
+   * agreed; a second press on what is chosen clears it. A reason that ends with a question mark is not lost as a mere reason
+   * (nobody would answer it): the manager is asked whether to wait for an answer.
+   */
   async function decideItem(it) {
-    const key = itemKey(it), save = h('button.btn', { type: 'button' });
-    // the question proposed about a cheaper supplier, unless one was asked already; plain text (no direction marks) to be changed
-    const askFor = (o, x) => (x.flags.includes('cheaper') && !x.rejected && !o.notes.some((n) => n.item && !n.kind && n.line === x.line)
-      ? t('rv_ask_cheaper', { s: partyName(x.best.party_id) }).replace(/[\u2066-\u2069]/g, '') : '');
-    const decided = (r) => r.no.checked !== r.x.rejected || (!r.no.checked && Number(r.qty.value) !== r.x.qty);
-    // refusing the item or changing a quantity, on any of its orders, takes the proposed questions out: they are not sent unmeant
-    const settle = () => {
-      const some = rows.some(decided);
-      rows.forEach((r) => {
-        if (!r.ask) return;
-        if (some && r.note.value === r.ask) { r.note.value = ''; r.out = true; } else if (!some && r.out && !r.note.value) { r.note.value = r.ask; r.out = false; }
-        r.note.classList.toggle('filled', !!r.note.value);
-      });
-      rows.forEach((r) => r.show());
-      save.textContent = t(!some && rows.some((r) => r.note.value.trim()) ? 'rv_send_question' : 'save');
-    };
-    const rows = d.orders.flatMap((o) => o.lines.filter((x) => itemKey(x) === key).map((x) => {
-      const qty = trackFilled(h('input.input.num', { type: 'number', min: 0, step: 'any', inputmode: 'decimal', value: x.qty, disabled: x.rejected, 'aria-label': t('qty') }));
-      const no = h('input', { type: 'checkbox', checked: x.rejected });
-      const ask = askFor(o, x);
-      const note = trackFilled(h('input.input', { maxlength: 500, value: ask, placeholder: t('rv_item_note'), 'aria-label': t('rv_item_note') }));
-      // a comment alone is a question: the whole order goes back with it, or this item only
-      const rest = o.lines.some((y) => !y.rejected && y.line !== x.line);
+    const key = itemKey(it), rows = d.orders.filter((o) => !o.refusal).flatMap((o) => o.lines.filter((x) => itemKey(x) === key).map((x) => rowOf(o, x)));
+    let refuse = null, all1 = null, cid = null;      // refuse(order) leaves the dialog for the refusal of a whole order
+    const save = h('button.btn', { type: 'button' }, t('save'));
+
+    function rowOf(o, x) {
+      const asked = askedQty(x), first = x.rejected ? 'off' : x.asked_qty ? 'qty' : '', why0 = whyOf(o, x), rest = o.lines.some((y) => !y.rejected && y.line !== x.line);
+      const r = { o, x, asked, first, pick: first, sure: false };
+      r.qty = trackFilled(h('input.input.num', { type: 'number', min: 0, step: 'any', inputmode: 'decimal', value: x.asked_qty && !x.rejected ? x.qty : '', placeholder: fmtNum(asked), 'aria-label': t('rv_c_qty') }));
+      r.why = trackFilled(h('input.input', { maxlength: 500, placeholder: t('rv_why_ph'), 'aria-label': t('rv_why_ph') }));
+      // about a cheaper supplier the question is ready, and may be changed (plain text, no direction marks)
+      const ready = x.flags.includes('cheaper') && !o.notes.some((n) => n.item && !n.kind && n.line === x.line) ? t('rv_ask_cheaper', { s: partyName(x.best.party_id) }).replace(/[\u2066-\u2069]/g, '') : '';
+      r.ask = trackFilled(h('input.input', { maxlength: 500, value: ready, placeholder: t('rv_ask_ph'), 'aria-label': t('rv_ask_ph') }));
       const way = (v, on) => h('label', h('input', { type: 'radio', name: 'way-' + o.lpo.lpo_id + '-' + x.line, value: v, checked: on }), h('span', h('b', t('rv_way_' + v)), ' ', h('small.muted', t('rv_way_' + v + '_help'))));
-      const ways = h('div.rv-ways', { hidden: true }, rest ? [way('hold', true), way('pass', false)] : h('small.muted', t('rv_way_only')));
-      const total = h('b'), best = x.flags.includes('cheaper') ? h('div.rv-best') : null;
-      const show = () => {
-        const save = best ? (x.price - x.best.price) * (Number(qty.value) || 0) : 0;
-        if (best) best.replaceChildren(h('b.warn', t('rv_k_cheaper') + ': '), h('b', h('bdi', partyName(x.best.party_id))), ' ', t('rv_best_at', { a: money(x.best.price), b: money(x.price) }),
-          h('div.muted', t('rv_best_date', { d: fmtDate(x.best.date) }), save > 0 ? ' · ' + t('rv_best_save', { v: money(save) + ' QR' }) : ''));
-        total.replaceChildren(no.checked ? t('rv_refused') : qr((Number(qty.value) || 0) * x.price)); qty.disabled = no.checked;
-        ways.hidden = !note.value.trim() || no.checked !== x.rejected || (!no.checked && Number(qty.value) !== x.qty);
+      const ways = h('div.rv-ways', rest ? [way('hold', true), way('pass', false)] : h('small.muted', t('rv_way_only')));
+      r.pass = () => { const c = ways.querySelector('input:checked'); return !!c && c.value === 'pass'; };
+      const total = h('b'), cards = {}, more1 = h('div.rv-c-in'), best = x.flags.includes('cheaper') ? h('div.rv-best') : null;
+      const wait = h('div.rv-qbox', { hidden: true }, h('b', t('rv_wait_answer')), h('div.rv-acts',
+        h('button.btn.small', { type: 'button', onclick: () => { r.ask.value = r.why.value; r.why.value = ''; choose('ask'); } }, t('rv_wait_yes')),
+        h('button.btn.small.secondary', { type: 'button', onclick: () => { r.sure = true; wait.hidden = true; } }, t('rv_wait_no'))));
+      /** Is the reason a question that was not settled yet? Shows the choice. */
+      r.unsure = () => {
+        const on = (r.pick === 'off' || r.pick === 'qty') && !r.sure && /[?؟]\s*$/.test(r.why.value);
+        wait.hidden = !on;
+        return on;
       };
-      qty.addEventListener('input', settle);
-      no.addEventListener('change', settle);
-      note.addEventListener('input', settle);
-      return { o, x, qty, no, note, ask, show, pass: () => { const c = ways.querySelector('input:checked'); return !ways.hidden && !!c && c.value === 'pass'; }, el: h('div.rv-item',
-        h('div', h('b', h('bdi', 'LPO ' + o.lpo.lpo_no)), ' · ', h('bdi', partyName(o.lpo.party_id)), marks(o, x)),
-        h('div.rv-item-qty', h('label', t('qty'), qty), h('bdi', x.unit), h('span.muted', '× ', h('bdi.num', money(x.price))), total),
-        best, h('label.rv-refuse', no, ' ' + t('rv_refuse_item')), note, ways) };
-    }));
-    settle();
-    let cid = '';
+      r.why.addEventListener('input', () => { r.sure = false; wait.hidden = true; });
+      r.why.addEventListener('change', () => r.unsure());
+      const now = () => (r.pick === 'qty' && Number(r.qty.value) > 0 ? Number(r.qty.value) : asked);
+      const show = () => {
+        Object.keys(cards).forEach((k) => { cards[k].classList.toggle('on', r.pick === k); cards[k].setAttribute('aria-pressed', String(r.pick === k)); });
+        total.replaceChildren(r.pick === 'off' ? t('rv_line_off', { n: 'LPO ' + o.lpo.lpo_no }) : qr(now() * x.price));
+        total.className = r.pick === 'off' ? 'bad' : '';
+        if (best) best.replaceChildren(h('b.warn', t('rv_k_cheaper') + ': '), h('b', h('bdi', partyName(x.best.party_id))), ' ', t('rv_best_at', { a: money(x.best.price), b: money(x.price) }),
+          h('div.muted', t('rv_best_date', { d: fmtDate(x.best.date) }), (x.price - x.best.price) * now() > 0 ? ' · ' + t('rv_best_save', { v: money((x.price - x.best.price) * now()) + ' QR' }) : ''));
+        save.textContent = t(rows && rows.length && rows.every((y) => !y.pick || y.pick === 'ask') && rows.some((y) => y.pick === 'ask') ? 'rv_send_question' : 'save');
+      };
+      const choose = (k) => {
+        r.pick = r.pick === k ? '' : k;
+        const kept = r.pick && r.pick === first && why0 ? h('small.muted', '«', h('bdi', why0), '»') : null;
+        more1.replaceChildren(...[r.pick === 'qty' ? h('div.rv-item-qty', h('label', t('rv_c_qty'), r.qty), h('bdi', x.unit)) : null,
+          r.pick === 'ask' ? r.ask : r.pick === 'qty' || (r.pick === 'off' && first !== 'off') ? r.why : null, kept, r.pick === 'ask' ? ways : wait].filter(Boolean));
+        wait.hidden = true;
+        show();
+        const box1 = r.pick === 'qty' ? r.qty : r.pick === 'ask' ? r.ask : null;
+        if (box1 && r.el && r.el.isConnected) box1.focus();
+      };
+      r.qty.addEventListener('input', show);
+      ['qty', 'off', 'ask'].forEach((k) => { cards[k] = h('button.rv-c', { type: 'button', onclick: () => choose(k) }, h('b', t('rv_c_' + k)), h('small', t(k === 'off' && !rest ? 'rv_c_off_all' : 'rv_c_' + k + '_help'))); });
+      r.el = h('div.rv-item',
+        h('div', h('b', lpoNo(o)), ' · ', h('bdi', partyName(o.lpo.party_id)), isAsked(o, x) ? [' ', h('span.pill.soon', '💬 ' + t('rv_asked_pill'))] : null),
+        h('div.rv-item-qty', h('bdi.num', fmtNum(asked) + ' ' + x.unit + ' × ' + money(x.price)), total), best,
+        h('div.rv-cs', cards.qty, cards.off, cards.ask), more1,
+        h('div.rv-item-all', h('small.muted', t('rv_all_of', { n: o.lines.length, v: txt0(askedTotal(o)) + ' QR' })), link(t('rv_refuse_all'), () => refuse(o), { class: 'rv-no-all' })));
+      r.pick = ''; r.start = () => (first ? choose(first) : show());
+      return r;
+    }
+    rows.forEach((r) => r.start());
+
+    /** What a row asks the server for; null: nothing, false: something is missing (shown). */
+    function changeOf(r) {
+      const { x, o } = r, c = { ...stampOf(o), line: x.line }, n = Object.keys(c).length;
+      const bare = () => { if (x.rejected) c.rejected = false; if (x.qty !== r.asked) c.qty = r.asked; };       // as purchasing sent it
+      if (r.pick === '') bare();
+      else if (r.pick === 'off') { if (!x.rejected) { c.rejected = true; if (r.why.value.trim()) c.note = r.why.value.trim(); } }
+      else if (r.pick === 'qty') {
+        const q = Number(r.qty.value);
+        if (!(q > 0) || q === r.asked) { flash(r.qty); r.qty.focus(); return false; }
+        if (x.rejected) c.rejected = false;
+        if (q !== x.qty) c.qty = q;
+        if (Object.keys(c).length > n && r.why.value.trim()) c.note = r.why.value.trim();
+      } else {
+        if (!r.ask.value.trim()) { flash(r.ask); r.ask.focus(); return false; }
+        bare(); c.ask = true; c.note = r.ask.value.trim();
+        if (r.pass()) c.pass = true;
+      }
+      return Object.keys(c).length > n ? c : null;
+    }
+
     const done = await dialog((close) => {
+      refuse = (o) => { all1 = o; close(false); };
       save.addEventListener('click', async () => {
-        const changes = [];
-        for (const r of rows) {
-          const c = { lpo_id: r.o.lpo.lpo_id, submitted_at: r.o.lpo.submitted_at, updated_at: r.o.lpo.updated_at, line: r.x.line }, q = Number(r.qty.value);
-          if (!r.no.checked && !(q > 0)) { flash(r.qty); return; }
-          if (r.no.checked !== r.x.rejected) c.rejected = r.no.checked;
-          if (!r.no.checked && q !== r.x.qty) c.qty = q;
-          if (r.note.value.trim()) c.note = r.note.value.trim();
-          if (r.pass()) c.pass = true;
-          if (Object.keys(c).length > 4) changes.push(c);
-        }
+        if (rows.filter((r) => r.unsure()).length) return;
+        const all = rows.map(changeOf);
+        if (all.includes(false)) return;
+        const changes = all.filter(Boolean);
         if (!changes.length) { close(false); return; }
         save.disabled = true;
         const body = JSON.stringify(changes);
-        if (!cid || cid.body !== body) cid = { id: Date.now() + '-' + Math.random().toString(16).slice(2), body };      // the same one when a lost answer is sent again
-        try { await call('lpo.amend', { changes, client_id: cid.id });
-          close(true);
-        } catch (e) {
+        if (!cid || cid.body !== body) cid = { id: newId(), body };      // the same one when a lost answer is sent again
+        try { await call('lpo.amend', { changes, client_id: cid.id }); close(true); } catch (e) {
           toast(errText(e), 'err');
           save.disabled = false;
           if (e.code === 'lpo_changed' || e.code === 'lpo_not_submitted') close(true);
           return;
         }
-        toast(t('rv_item_saved'), 'ok');
+        const asks = changes.filter((c) => c.ask).length;
+        toast([asks ? t('rv_asked_msg') : '', asks < changes.length ? t('rv_saved') : ''].filter(Boolean).join(' · '), 'ok');
       });
       return [h('h3', lineName(it)), h('p.muted', t('rv_item_help')), rows.map((r) => r.el),
         h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')), save)];
     });
-    if (done) after();
+    if (all1) refuseOrder(all1); else if (done) after();
   }
 
-  async function many(sel, sign, btn) {
-    const ok = sel.filter((o) => !noneLeft(o)), none = sel.length - ok.length;
-    const warned = ok.filter((o) => o.attention).length, off = ok.reduce((s, o) => s + o.lines.filter((x) => x.rejected).length, 0);
-    const go = await dialog((close) => [
-      h('h3', t(sign ? 'rv_sign_many' : 'rv_ok_many')),
-      ok.length ? h('p', t('rv_many_confirm', { n: ok.length, total: money(sum(ok)) + ' QR' })) : null,
-      off ? h('p', t('rv_many_off', { n: off })) : null,
-      none ? h('p', t('rv_many_none', { n: none })) : null,
-      h('p.muted', t(sign ? 'rv_many_sign' : 'rv_many_nosign')),
-      warned ? h('p', t('rv_many_warn', { n: warned })) : null,
+  /** The decision goes to purchasing: the orders approved, and those refused. */
+  async function send(ok, no, sign, b) {
+    const key = !ok.length ? 'rv_send_no' : sign ? 'rv_sign_send' : 'rv_ok_send';
+    const go = await dialog((close) => [h('h3', t(key)), h('p', summary(ok, no)),
+      no.length ? h('p', t('rv_refused_list') + ' ', h('bdi', 'LPO ' + no.map((o) => o.lpo.lpo_no).join(', '))) : null,
+      ok.length ? h('p.muted', t(sign ? 'rv_many_sign' : 'rv_many_nosign')) : null, ok.some((o) => o.attention) ? h('p.muted', t('rv_agreed')) : null,
       h('div.actions', h('button.btn.secondary', { type: 'button', onclick: () => close(false) }, t('cancel')),
-        h('button.btn', { type: 'button', onclick: () => close(true) }, t(sign ? 'lpo_approve_sign' : 'lpo_ok_nosign')))]);
+        h('button', { type: 'button', class: 'btn' + (ok.length ? '' : ' danger'), onclick: () => close(true) }, t(key)))]);
     if (!go) return;
-    btn.disabled = true;
+    b.disabled = true;
     try {
-      const r = await call('lpo.approveMany', { sign, orders: sel.map((o) => ({ lpo_id: o.lpo.lpo_id, submitted_at: o.lpo.submitted_at, updated_at: o.lpo.updated_at })) });
-      toast([t('rv_many_done', { n: r.done.length }), r.refused.length ? t('rv_many_refused', { n: 'LPO ' + r.refused.join(', ') }) : '', r.asked.length ? t('rv_many_asked', { n: 'LPO ' + r.asked.join(', ') }) : '', r.skipped.length ? t('rv_many_skipped', { n: 'LPO ' + r.skipped.join(', ') }) : ''].filter(Boolean).join(' · '), r.skipped.length ? 'err' : 'ok');
+      const r = await call('lpo.approveMany', { sign, orders: ok.concat(no).map(stampOf) });
+      const is = (o) => r.done.some((n) => String(n) === String(o.lpo.lpo_no));
+      if (r.done.length || r.refused.length) sent = { at: new Date(), done: r.done, refused: r.refused, asked: r.asked, skipped: r.skipped, total: sum(ok.filter(is)) };
+      else { sent = null; toast(t('rv_many_skipped', { n: 'LPO ' + r.skipped.concat(r.asked).join(', ') }), 'err'); }
     } catch (e) {
       toast(errText(e), 'err');
-      if (e.code === 'offline') { btn.disabled = false; return; }
+      if (e.code === 'offline') { b.disabled = false; return; }
     }
-    after();
+    await after(true);
+    if (sent) root.scrollIntoView({ block: 'start' });
   }
 
-  // A press outside an opened part folds it. Not from a dialog, a «Decide» button or the «Selected» line: they are used with a
-  // part open. What is outside is seen before the press acts, and folded after it (a tick must still count).
+  // A press outside an opened part folds it. Not from a dialog, a «Decide» button or the box of the decision: they are used with
+  // a part open. What is outside is seen before the press acts, and folded after it (a tick must still count).
   if (pressOutside) document.removeEventListener('click', pressOutside, true);
   pressOutside = (e) => {
     if (!root.isConnected) { document.removeEventListener('click', pressOutside, true); pressOutside = null; return; }
-    if (!d || root.hidden || !(e.target instanceof Element) || e.target.closest('.dialog-back, .rv-act, .rv-foot, .toast')) return;
+    if (!d || root.hidden || !(e.target instanceof Element) || e.target.closest('.dialog-back, .rv-act, .rv-box, .toast')) return;
     const part = e.target.closest('[data-fold]'), here = part && root.contains(part) ? part.dataset.fold : '';
     const shut = [...root.querySelectorAll('[data-fold]')].map((x) => x.dataset.fold).filter((k) => k !== here && more.has(k));
     const leave = !!one && !e.target.closest('[data-sup]');
